@@ -1,13 +1,24 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  checkTarget,
   hashContent,
   LOCK_FILE,
   type Lock,
   listSources,
+  main,
   sanitizeUrl,
   syncCore,
 } from "../sync-core.ts";
@@ -104,6 +115,32 @@ describe("syncCore", () => {
     expect(existsSync(join(dir, LOCK_FILE))).toBe(false);
   });
 
+  it("core.lock の ref は省略時もブランチ名かコミットで、HEAD のままにしない", () => {
+    const { lock } = syncCore({ coreRoot: CORE_ROOT, target: target(), now });
+    expect(lock.ref).not.toBe("HEAD");
+    expect(lock.ref.length).toBeGreaterThan(0);
+    const pinned = syncCore({ coreRoot: CORE_ROOT, target: target(), ref: lock.commit, now });
+    expect(pinned.lock.ref).toBe(lock.commit);
+  });
+
+  it("実行権限のあるファイルを core.lock に記録し、git の index に 100755 で載せる", () => {
+    const dir = target();
+    execFileSync("git", ["init", "-q", dir]);
+    const { lock } = syncCore({ coreRoot: CORE_ROOT, target: dir, now });
+    const runStage = lock.files.find((f) => f.path === ".ccsdd/scripts/run-stage.sh");
+    expect(runStage?.executable).toBe(true);
+    expect(lock.files.filter((f) => f.executable).map((f) => f.path)).toEqual([
+      ".ccsdd/scripts/run-stage.sh",
+    ]);
+    const staged = execFileSync("git", ["-C", dir, "ls-files", "-s", "--", runStage?.path ?? ""], {
+      encoding: "utf8",
+    });
+    expect(staged.startsWith("100755 ")).toBe(true);
+    if (process.platform !== "win32") {
+      expect(statSync(join(dir, ".ccsdd/scripts/run-stage.sh")).mode & 0o111).not.toBe(0);
+    }
+  });
+
   it("CRLF に変わっても同じ hash になる", () => {
     expect(hashContent(Buffer.from("a\r\nb\r\n"))).toBe(hashContent(Buffer.from("a\nb\n")));
   });
@@ -115,5 +152,76 @@ describe("syncCore", () => {
     expect(sanitizeUrl("git@github.com:k3-ccsdd-ecosystem/core.git")).toBe(
       "git@github.com:k3-ccsdd-ecosystem/core.git",
     );
+  });
+});
+
+describe("checkTarget（--check）", () => {
+  const silent = (fn: () => number) => {
+    const log = console.log;
+    const error = console.error;
+    console.log = () => {};
+    console.error = () => {};
+    try {
+      return fn();
+    } finally {
+      console.log = log;
+      console.error = error;
+    }
+  };
+
+  it("配布した直後は一致し、終了コード 0", () => {
+    const dir = target();
+    syncCore({ coreRoot: CORE_ROOT, target: dir, now });
+    expect(checkTarget(dir).problems).toEqual([]);
+    expect(silent(() => main(["--target", dir, "--check"]))).toBe(0);
+  });
+
+  it("変更・削除・追加を検出し、終了コード 1（.ccsdd/runs/ と個人設定は対象外）", () => {
+    const dir = target();
+    const { lock } = syncCore({ coreRoot: CORE_ROOT, target: dir, now });
+    const [a, b] = lock.files;
+    if (!a || !b) throw new Error("配布対象が 2 件未満");
+    writeFileSync(join(dir, a.path), "changed\n");
+    rmSync(join(dir, b.path));
+    writeFileSync(join(dir, ".claude/extra.md"), "extra\n");
+    mkdirSync(join(dir, ".ccsdd/runs"), { recursive: true });
+    writeFileSync(join(dir, ".ccsdd/runs/result.json"), "{}\n");
+    writeFileSync(join(dir, ".claude/settings.local.json"), "{}\n");
+    const problems = checkTarget(dir).problems.map((p) => [p.path, p.problem]);
+    expect(problems).toEqual(
+      [
+        [a.path, "changed"],
+        [b.path, "missing"],
+        [".claude/extra.md", "extra"],
+      ].sort((x, y) => String(x[0]).localeCompare(String(y[0]))),
+    );
+    expect(silent(() => main(["--target", dir, "--check"]))).toBe(1);
+  });
+
+  it("CRLF に変わっただけなら一致とみなす", () => {
+    const dir = target();
+    const { lock } = syncCore({ coreRoot: CORE_ROOT, target: dir, now });
+    const md = lock.files.find((f) => f.path.endsWith(".md"));
+    if (!md) throw new Error("Markdown の配布物が無い");
+    const text = readFileSync(join(dir, md.path), "utf8");
+    writeFileSync(join(dir, md.path), text.split("\n").join("\r\n"));
+    expect(checkTarget(dir).problems).toEqual([]);
+  });
+
+  it("git の index で実行権限が落ちていれば検出する", () => {
+    const dir = target();
+    execFileSync("git", ["init", "-q", dir]);
+    syncCore({ coreRoot: CORE_ROOT, target: dir, now });
+    execFileSync("git", ["-C", dir, "update-index", "--chmod=-x", ".ccsdd/scripts/run-stage.sh"]);
+    expect(checkTarget(dir).problems).toMatchObject([
+      { path: ".ccsdd/scripts/run-stage.sh", problem: "mode" },
+    ]);
+  });
+
+  it("core.lock が無い、または他のオプションと併用したら 2", () => {
+    const dir = target();
+    expect(silent(() => main(["--target", dir, "--check"]))).toBe(2);
+    syncCore({ coreRoot: CORE_ROOT, target: dir, now });
+    expect(silent(() => main(["--target", dir, "--check", "--force"]))).toBe(2);
   });
 });

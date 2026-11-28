@@ -57,10 +57,14 @@ v0.1 の対象は段階 1（企画）と段階 2（UX 設計）。
 scripts/sync-core.sh --target ../template-spec                 # HEAD の内容を配布
 scripts/sync-core.sh --target ../todo-spec --ref <コミット|タグ>  # 版を指定
 scripts/sync-core.sh --target ../todo-spec --dry-run           # 変わるファイルの確認だけ
+scripts/sync-core.sh --target ../todo-spec --check             # 配布先と core.lock の照合だけ
 ```
 
 - 配るのは core の git の ref の内容（作業ツリーの未コミットの変更は配らない）
 - 対象リポジトリのルートに `core.lock`（core のコミット、コピーしたファイルと hash）を書く。コピーした結果は対象リポジトリでコミットする
+- `core.lock` の `ref` は `--ref` の値。省略時は core の現在のブランチ名（detached HEAD ならコミット）
+- core で実行権限（100755）を持つファイル（`run-stage.sh`）は、`core.lock` に `executable: true` を記録し、対象が git リポジトリなら `git add --chmod=+x` で index に 100755 で載せる（Windows の `core.filemode=false` でも落とさない）
+- `--check` は書き込まずに、配布先のファイルと `core.lock` の hash・実行権限を照合し、`core.lock` に無いファイル（`.ccsdd/runs/` と `.claude/settings.local.json` を除く）と無くなったファイルを報告する。不一致なら終了コード 1
 - 再実行の挙動:
 
 | 対象リポジトリのファイル | 動作 |

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core の配布物を対象リポジトリへコピーし、core.lock を書く。
-# 使い方: scripts/sync-core.sh --target <リポジトリ> [--ref <コミット|タグ>] [--force] [--dry-run]
+# 使い方: scripts/sync-core.sh --target <リポジトリ> [--ref <コミット|タグ>] [--force] [--dry-run | --check]
 # 本体は sync-core.ts（Node.js 24 が直接実行する）。
 set -euo pipefail
 

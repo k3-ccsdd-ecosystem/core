@@ -73,10 +73,11 @@ core v0.1 の構築で、管理リポジトリの決定事項（D1〜D25）に�
 |---|---|---|---|
 | L22 | 配布先: `claude/` → `.claude/`、`templates/` → `.ccsdd/templates/`、`gate-checker/{dist,rules}/` → `.ccsdd/gate-checker/`、`docs/{ids,gates}.md` と `docs/stages/` → `.ccsdd/docs/`、`scripts/run-stage.sh` → `.ccsdd/scripts/`。v0.1 は製品リポジトリの種類（spec / fe …）で配布対象を分けない | skill が規約・対応表を製品リポジトリの中で読めるようにする | template-fe の作成時 |
 | L23 | 配る内容は core の git の ref（既定 HEAD、`--ref` で指定）の内容。作業ツリーの未コミットの変更は配らない | `core.lock` の commit と中身を一致させる | — |
-| L24 | `core.lock` は対象リポジトリのルートに JSON で置く（schemaVersion、source、ref、commit、syncedAt、files[path, source, sha256]）。source は origin の URL から認証情報を除いたもの | `skills-lock.json`（D4）と同じ置き場。URL にトークンが入っていても記録しない | skills-vendored の lockfile と揃える時 |
+| L24 | `core.lock` は対象リポジトリのルートに JSON で置く（schemaVersion、source、ref、commit、syncedAt、files[path, source, sha256, executable]）。source は origin の URL から認証情報を除いたもの。ref は `--ref` の値で、省略時は core の現在のブランチ名（detached HEAD ならコミット）。executable は core で 100755 のファイルだけに true | `skills-lock.json`（D4）と同じ置き場。URL にトークンが入っていても記録しない | skills-vendored の lockfile と揃える時 |
 | L25 | hash は改行を LF に揃えた内容の SHA-256 | Windows の改行の自動変換（core.autocrlf）で CRLF になっても、ローカルの変更と誤判定しない | — |
 | L26 | 再実行では、前回のコピーから変更されていないファイルだけを更新する。ローカルで変更されたファイルは上書きせず終了コード 1（`--force` で上書き）。core から消えたファイルは、変更が無ければ削除する | D5「改変は上流へ PR するか fork する」。ローカルの改変を黙って消さない | 差分 PR の自動化（v0.2） |
 | L27 | sync-core の本体は TypeScript（`sync-core.ts`）を Node.js 24 が直接実行する。`sync-core.sh` は Node.js の版を確かめて呼ぶだけ | JSON の読み書きと hash を依存なしで扱い、試験を Vitest で書ける | — |
+| L69 | 実行権限（100755）は、対象が git リポジトリなら `git add --chmod=+x` で index に載せる。`--check` で、配布先と `core.lock` の hash・実行権限の照合、追加・削除の検出を行う（書き込まない） | Windows の `core.filemode=false` では、ファイルの実行権限が git に伝わらない。CI と同じ照合を手元でも行う | template-spec の CI を `--check` に寄せるとき |
 
 ## 5. 起動（run-stage.sh）
 
