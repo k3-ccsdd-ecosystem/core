@@ -26,6 +26,7 @@ v0.1 の対象は段階 1（企画）と段階 2（UX 設計）。
 | `docs/ids.md` | ID 規約（形式、採番、参照の書き方、Issue / PR での書き方） | `.ccsdd/docs/ids.md` |
 | `docs/gates.md` | 判定記録の形式と、段階ごとの完了条件 | `.ccsdd/docs/gates.md` |
 | `docs/stages/` | 段階ごとの中項目・小項目の対応表（インプット、アウトプット、skill、機械チェック） | `.ccsdd/docs/stages/` |
+| `docs/plan-path-criteria.md` | 計画パス（1-7）の選択基準 | `.ccsdd/docs/plan-path-criteria.md` |
 | `docs/decisions-local.md` | core で置いた暫定決定の一覧 | 配布しない |
 | `templates/spec/` | spec リポジトリの成果物テンプレート（段階 1・2） | `.ccsdd/templates/spec/` |
 | `templates/common/` | 全リポジトリ共通のテンプレート（判定記録、入力記録） | `.ccsdd/templates/common/` |

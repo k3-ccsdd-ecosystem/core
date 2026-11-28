@@ -143,7 +143,11 @@
       "template": "spec/01-planning/plan-path.md",
       "sourceSection": "参照元",
       "sections": ["参照元", "開発パターン", "段階の選択", "選択の基準"],
-      "fields": [{ "key": "開発パターン", "oneOf": ["新規", "既存"] }],
+      "fields": [
+        { "key": "開発パターン", "oneOf": ["新規", "既存"] },
+        { "key": "基準の出典", "pattern": "plan-path-criteria[.]md" },
+        { "key": "基準から外れた選択" }
+      ],
       "tables": [
         {
           "section": "段階の選択",

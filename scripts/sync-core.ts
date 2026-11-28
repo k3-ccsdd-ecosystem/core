@@ -17,6 +17,7 @@ export const MAPPINGS: { from: string; to: string }[] = [
   { from: "gate-checker/rules/", to: ".ccsdd/gate-checker/rules/" },
   { from: "docs/ids.md", to: ".ccsdd/docs/ids.md" },
   { from: "docs/gates.md", to: ".ccsdd/docs/gates.md" },
+  { from: "docs/plan-path-criteria.md", to: ".ccsdd/docs/plan-path-criteria.md" },
   { from: "docs/stages/", to: ".ccsdd/docs/stages/" },
   { from: "scripts/run-stage.sh", to: ".ccsdd/scripts/run-stage.sh" },
 ];
@@ -202,7 +203,7 @@ export function syncCore(options: SyncOptions): SyncResult {
 
 const USAGE = `使い方: sync-core.sh --target <リポジトリ> [--ref <コミット|タグ>] [--force] [--dry-run]
 
-core の配布物（claude/、templates/、gate-checker の dist/ と rules/、docs の規約・対応表、run-stage.sh）を
+core の配布物（claude/、templates/、gate-checker の dist/ と rules/、docs の規約・対応表・計画パスの選択基準、run-stage.sh）を
 対象リポジトリへコピーし、core.lock（core のコミット、コピーしたファイルと hash）を書く。
 再実行すると、前回のコピーから変更されていないファイルだけを更新する。
 ローカルで変更されたファイルは更新せずに報告し、終了コード 1 を返す（--force で上書き）。`;

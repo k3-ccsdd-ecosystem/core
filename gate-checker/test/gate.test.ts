@@ -129,6 +129,17 @@ describe("段階 1 の不合格例", () => {
       ["table.cell.invalid"],
     ],
     [
+      "計画パスの基準の出典が無い",
+      (r) =>
+        edit(
+          r,
+          "docs/01-planning/plan-path.md",
+          "`.ccsdd/docs/plan-path-criteria.md`",
+          "skill の既定",
+        ),
+      ["field.invalid"],
+    ],
+    [
       "開発パターンが不正",
       (r) => edit(r, "docs/01-planning/plan-path.md", "開発パターン: 新規", "開発パターン: 未定"),
       ["field.invalid"],
@@ -151,12 +162,12 @@ describe("段階 1 の不合格例", () => {
     ],
     [
       "ID の形式が不正",
-      (r) => edit(r, "docs/01-planning/constraints.md", "| CST-7 |", "| CST-07 |"),
+      (r) => edit(r, "docs/01-planning/constraints.md", "| CST-6 |", "| CST-06 |"),
       ["id.format"],
     ],
     [
       "ID の重複",
-      (r) => edit(r, "docs/01-planning/constraints.md", "| CST-7 |", "| CST-6 |"),
+      (r) => edit(r, "docs/01-planning/constraints.md", "| CST-6 |", "| CST-5 |"),
       ["id.duplicate"],
     ],
     [
