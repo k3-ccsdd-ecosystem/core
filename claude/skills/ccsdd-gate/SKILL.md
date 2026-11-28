@@ -15,6 +15,7 @@ metadata:
 - 判定名: 1-8 は「追求判定」、2-5 は「UX 承認」
 - 正: 判定の流れと判定記録の形式は `.ccsdd/docs/gates.md`、成果物と引き渡し物は `.ccsdd/docs/stages/stage-<n を 2 桁>.md`
 - テンプレート: `.ccsdd/templates/common/gate.md` → 出力: `gates/gate-<n>.md`（と gate-checker が書く `gates/gate-<n>.result.json`）
+- 守る規約: `.claude/rules/`（特に documents.md、commands.md、delegation.md、git-issue-pr.md）
 
 `gates/gate-<n>.md` の有無と引数で、A・B・C のどれか 1 つを行う。
 
@@ -23,12 +24,12 @@ metadata:
 1. `git branch --show-current` が `stage-<n>` であることを確かめる。違えば `git switch stage-<n>`。ブランチが無ければ作業せず、成果物が無いことを報告する
 2. `git status --porcelain` で未コミットの変更が無いことを確かめる。あれば作業せず報告する（成果物のコミットは各小項目の skill が行う）
 3. 機械チェック: `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n>` を実行する。`gates/gate-<n>.result.json` が書かれる。不合格でも成果物を直さずに続ける（直すのは各小項目の skill の仕事）
-4. AI レビュー: reviewer エージェントに、段階 n の成果物のパス（段階の対応表の「アウトプット」）と「段階 n の成果物を reviewer の観点でレビューする」ことだけを伝える。gate-checker の結果、作成者の意図、期待する結論は渡さない
+4. AI レビュー: reviewer エージェントに、段階 n の成果物のパス（段階の対応表の「アウトプット」）と「段階 n の成果物を reviewer の観点でレビューする。指摘は段階 n の成果物の範囲内に限る」ことだけを伝える。gate-checker の結果、作成者の意図、期待する結論は渡さない
 5. 判定記録を書く（テンプレートの構成で `gates/gate-<n>.md` を新しく作る）:
    - 題: `# GATE-<n>: <判定名>`
    - 対象: 段階の成果物ごとに 1 行（成果物名、パス、結果 JSON の `commit`）
    - 機械チェック結果: 結果 JSON の `checkedAt`、`tool.version`、`passed`（合格 / 不合格）、生データのパス。検査ごとに 1 行（`title`、`status` を合格 / 不合格 / 対象外で、`findings` の要約。無ければ「なし」）
-   - AI レビューの所見: reviewer の所見を重大度の高い順に要約する。無ければ「なし」
+   - AI レビューの所見: reviewer の所見のうち段階 n の成果物の範囲内のものを、重大度の高い順に要約する。後工程の設計・方式・技術の提案は載せない。無ければ「なし」
    - 人の判定: 引数に判定があれば、判定者が伝えたとおりに転記する（日付が無ければ今日の日付）。引数に判定が無ければテンプレートの記入欄をそのまま残す。判定を自分で決めて書かない
    - 引き渡し物: 段階の対応表の 3 節の表をそのまま書く
 6. `gates/gate-<n>.md` と `gates/gate-<n>.result.json` だけを `git add` し、`docs: GATE-<n> 判定記録` でコミットする
@@ -37,17 +38,18 @@ metadata:
    - 概要: 段階 n の判定記録であること
    - 機械チェック: 合否と、不合格の検査の要約
    - AI レビュー: 主な所見
-   - 判定者への依頼: `gates/gate-<n>.md` の「人の判定」を記入し、CI の通過を確かめてマージすること
+   - 判定者への依頼: 「人の判定」が記入されるまで CI の gate-check は不合格になる（マージできない）。次の順に進める: (1) `gates/gate-<n>.md` の「人の判定」を記入する（PR 上で編集するか、判定を伝えて skill に転記させる）、(2) CI の合格を確かめる、(3) マージする
    - `Refs: GATE-<n> <結果 JSON の ids に並ぶ ID>`（半角スペース区切り）
-9. 報告する: PR の URL、機械チェックの合否、AI レビューの主な所見、判定者に頼むこと
+9. 報告する: PR の URL、機械チェックの合否、AI レビューの主な所見、判定者に頼むこと（人の判定の記入 → CI の合格 → マージの順）
 
 ## B. 人の判定を転記する（`gates/gate-<n>.md` があり、引数に判定があるとき）
 
 1. ブランチ `stage-<n>` で、`gates/gate-<n>.md` の「人の判定」を引数のとおりに書き換える。判定者が無ければ転記せずに報告する
 2. 条件付き Go なら、条件ごとに Issue を作り（`gh issue create`、タイトル「`GATE-<n>: <条件の要約>`」）、「条件」に Issue の URL を書く。保留なら、不足している判断材料ごとに Issue を作り、「理由」に URL を書く
-3. `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --record --no-write` で判定記録を検査する。判定が Go / 条件付き Go なのに成果物が不合格（`record.decision.inconsistent`）なら、その旨を報告に書く（判定を書き換えない）
-4. `gates/gate-<n>.md` だけを `git add` し、`docs: GATE-<n> 人の判定を記録` でコミットし、push する
-5. 報告する: 判定記録の検査結果、作った Issue、マージは判定者が行うこと
+3. `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --record --no-write` で判定記録を検査する。判定が Go / 条件付き Go なのに成果物が不合格（`record.decision.inconsistent`）なら、その旨を報告に書く（判定を書き換えない）。保留・No-Go では成果物の不合格を問わない
+4. `gates/gate-<n>.md` だけを `git add` し、`docs: GATE-<n> 人の判定を記録` でコミットし、`git push origin stage-<n>` で push する
+5. `gh pr checks stage-<n>` で CI の状況を確かめる（実行中ならそのまま報告する）
+6. 報告する: 判定記録の検査結果、CI の状況、作った Issue、CI の合格を確かめてから判定者がマージすること
 
 ## C. 機械チェックとレビューをやり直す（`gates/gate-<n>.md` があり、引数に判定が無いとき）
 
