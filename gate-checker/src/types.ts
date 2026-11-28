@@ -84,6 +84,22 @@ export interface CoverageRule {
   severity?: Severity;
 }
 
+/** 表の各行で、keyColumn の ID の定義範囲に valueColumn の ID（valueKind）が書かれていること */
+export interface ConsistencyRule {
+  id: string;
+  title: string;
+  /** 対応する小項目（--subitem で絞るときに使う） */
+  subitem: string;
+  /** 表のある文書 */
+  file: string;
+  /** 表を探す節 */
+  section: string;
+  keyColumn: string;
+  valueColumn: string;
+  valueKind: string;
+  severity?: Severity;
+}
+
 export interface GherkinRule {
   id: string;
   title: string;
@@ -120,6 +136,7 @@ export interface StageRules {
   artifacts: ArtifactRule[];
   definitions: DefinitionRule[];
   coverage?: CoverageRule[];
+  consistency?: ConsistencyRule[];
   gherkin?: GherkinRule[];
   record: RecordRule;
 }

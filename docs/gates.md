@@ -138,6 +138,7 @@ ID の検査（対象: 段階 1・2 の文書と `.feature`）:
 | 全画面がストーリーを参照 | 画面一覧の各行に `US` の参照がある | エラー |
 | 全ペルソナにジャーニー | 各 `PER` がペルソナとジャーニーの「ジャーニー」で参照されている | エラー |
 | 全ペルソナがストーリーで使われている | 各 `PER` がどれかの `.feature` で参照されている | 警告 |
+| MVP スライスの関係する制約が、そのストーリーにある | MVP スライスの「スライス」の各行の「関係する制約」の `CST` が、その行のストーリーの `.feature` に書かれている | エラー |
 
 ## 7. 完了条件の書き方（`rules/stage-<n>.json`）
 
@@ -150,6 +151,7 @@ ID の検査（対象: 段階 1・2 の文書と `.feature`）:
 | `artifacts[]` | Markdown の成果物。`path`、`template`、`subitem`、`required` または `requiredWhen`（別ファイルの `- キー: 値` が一致するときだけ必須）、`sections`（必須節）、`tables`（節・必須列・空欄を許さない列・最小行数・列の値の網羅・列ごとに許す値）、`fields`（`- キー: 値` の値の候補・形式）、`sourceSection`（パスの存在を検査する節） |
 | `gherkin[]` | `.feature` の検査。`files`、Feature と Scenario で定義する ID の種類、ファイル名との一致、最小の Scenario 数、必要なステップの種類 |
 | `definitions[]` | ID の種類と、それを定義する文書の glob |
+| `consistency[]` | 表の行ごとの ID の整合。`file` の節 `section` の表の各行で、`keyColumn` の ID の定義範囲に `valueColumn` の `valueKind` の ID が書かれていること。`subitem` は `--subitem` で絞るときの小項目 |
 | `coverage[]` | ID の対応。`each`（対象の種類）に対し、`referencedIn` + `inSection`（どこかで参照されている）または `contextReferences`（定義の範囲に別の種類の参照がある）。`severity` で警告にできる |
 | `record` | 判定記録の検査（`--record` のとき）。`artifacts[]` と同じ項目に加え、`decisionKey` と、機械チェックの合格を前提とする判定の値 |
 

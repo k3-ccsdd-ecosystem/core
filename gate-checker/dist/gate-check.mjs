@@ -9300,7 +9300,8 @@ function loadRules(rulesDir, stage) {
   const usedKinds = [
     ...(rules.definitions ?? []).map((d) => d.kind),
     ...(rules.coverage ?? []).flatMap((c) => [c.each, ...c.contextReferences ?? []]),
-    ...(rules.gherkin ?? []).flatMap((g) => [g.featureIdKind, g.scenarioIdKind])
+    ...(rules.gherkin ?? []).flatMap((g) => [g.featureIdKind, g.scenarioIdKind]),
+    ...(rules.consistency ?? []).map((c) => c.valueKind)
   ];
   for (const k of usedKinds)
     if (!kinds.has(k)) problems.push(`ID の種類 ${k} が ids.json にありません`);
@@ -9358,7 +9359,7 @@ function scanIds(root, rules, classifier, featureLines, featureDefs, broken) {
     docs
   };
 }
-function idChecks(rules, scan) {
+function idChecks(rules, scan, classifier) {
   const { tokens, definitions } = scan;
   const results = [];
   const format = scan.allTokens.filter((t) => t.kind === null).map((t) => ({
@@ -9435,6 +9436,40 @@ function idChecks(rules, scan) {
       }
     }
     results.push(check(`coverage:${c.id}`, c.title, findings));
+  }
+  for (const c of rules.consistency ?? []) {
+    const severity = c.severity ?? "error";
+    const findings = [];
+    const doc = scan.docs.get(c.file);
+    const section = doc ? findSection(doc, c.section) : void 0;
+    const table = doc && section ? parseTables(doc, section).find(
+      (t) => t.header.includes(c.keyColumn) && t.header.includes(c.valueColumn)
+    ) : void 0;
+    const ki = table?.header.indexOf(c.keyColumn) ?? -1;
+    const vi = table?.header.indexOf(c.valueColumn) ?? -1;
+    for (const row of table?.rows ?? []) {
+      const idsIn = (cell) => classifier.tokens(c.file, [cell ?? ""]);
+      const values = idsIn(row.cells[vi]).filter((t) => t.kind === c.valueKind);
+      for (const key of idsIn(row.cells[ki]).filter((t) => t.kind !== null)) {
+        const d = first.get(key.id);
+        if (!d) continue;
+        for (const v of values) {
+          const written = tokens.some(
+            (t) => t.file === d.file && t.line >= d.range[0] && t.line <= d.range[1] && t.id === v.id
+          );
+          if (!written) {
+            findings.push({
+              code: "id.consistency",
+              severity,
+              message: `${key.id} の行の${c.valueColumn} ${v.id} が、${key.id} の定義（${d.file}）に書かれていません`,
+              file: c.file,
+              line: row.line
+            });
+          }
+        }
+      }
+    }
+    results.push(check(`consistency:${c.id}`, c.title, findings, c.file, c.subitem));
   }
   return results;
 }
@@ -9520,7 +9555,7 @@ function runGate(options) {
   }
   let checks = bySubitem.sort((a, b) => compareIds(a.subitem, b.subitem)).map((x) => x.check);
   const scan = scanIds(root, rules, classifier, featureLines, featureDefs, broken);
-  checks.push(...idChecks(rules, scan));
+  checks.push(...idChecks(rules, scan, classifier));
   if (subitem !== void 0 && targets) checks = selectSubitem(checks, subitem, targets);
   const artifactsPassed = checks.every((c) => c.status !== "fail");
   let passed = artifactsPassed;

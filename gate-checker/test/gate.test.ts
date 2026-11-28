@@ -243,6 +243,17 @@ describe("段階 2 の不合格例", () => {
       ["id.coverage"],
     ],
     [
+      "MVP スライスの関係する制約がストーリーに無い",
+      (r) =>
+        edit(
+          r,
+          "docs/02-ux/mvp.md",
+          "| US-2 | Must | 含む | 仮説 1 | なし |",
+          "| US-2 | Must | 含む | 仮説 1 | CST-1 |",
+        ),
+      ["id.consistency"],
+    ],
+    [
       "ストーリーを参照しない画面",
       // SCR-1 がストーリーを参照せず、US-1 は画面一覧に無くなる
       (r) => edit(r, "docs/02-ux/screens.md", "| 本人確認 | US-1 |", "| 本人確認 | なし |"),
@@ -442,6 +453,18 @@ describe("小項目の検査（--subitem）", () => {
     edit(root, "docs/02-ux/stories/US-3.feature", "@US-3 @PER-1", "@US-3 @PER-9");
     expect(errorCodes(sub(root, 2, "2-2"))).toEqual(["id.unresolved"]);
     expect(errorCodes(sub(root, 2, "2-1"))).toEqual([]);
+  });
+
+  it("MVP スライスの小項目には、関係する制約の整合の検査を含める", () => {
+    const root = copyFixture("todo-pass");
+    edit(
+      root,
+      "docs/02-ux/mvp.md",
+      "| US-2 | Must | 含む | 仮説 1 | なし |",
+      "| US-2 | Must | 含む | 仮説 1 | CST-1 |",
+    );
+    expect(errorCodes(sub(root, 2, "2-4"))).toEqual(["id.consistency"]);
+    expect(sub(root, 2, "2-2").passed).toBe(true);
   });
 
   it("対象外の成果物（新規の 1-5）は合格として返す", () => {
