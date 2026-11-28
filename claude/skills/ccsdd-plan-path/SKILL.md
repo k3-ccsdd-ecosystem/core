@@ -26,7 +26,7 @@ metadata:
 
 ## 手順
 
-1. `git branch --show-current` で作業ブランチを確かめる。`stage-1` でなければ `git switch stage-1`、無ければ `git switch -c stage-1 main`
+1. 作業ブランチを用意する: `git branch --show-current` が `stage-1` ならそのまま進む。違えば `git switch stage-1` を実行し、ブランチが無くて失敗したら `git fetch origin main` と `git switch --no-track -c stage-1 origin/main` を順に実行する（リモートの main の最新から作る）
 2. 「開発パターン」を書く: `docs/01-planning/as-is.md` があれば「既存」、無ければ「新規」
 3. 選択基準を読み、12 段階それぞれの「適用」を選ぶ。「理由」に、当てはめた基準（「常に実施」「既定」、または縮小の条件）と根拠を書く。根拠は企画書と制約一覧に書かれた事実だけにし、制約の ID は内容が条件に対応するものを挙げる（例: 外部連携の条件には「外部連携先と試験環境の有無」の CST）
 4. 「選択の基準」に、基準の出典と、基準から外れた選択（引数で人が指示したものだけ。無ければ「なし」）を書く

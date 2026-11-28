@@ -25,7 +25,7 @@ metadata:
 
 ## 手順
 
-1. `git branch --show-current` で作業ブランチを確かめる。`stage-1` でなければ `git switch stage-1`、無ければ `git switch -c stage-1 main`
+1. 作業ブランチを用意する: `git branch --show-current` が `stage-1` ならそのまま進む。違えば `git switch stage-1` を実行し、ブランチが無くて失敗したら `git fetch origin main` と `git switch --no-track -c stage-1 origin/main` を順に実行する（リモートの main の最新から作る）
 2. 「参照元」に、外部条件を受け取った日（受領日）と、受け取った値を観点ごとにそのまま書く
 3. テンプレートの 7 観点（CST-1〜CST-7）を 1 行ずつ埋める
    - 「内容」: 与件の値。与件に無い観点は「与件なし」

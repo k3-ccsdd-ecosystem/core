@@ -1,6 +1,6 @@
 # ブランチ・コミット・Issue・PR
 
-- 段階の作業は作業ブランチ `stage-<段階番号>`（例: `stage-1`）で行う。無ければ main の最新から作る。main に直接コミット・push しない
+- 段階の作業は作業ブランチ `stage-<段階番号>`（例: `stage-1`）で行う。無ければ、`git fetch origin main` の後に `git switch --no-track -c stage-<段階番号> origin/main` でリモートの main の最新から作る（手元の main は古いことがある）。main に直接コミット・push しない
 - コミットは小項目ごと。メッセージは「`<type>: <要約>`」で、小項目の成果物は「`docs: <小項目 ID> <成果物名>`」（例: `docs: 1-6 制約一覧`）。判定記録は「`docs: GATE-<n> 判定記録`」
 - `git add` はコミットするファイルを指定する（`git add .` や `git add -A` を使わない）
 - Issue のタイトルは「`<ID>: <要約>`」。本文に、背景、依頼内容、参照（リポジトリ、パス、コミット）を書く

@@ -34,7 +34,7 @@ bash .ccsdd/scripts/run-stage.sh 2 2-4
 bash .ccsdd/scripts/run-stage.sh 2 2-5
 ```
 
-- skill は作業ブランチ `stage-2`（main から作る）に成果物を書き、セルフレビューしてから小項目ごとにコミットする
+- skill は作業ブランチ `stage-2`（`git fetch` してからリモートの main の最新から作る）に成果物を書き、セルフレビューしてから小項目ごとにコミットする
 - 2-2 は 1 ストーリー 1 ファイル。受け入れ条件は Gherkin で書き、Scenario に `@US-<n>-AC<m>` を付ける（[ids.md](../ids.md) の 3 節）
 - 2-3 以降で既存のストーリーを直す必要が出たら、同じブランチで `.feature` を直し、直した理由をコミットメッセージに書く
 

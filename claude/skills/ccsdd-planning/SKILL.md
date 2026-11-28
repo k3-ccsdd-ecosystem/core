@@ -21,7 +21,7 @@ metadata:
 
 ## 手順（共通）
 
-1. `git branch --show-current` で作業ブランチを確かめる。`stage-1` でなければ `git switch stage-1`、無ければ `git switch -c stage-1 main`
+1. 作業ブランチを用意する: `git branch --show-current` が `stage-1` ならそのまま進む。違えば `git switch stage-1` を実行し、ブランチが無くて失敗したら `git fetch origin main` と `git switch --no-track -c stage-1 origin/main` を順に実行する（リモートの main の最新から作る）
 2. 下の「小項目ごとの手順」を、指定された小項目についてだけ行う
 3. 「セルフレビューの観点」で見直し、直す
 4. `node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --no-write` を実行し、自分の成果物への指摘が無いことを確かめる（まだ作っていない小項目の指摘は残ってよい）
