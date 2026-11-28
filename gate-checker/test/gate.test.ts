@@ -69,7 +69,7 @@ describe("合格例（todo-pass）", () => {
           "| 文書 | 所在 | 状態 | 備考 |\n|---|---|---|---|\n| 画面仕様 | なし | 無い | なし |",
         ),
         section("開発の実践", "main への直接 push（聞き取りは未確定）。"),
-        section("後工程への影響", "認証方式を制約一覧で決め直す。"),
+        section("制約に当たる事実", "認証はメールアドレスとパスワード（`legacy/README.md` に記載）。"),
       ].join("\n"),
     );
     expect(errorCodes(gate(root, 1).result)).toEqual(["path.unresolved"]);
@@ -82,14 +82,14 @@ describe("段階 1 の不合格例", () => {
   const cases: [string, (root: string) => void, string[]][] = [
     [
       "成果物が無い",
-      // 企画書と制約一覧の参照元も research.md を指している
+      // 企画書の参照元も research.md を指している
       (r) => rmSync(join(r, "docs/01-planning/research.md")),
-      ["file.missing", "path.unresolved", "path.unresolved"],
+      ["file.missing", "path.unresolved"],
     ],
     [
       "成果物が空",
       (r) => write(r, "docs/01-planning/research.md", ""),
-      Array(6).fill("section.missing"),
+      Array(5).fill("section.missing"),
     ],
     [
       "必須節が無い",

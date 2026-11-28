@@ -17,7 +17,7 @@ skills:
 | 小項目 | 成果物 | skill |
 |---|---|---|
 | 1-2 アイデアの発散と背景整理 | `docs/01-planning/brainstorm.md` | `ccsdd-planning` |
-| 1-3 類似事例・技術の調査 | `docs/01-planning/research.md` | `ccsdd-planning` |
+| 1-3 類似事例の調査 | `docs/01-planning/research.md` | `ccsdd-planning` |
 | 1-4 コンセプト・対象ユーザー・価値仮説の定義 | `docs/01-planning/concept.md` | `ccsdd-planning` |
 | 1-5 既存システムの調査（既存システムの更改のみ） | `docs/01-planning/as-is.md` | `ccsdd-as-is` |
 | 1-6 制約一覧の作成 | `docs/01-planning/constraints.md` | `ccsdd-constraints` |
