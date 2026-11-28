@@ -100,13 +100,20 @@ describe("settings.json の Bash の規則", () => {
     expect(all.filter((r) => r.startsWith("Bash(") && r.endsWith(":*)"))).toEqual([]);
   });
 
-  it("Edit の deny は配布物・CI・core.lock を守り、.ccsdd/runs/ は書ける", () => {
+  it("Read・Edit の規則に否定（!）を使わない（deny の中で否定しても読み書きを戻せない）", () => {
+    const all = [...settings.permissions.allow, ...settings.permissions.deny];
+    expect(all.filter((r) => /^(Read|Edit)\(!/.test(r))).toEqual([]);
+  });
+
+  it("Edit の deny は配布物・CI・ruleset・AI 設定・core.lock を守り、.ccsdd/runs/ は書ける", () => {
     const deny = settings.permissions.deny;
     // sync-core.ts の MAPPINGS で .ccsdd/ の下に配るディレクトリをすべて守る
     for (const dir of ["gate-checker", "templates", "docs", "scripts"]) {
       expect(deny).toContain(`Edit(.ccsdd/${dir}/**)`);
     }
     expect(deny).toContain("Edit(.github/workflows/**)");
+    expect(deny).toContain("Edit(.github/rulesets/**)");
+    expect(deny).toContain("Edit(.claude/**)");
     expect(deny).toContain("Edit(core.lock)");
     // ディレクトリ全体の deny は否定（!）で部分的に戻せないため、.ccsdd/** を deny しない
     expect(deny).not.toContain("Edit(.ccsdd/**)");

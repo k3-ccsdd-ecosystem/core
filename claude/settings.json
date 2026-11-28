@@ -84,7 +84,6 @@
       "Bash(gh api * --method=DELETE*)",
       "Read(**/.env)",
       "Read(**/.env.*)",
-      "Read(!**/.env.example)",
       "Read(**/*.pem)",
       "Read(**/*.key)",
       "Read(**/id_rsa*)",
@@ -106,6 +105,8 @@
       "Edit(.ccsdd/docs/**)",
       "Edit(.ccsdd/scripts/**)",
       "Edit(.github/workflows/**)",
+      "Edit(.github/rulesets/**)",
+      "Edit(.claude/**)",
       "Edit(core.lock)"
     ]
   }
