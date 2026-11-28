@@ -69,7 +69,10 @@ describe("合格例（todo-pass）", () => {
           "| 文書 | 所在 | 状態 | 備考 |\n|---|---|---|---|\n| 画面仕様 | なし | 無い | なし |",
         ),
         section("開発の実践", "main への直接 push（聞き取りは未確定）。"),
-        section("制約に当たる事実", "認証はメールアドレスとパスワード（`legacy/README.md` に記載）。"),
+        section(
+          "制約に当たる事実",
+          "認証はメールアドレスとパスワード（`legacy/README.md` に記載）。",
+        ),
       ].join("\n"),
     );
     expect(errorCodes(gate(root, 1).result)).toEqual(["path.unresolved"]);
