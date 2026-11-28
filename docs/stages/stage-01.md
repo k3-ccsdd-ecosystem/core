@@ -23,7 +23,7 @@
 | 1-5 | 現状把握 | 既存システムの調査 | （既存）リポジトリ、稼働環境、既存文書 | 現状調査報告（`docs/01-planning/as-is.md`） | `spec/01-planning/as-is.md` | `ccsdd-as-is` | planner | 必須節、表（開発パターンが「既存」のときだけ） |  | ○ |
 | 1-6 | 制約 | 制約一覧の作成 | 1-4 企画書、（外部）法規・予算・契約条件、（既存）1-5 現状調査報告 | 制約一覧（`docs/01-planning/constraints.md`。ID: `CST`） | `spec/01-planning/constraints.md` | `ccsdd-constraints` | planner | 必須節、7 観点の網羅、全列、`CST` の形式・重複・参照 | ○ | ○ |
 | 1-7 | 計画 | 適用する段階と深さの選択（計画パス） | 1-4 企画書、1-6 制約一覧、（既存）1-5 現状調査報告、選択基準（`.ccsdd/docs/plan-path-criteria.md`） | 計画パス（`docs/01-planning/plan-path.md`） | `spec/01-planning/plan-path.md` | `ccsdd-plan-path` | planner | 必須節、開発パターン、12 段階の適用と理由、基準の出典 | ○ | ○ |
-| 1-8 | 判定 | 追求判定 | 1-3 調査メモ、1-4 企画書、1-6 制約一覧、1-7 計画パス | 判定記録（`gates/gate-1.md`、`gates/gate-1.result.json`） | `common/gate.md` | `ccsdd-gate` | reviewer | 上記すべて。CI では判定記録も（`--record`） | ○ | ○ |
+| 1-8 | 判定 | 追求判定 | 1-2 ブレスト記録、1-3 調査メモ、1-4 企画書、1-6 制約一覧、1-7 計画パス、（既存）1-5 現状調査報告 | 判定記録（`gates/gate-1.md`、`gates/gate-1.result.json`） | `common/gate.md` | `ccsdd-gate` | reviewer | 上記すべて。CI では判定記録も（`--record`） | ○ | ○ |
 
 ## 2. 作業の進め方
 
