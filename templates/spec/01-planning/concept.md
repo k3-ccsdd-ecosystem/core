@@ -1,7 +1,7 @@
 # 企画書: {{プロダクト名}}
 
 <!--
-小項目 1-3「コンセプト・対象ユーザー・価値仮説の定義」の成果物。置き場: docs/01-planning/concept.md
+小項目 1-4「コンセプト・対象ユーザー・価値仮説の定義」の成果物。置き場: docs/01-planning/concept.md
 引き渡し物（段階 2 の入力）。書き方の共通ルールは .claude/rules/documents.md。
 -->
 
@@ -10,6 +10,7 @@
 <!-- 入力にした成果物のパス（ルートからの相対パスを `…` で書く） -->
 
 - `docs/01-planning/brainstorm.md`
+- `docs/01-planning/research.md`
 
 ## コンセプト
 

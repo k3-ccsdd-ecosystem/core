@@ -18,12 +18,12 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1-1 | 準備 | spec リポジトリの作成と雛形適用 | （外部）プロジェクトの開始 | spec リポジトリ（成果物ディレクトリ、AI 設定 `.claude/`、core の配布物 `.ccsdd/` と `core.lock`、CI（`gate-check --stage <n> --record` を実行する workflow。template-spec で作る）） | — | —（人が実施。2 節） | — | — | ○ | ○ |
 | 1-2 | 企画 | アイデアの発散と背景整理 | 1-1 spec リポジトリ、（外部）着想・課題メモ | ブレスト記録（`docs/01-planning/brainstorm.md`） | `spec/01-planning/brainstorm.md` | `ccsdd-planning` | planner | 必須節、発散したアイデア 3 件以上 | ○ | ○ |
-| 1-3 | 企画 | コンセプト・対象ユーザー・価値仮説の定義 | 1-2 ブレスト記録 | 企画書（`docs/01-planning/concept.md`） | `spec/01-planning/concept.md` | `ccsdd-planning` | planner | 必須節、表、検証の問答 3 件以上、参照元のパス | ○ | ○ |
-| 1-4 | 企画 | 類似事例・技術の調査 | 1-2 ブレスト記録 | 調査メモ（`docs/01-planning/research.md`） | `spec/01-planning/research.md` | `ccsdd-planning` | planner | 必須節、各行の出典、参照元のパス | ○ | ○ |
+| 1-3 | 企画 | 類似事例・技術の調査 | 1-2 ブレスト記録 | 調査メモ（`docs/01-planning/research.md`） | `spec/01-planning/research.md` | `ccsdd-planning` | planner | 必須節、各行の出典、参照元のパス | ○ | ○ |
+| 1-4 | 企画 | コンセプト・対象ユーザー・価値仮説の定義 | 1-2 ブレスト記録、1-3 調査メモ | 企画書（`docs/01-planning/concept.md`） | `spec/01-planning/concept.md` | `ccsdd-planning` | planner | 必須節、表、検証の問答 3 件以上、参照元のパス | ○ | ○ |
 | 1-5 | 現状把握 | 既存システムの調査 | （既存）リポジトリ、稼働環境、既存文書 | 現状調査報告（`docs/01-planning/as-is.md`） | `spec/01-planning/as-is.md` | `ccsdd-as-is` | planner | 必須節、表（開発パターンが「既存」のときだけ） |  | ○ |
-| 1-6 | 制約 | 制約一覧の作成 | 1-3 企画書、1-4 調査メモ、（外部）法規・予算・契約条件、（既存）1-5 現状調査報告 | 制約一覧（`docs/01-planning/constraints.md`。ID: `CST`） | `spec/01-planning/constraints.md` | `ccsdd-constraints` | planner | 必須節、7 観点の網羅、全列、`CST` の形式・重複・参照 | ○ | ○ |
-| 1-7 | 計画 | 適用する段階と深さの選択（計画パス） | 1-3 企画書、1-6 制約一覧、（既存）1-5 現状調査報告 | 計画パス（`docs/01-planning/plan-path.md`） | `spec/01-planning/plan-path.md` | `ccsdd-plan-path` | planner | 必須節、開発パターン、12 段階の適用と理由 | ○ | ○ |
-| 1-8 | 判定 | 追求判定 | 1-3 企画書、1-4 調査メモ、1-6 制約一覧、1-7 計画パス | 判定記録（`gates/gate-1.md`、`gates/gate-1.result.json`） | `common/gate.md` | `ccsdd-gate` | reviewer | 上記すべて。CI では判定記録も（`--record`） | ○ | ○ |
+| 1-6 | 制約 | 制約一覧の作成 | 1-3 調査メモ、1-4 企画書、（外部）法規・予算・契約条件、（既存）1-5 現状調査報告 | 制約一覧（`docs/01-planning/constraints.md`。ID: `CST`） | `spec/01-planning/constraints.md` | `ccsdd-constraints` | planner | 必須節、7 観点の網羅、全列、`CST` の形式・重複・参照 | ○ | ○ |
+| 1-7 | 計画 | 適用する段階と深さの選択（計画パス） | 1-4 企画書、1-6 制約一覧、（既存）1-5 現状調査報告 | 計画パス（`docs/01-planning/plan-path.md`） | `spec/01-planning/plan-path.md` | `ccsdd-plan-path` | planner | 必須節、開発パターン、12 段階の適用と理由 | ○ | ○ |
+| 1-8 | 判定 | 追求判定 | 1-3 調査メモ、1-4 企画書、1-6 制約一覧、1-7 計画パス | 判定記録（`gates/gate-1.md`、`gates/gate-1.result.json`） | `common/gate.md` | `ccsdd-gate` | reviewer | 上記すべて。CI では判定記録も（`--record`） | ○ | ○ |
 
 ## 2. 作業の進め方
 

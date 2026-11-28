@@ -22,9 +22,30 @@
       ]
     },
     {
+      "id": "research",
+      "title": "調査メモ",
+      "subitem": "1-3",
+      "path": "docs/01-planning/research.md",
+      "template": "spec/01-planning/research.md",
+      "sourceSection": "参照元",
+      "sections": ["参照元", "調査の問い", "類似事例", "技術", "示唆", "出典"],
+      "tables": [
+        {
+          "section": "類似事例",
+          "columns": ["事例", "概要", "参考にする点", "出典"],
+          "nonEmpty": ["事例", "概要", "参考にする点", "出典"]
+        },
+        {
+          "section": "技術",
+          "columns": ["技術", "用途", "採否の見込み", "出典"],
+          "nonEmpty": ["技術", "用途", "採否の見込み", "出典"]
+        }
+      ]
+    },
+    {
       "id": "concept",
       "title": "企画書",
-      "subitem": "1-3",
+      "subitem": "1-4",
       "path": "docs/01-planning/concept.md",
       "template": "spec/01-planning/concept.md",
       "sourceSection": "参照元",
@@ -53,27 +74,6 @@
           "columns": ["問い", "回答", "残る懸念"],
           "nonEmpty": ["問い", "回答", "残る懸念"],
           "minRows": 3
-        }
-      ]
-    },
-    {
-      "id": "research",
-      "title": "調査メモ",
-      "subitem": "1-4",
-      "path": "docs/01-planning/research.md",
-      "template": "spec/01-planning/research.md",
-      "sourceSection": "参照元",
-      "sections": ["参照元", "調査の問い", "類似事例", "技術", "示唆", "出典"],
-      "tables": [
-        {
-          "section": "類似事例",
-          "columns": ["事例", "概要", "参考にする点", "出典"],
-          "nonEmpty": ["事例", "概要", "参考にする点", "出典"]
-        },
-        {
-          "section": "技術",
-          "columns": ["技術", "用途", "採否の見込み", "出典"],
-          "nonEmpty": ["技術", "用途", "採否の見込み", "出典"]
         }
       ]
     },

@@ -3,6 +3,7 @@
 ## 参照元
 
 - `docs/01-planning/brainstorm.md`
+- `docs/01-planning/research.md`
 
 ## コンセプト
 

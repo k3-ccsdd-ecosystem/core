@@ -81,9 +81,9 @@ describe("段階 1 の不合格例", () => {
   const cases: [string, (root: string) => void, string[]][] = [
     [
       "成果物が無い",
-      // 制約一覧の参照元も research.md を指している
+      // 企画書と制約一覧の参照元も research.md を指している
       (r) => rmSync(join(r, "docs/01-planning/research.md")),
-      ["file.missing", "path.unresolved"],
+      ["file.missing", "path.unresolved", "path.unresolved"],
     ],
     [
       "成果物が空",

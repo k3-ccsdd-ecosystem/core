@@ -1,6 +1,6 @@
 ---
 name: planner
-description: 段階 1（企画）の工程担当。小項目 1-2〜1-7（ブレスト記録、企画書、調査メモ、現状調査報告、制約一覧、計画パス）の成果物を作る・直すときに委譲する。判定（1-8）は行わない。
+description: 段階 1（企画）の工程担当。小項目 1-2〜1-7（ブレスト記録、調査メモ、企画書、現状調査報告、制約一覧、計画パス）の成果物を作る・直すときに委譲する。判定（1-8）は行わない。
 tools: Read, Write, Edit, Grep, Glob, Bash, WebSearch, WebFetch
 model: inherit
 skills:
@@ -17,8 +17,8 @@ skills:
 | 小項目 | 成果物 | skill |
 |---|---|---|
 | 1-2 アイデアの発散と背景整理 | `docs/01-planning/brainstorm.md` | `ccsdd-planning` |
-| 1-3 コンセプト・対象ユーザー・価値仮説の定義 | `docs/01-planning/concept.md` | `ccsdd-planning` |
-| 1-4 類似事例・技術の調査 | `docs/01-planning/research.md` | `ccsdd-planning` |
+| 1-3 類似事例・技術の調査 | `docs/01-planning/research.md` | `ccsdd-planning` |
+| 1-4 コンセプト・対象ユーザー・価値仮説の定義 | `docs/01-planning/concept.md` | `ccsdd-planning` |
 | 1-5 既存システムの調査（既存システムの更改のみ） | `docs/01-planning/as-is.md` | `ccsdd-as-is` |
 | 1-6 制約一覧の作成 | `docs/01-planning/constraints.md` | `ccsdd-constraints` |
 | 1-7 適用する段階と深さの選択 | `docs/01-planning/plan-path.md` | `ccsdd-plan-path` |

@@ -16,7 +16,7 @@
 
 | ID | 中項目 | 小項目 | インプット | アウトプット（置き場） | テンプレート | skill | agent | 機械チェック |
 |---|---|---|---|---|---|---|---|---|
-| 2-1 | 設計 | ペルソナとジャーニーの作成 | 1-3 企画書、1-6 制約一覧 | ペルソナとジャーニー（`docs/02-ux/personas.md`。ID: `PER`） | `spec/02-ux/personas.md` | `ccsdd-ux-design` | ux-designer | 必須節、表、全ペルソナにジャーニー、`PER` の形式・重複・参照 |
+| 2-1 | 設計 | ペルソナとジャーニーの作成 | 1-4 企画書、1-6 制約一覧 | ペルソナとジャーニー（`docs/02-ux/personas.md`。ID: `PER`） | `spec/02-ux/personas.md` | `ccsdd-ux-design` | ux-designer | 必須節、表、全ペルソナにジャーニー、`PER` の形式・重複・参照 |
 | 2-2 | 設計 | ユーザーストーリーと受け入れ条件の作成 | 2-1 ペルソナ、ジャーニー | ストーリー一覧（`docs/02-ux/stories/US-<n>.feature`。ID: `US`、`US-<n>-AC<m>`） | `spec/02-ux/stories/US-n.feature` | `ccsdd-ux-design` | ux-designer | Gherkin の構文、ID タグ、ファイル名、When / Then、全ストーリーがペルソナを参照 |
 | 2-3 | 設計 | 画面遷移の定義 | 2-2 ストーリー一覧 | 画面遷移図（`docs/02-ux/screens.md`。ID: `SCR`） | `spec/02-ux/screens.md` | `ccsdd-ux-design` | ux-designer | 必須節、表、全ストーリーに画面、全画面がストーリーを参照 |
 | 2-4 | 設計 | MVP の切り方（ストーリーの優先順位） | 2-2 ストーリー一覧、1-6 制約一覧 | MVP スライス（`docs/02-ux/mvp.md`） | `spec/02-ux/mvp.md` | `ccsdd-ux-design` | ux-designer | 必須節、優先度と MVP の値、全ストーリーが分類済み |
