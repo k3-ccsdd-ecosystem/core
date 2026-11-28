@@ -1,6 +1,6 @@
 # core の暫定決定
 
-core v0.1 の構築で、管理リポジトリの決定事項（D1〜D25）に書かれていない部分を埋めた暫定の決定。拒否・変更する場合は、該当する番号を挙げて管理リポジトリの Issue に積む。
+core v0.1 の構築で、管理リポジトリの決定事項（D 系）に書かれていない部分を埋めた暫定の決定。拒否・変更する場合は、該当する番号を挙げて管理リポジトリの Issue に積む。
 
 この文書の構成:
 
@@ -119,7 +119,7 @@ core v0.1 の構築で、管理リポジトリの決定事項（D1〜D25）に�
 | L43 | Biome は Markdown を対象にしない | Biome 2.6 で Markdown の整形が入り、表の桁揃えで人と AI が書く文書の差分が大きくなる | — |
 | L44 | Vitest は D13 どおり 3 系にした。`npm audit` で開発依存の既知の脆弱性（@vitest/mocker、tinypool。修正版は Vitest 4.1.11 / 5 以降）が出る | D13 に従った。試験の実行時だけの依存で、配布物（dist）には含まれない | D13 の見直し（Vitest 4 以降への更新を提案） |
 | L45 | CI の actions は SHA で固定する（actions/checkout v7.0.1、actions/setup-node v7.1.0） | D4「actions はタグ / SHA 固定参照」 | 依存の定期更新時 |
-| L56 | LICENSE は MIT（`Copyright (c) 2026 k3-ccsdd-ecosystem`）。core の LICENSE は core のコードに適用される | 管理リポジトリでの決定（2026-11-09） | — |
+| L56 | core と雛形（template-*）の LICENSE は MIT（`Copyright (c) 2026 k3-ccsdd-ecosystem`）。製品リポジトリ（具体的なサービスの実装を持つもの）は LICENSE を置かない（全権利保留）。雛形から複製された LICENSE は、製品の生成時（1-1）に削除する。sync-core は LICENSE を配らない | D26（2026-11-28 の改訂） | — |
 
 ## 8. 先行事例からの取り込み
 

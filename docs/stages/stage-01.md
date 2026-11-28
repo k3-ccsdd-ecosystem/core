@@ -30,7 +30,8 @@
 1-1 は人が行う:
 
 1. GitHub で template-spec から製品の spec リポジトリを作る（例: `gh repo create <org>/<product>-spec --template k3-ccsdd-ecosystem/template-spec --public --clone`）
-2. 既存のリポジトリに後付けする場合や、雛形より新しい core を入れる場合は、core のクローンで `scripts/sync-core.sh --target <spec リポジトリ>` を実行し、`core.lock` とコピーしたファイルをコミットする
+2. 雛形から複製された `LICENSE` を削除してコミットする。製品リポジトリは LICENSE を置かない（全権利保留。D26）
+3. 既存のリポジトリに後付けする場合や、雛形より新しい core を入れる場合は、core のクローンで `scripts/sync-core.sh --target <spec リポジトリ>` を実行し、`core.lock` とコピーしたファイルをコミットする
 
 開発パターン（新規 / 既存）は、人が段階 1 を始める前に決める:
 

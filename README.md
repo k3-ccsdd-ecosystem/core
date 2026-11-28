@@ -76,7 +76,7 @@ scripts/sync-core.sh --target ../todo-spec --check             # 配布先と co
 
 - hash は改行を LF に揃えて計算する。対象リポジトリには `.gitattributes`（`* text=auto eol=lf`）を置く
 - ローカルの改変は core へ PR して取り込み、再配布する（D5）
-- core の [LICENSE](./LICENSE)（MIT）は core のコードに適用される
+- ライセンス（D26）: core と雛形（template-*）は MIT（core の [LICENSE](./LICENSE)）。製品リポジトリは LICENSE を置かない（全権利保留）。sync-core は LICENSE を配らず、雛形から複製された LICENSE は製品の生成時（1-1）に削除する
 
 ## 段階の実行
 
