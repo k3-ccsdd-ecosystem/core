@@ -52,7 +52,7 @@ AI が成果物を作って機械チェックとレビューを済ませ、人�
 - 4 節がそろい空でない。記入欄 `{{...}}` が残っていない。題が `GATE-<n>` で始まる
 - 「人の判定」の 5 項目（判定、判定者、日付、条件、理由）がすべてある。判定は 4 つの値のどれか、日付は YYYY-MM-DD。条件が無いときは「なし」と書く
 - 「対象」と「引き渡し物」の表の全列が埋まっている
-- 判定が Go または条件付き Go なら、成果物の機械チェックが合格している
+- 判定が Go または条件付き Go なら、成果物の機械チェックが合格している。保留・No-Go なら成果物の合否を問わず、判定記録の検査だけで合否を決める
 
 ## 3. 機械チェックの結果（`gates/gate-<n>.result.json`）
 
@@ -67,9 +67,12 @@ gate-checker が書く。判定記録の「機械チェック結果」の生デ�
 | `checkedAt` | 実行日時（ISO 8601、UTC） |
 | `commit` / `dirty` | 対象リポジトリの HEAD と、未コミットの変更の有無（git 管理外なら `null`） |
 | `rules` | 使った完了条件のファイル名 |
-| `passed` | 合否（不合格の検査が 1 つも無ければ `true`） |
+| `subitem` | `--subitem` で絞った小項目（指定したときだけ） |
+| `passed` | 合否。`artifacts` では不合格の検査が 1 つも無ければ `true`。`record` では判定記録が合格で、判定が Go・条件付き Go なら成果物も合格のとき `true` |
+| `artifactsPassed` | 判定記録を除く検査の合否 |
+| `decision` | 判定記録の判定の値（`record` で読めたときだけ。それ以外は `null`） |
 | `summary` | 検査数、不合格数、対象外数、エラー数、警告数 |
-| `checks` | 検査ごとの `id`、`title`、`target`、`status`（`pass` / `fail` / `skip`）、`reason`、`findings`（`code`、`severity`、`message`、`file`、`line`） |
+| `checks` | 検査ごとの `id`、`title`、`subitem`（成果物と判定記録の検査だけ）、`target`、`status`（`pass` / `fail` / `skip`）、`reason`、`findings`（`code`、`severity`、`message`、`file`、`line`） |
 | `ids` | 定義された ID の一覧（種類ごと） |
 
 ## 4. gate-checker の使い方
@@ -88,6 +91,7 @@ node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --root .
 | `--root <path>` | 対象リポジトリのルート（既定: カレントディレクトリ） |
 | `--rules-dir <dir>` | 完了条件のディレクトリ（既定: CLI の位置から見た `../rules`） |
 | `--record` | 判定記録も検査する（人の判定の記入後に CI で使う） |
+| `--subitem <ID>` | 合否を、小項目 `<ID>` の成果物の検査と、その成果物の中にある ID の形式・重複・参照の指摘だけで決める。ID の対応の検査（全ストーリーに画面など）は含めない。結果 JSON は書かない。`--record` とは併用できない。各小項目の skill が自分の成果物を確かめるのに使う |
 | `--no-write` | 結果 JSON を書かない |
 | `--json` | 結果 JSON を標準出力に出す |
 

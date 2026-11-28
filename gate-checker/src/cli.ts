@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// gate-check --stage <n> --root <repo-path> [--rules-dir <dir>] [--record] [--no-write] [--json]
+// gate-check --stage <n> --root <repo-path> [--rules-dir <dir>] [--record | --subitem <ID>] [--no-write] [--json]
 
 import { realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -14,12 +14,14 @@ export const USAGE = `使い方: gate-check --stage <n> [--root <repo-path>] [�
 
 段階 <n> の完了条件を対象リポジトリで検査し、gates/gate-<n>.result.json を書く。
 不合格なら終了コード 1、引数・完了条件の誤りは 2。
+--record では、判定が保留・No-Go なら成果物の不合格を合否に含めない。
 
 オプション:
   --stage <n>        段階番号（必須）
   --root <path>      対象リポジトリのルート（既定: カレントディレクトリ）
   --rules-dir <dir>  完了条件のディレクトリ（既定: この CLI の ../rules）
   --record           判定記録 gates/gate-<n>.md も検査する（人の判定の記入後、CI で使う）
+  --subitem <ID>     合否を小項目 <ID> の成果物の検査と、その成果物の中の ID の指摘だけで決める（結果 JSON は書かない）
   --no-write         結果 JSON を書かない
   --json             標準出力に結果 JSON を出す
   -h, --help         この説明
@@ -63,6 +65,7 @@ export function main(argv: string[], io: Io = { out: console.log, err: console.e
       rulesDir: resolve(values["rules-dir"] ?? defaultRulesDir()),
       record: values.record ?? false,
       write: !(values["no-write"] ?? false),
+      subitem: values.subitem,
     });
     io.out(values.json ? JSON.stringify(result, null, 2) : formatText(result, written));
     return result.passed ? 0 : 1;
@@ -85,6 +88,7 @@ function parse(argv: string[]) {
       root: { type: "string" },
       "rules-dir": { type: "string" },
       record: { type: "boolean" },
+      subitem: { type: "string" },
       "no-write": { type: "boolean" },
       json: { type: "boolean" },
       help: { type: "boolean", short: "h" },

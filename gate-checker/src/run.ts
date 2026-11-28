@@ -32,8 +32,10 @@ export interface RunOptions {
   rulesDir: string;
   /** 判定記録（gates/gate-<n>.md）も検査する */
   record?: boolean;
-  /** gates/gate-<n>.result.json を書く（既定 true） */
+  /** gates/gate-<n>.result.json を書く（既定 true。subitem を指定すると書かない） */
   write?: boolean;
+  /** 合否をこの小項目の成果物の検査と、その成果物の中の ID の形式・重複・参照の指摘だけで決める */
+  subitem?: string;
   now?: Date;
 }
 
@@ -89,8 +91,41 @@ export function compareIds(a: string, b: string): number {
   return a.localeCompare(b, "en", { numeric: true });
 }
 
-function check(id: string, title: string, findings: Finding[], target?: string): CheckResult {
-  return finalize({ id, title, target, status: "pass", findings });
+function check(
+  id: string,
+  title: string,
+  findings: Finding[],
+  target?: string,
+  subitem?: string,
+): CheckResult {
+  return finalize({ id, title, subitem, target, status: "pass", findings });
+}
+
+/** 小項目の成果物の中にある指摘だけを見る ID の検査（対応の検査は後の小項目に依存するため含めない） */
+const SUBITEM_ID_CHECKS = ["ids:format", "ids:duplicate", "ids:unresolved"];
+
+/** 成果物の小項目（判定の小項目を除く）と、その成果物のパス・glob */
+export function subitemTargets(rules: StageRules): Map<string, string[]> {
+  const targets = new Map<string, string[]>();
+  const add = (subitem: string, path: string) =>
+    targets.set(subitem, [...(targets.get(subitem) ?? []), path]);
+  for (const a of rules.artifacts) add(a.subitem, a.path);
+  for (const g of rules.gherkin ?? []) add(g.subitem, g.files);
+  return targets;
+}
+
+function selectSubitem(checks: CheckResult[], subitem: string, targets: string[]): CheckResult[] {
+  const own = checks.filter((c) => c.subitem === subitem);
+  const ids = checks
+    .filter((c) => SUBITEM_ID_CHECKS.includes(c.id))
+    .map((c) =>
+      finalize({
+        ...c,
+        status: "pass",
+        findings: c.findings.filter((f) => f.file !== undefined && matchesAny(f.file, targets)),
+      }),
+    );
+  return [...own, ...ids];
 }
 
 interface IdScan {
@@ -230,10 +265,14 @@ function idChecks(rules: StageRules, scan: IdScan): CheckResult[] {
   return results;
 }
 
-function checkRecord(root: string, rules: StageRules, artifactsPassed: boolean): CheckResult {
+function checkRecord(
+  root: string,
+  rules: StageRules,
+  artifactsPassed: boolean,
+): { check: CheckResult; decision: string | null } {
   const rule = rules.record;
   const result = checkArtifact(root, { ...rule, required: true }, "record");
-  if (!existsSync(join(root, rule.path))) return result;
+  if (!existsSync(join(root, rule.path))) return { check: result, decision: null };
   const doc = parseMarkdown(readText(root, rule.path));
   const title = doc.headings.find((h) => h.level === 1);
   if (!title || !new RegExp(`^${rules.gate}(?:[:：\\s]|$)`).test(title.text)) {
@@ -255,7 +294,7 @@ function checkRecord(root: string, rules: StageRules, artifactsPassed: boolean):
       line: decision.line,
     });
   }
-  return finalize(result);
+  return { check: finalize(result), decision: decision?.value || null };
 }
 
 function git(root: string, args: string[]): string | null {
@@ -272,8 +311,18 @@ function git(root: string, args: string[]): string | null {
 export const resultPath = (stage: number) => `gates/gate-${stage}.result.json`;
 
 export function runGate(options: RunOptions): RunOutput {
-  const { stage, root } = options;
+  const { stage, root, subitem } = options;
   const { rules, ids, rulesFile } = loadRules(options.rulesDir, stage);
+  const targets = subitem === undefined ? undefined : subitemTargets(rules).get(subitem);
+  if (subitem !== undefined) {
+    if (options.record) throw new ConfigError("--subitem と --record は同時に指定できません");
+    if (!targets) {
+      const known = [...subitemTargets(rules).keys()].sort(compareIds).join(", ");
+      throw new ConfigError(
+        `小項目 ${subitem} は段階 ${stage} の成果物の小項目ではありません（成果物の小項目: ${known}）`,
+      );
+    }
+  }
   const classifier = new IdClassifier(ids);
   // 成果物の検査は小項目の順に並べる
   const bySubitem: { subitem: string; check: CheckResult }[] = [];
@@ -303,16 +352,27 @@ export function runGate(options: RunOptions): RunOutput {
     }
     bySubitem.push({
       subitem: g.subitem,
-      check: check(`gherkin:${g.id}`, `${g.subitem} ${g.title}`, findings, g.files),
+      check: check(`gherkin:${g.id}`, `${g.subitem} ${g.title}`, findings, g.files, g.subitem),
     });
   }
-  const checks = bySubitem.sort((a, b) => compareIds(a.subitem, b.subitem)).map((x) => x.check);
+  let checks = bySubitem.sort((a, b) => compareIds(a.subitem, b.subitem)).map((x) => x.check);
 
   const scan = scanIds(root, rules, classifier, featureLines, featureDefs, broken);
   checks.push(...idChecks(rules, scan));
+  if (subitem !== undefined && targets) checks = selectSubitem(checks, subitem, targets);
 
   const artifactsPassed = checks.every((c) => c.status !== "fail");
-  if (options.record) checks.push(checkRecord(root, rules, artifactsPassed));
+  let passed = artifactsPassed;
+  let decision: string | null = null;
+  if (options.record) {
+    const record = checkRecord(root, rules, artifactsPassed);
+    checks.push(record.check);
+    decision = record.decision;
+    // 保留・No-Go は成果物の合格を前提にしない（docs/gates.md の 1 節）
+    const requiresPass =
+      decision === null || rules.record.decisionsRequiringPass.includes(decision);
+    passed = record.check.status !== "fail" && (artifactsPassed || !requiresPass);
+  }
 
   const out = resultPath(stage);
   const commit = git(root, ["rev-parse", "HEAD"]);
@@ -336,7 +396,10 @@ export function runGate(options: RunOptions): RunOutput {
     commit,
     dirty: status === null ? null : status !== "",
     rules: rulesFile,
-    passed: checks.every((c) => c.status !== "fail"),
+    ...(subitem === undefined ? {} : { subitem }),
+    passed,
+    artifactsPassed,
+    decision,
     summary: {
       checks: checks.length,
       failed: checks.filter((c) => c.status === "fail").length,
@@ -348,7 +411,7 @@ export function runGate(options: RunOptions): RunOutput {
     ids: defined,
   };
 
-  if (options.write === false) return { result };
+  if (options.write === false || subitem !== undefined) return { result };
   mkdirSync(join(root, "gates"), { recursive: true });
   writeFileSync(join(root, out), `${JSON.stringify(result, null, 2)}\n`, "utf8");
   return { result, written: out };

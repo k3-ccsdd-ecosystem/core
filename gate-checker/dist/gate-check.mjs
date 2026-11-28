@@ -15,7 +15,9 @@ import { parseArgs } from "node:util";
 var LABEL = { pass: "合格", fail: "不合格", skip: "対象外" };
 function formatText(result, written) {
   const lines = [];
-  lines.push(`gate-check: 段階 ${result.stage}（${result.gate} ${result.title}）`);
+  lines.push(
+    `gate-check: 段階 ${result.stage}（${result.gate} ${result.title}）${result.subitem ? `、小項目 ${result.subitem}` : ""}`
+  );
   lines.push(
     `commit: ${result.commit ?? "（git 管理外）"}${result.dirty ? "（未コミットの変更あり）" : ""}`
   );
@@ -31,6 +33,9 @@ function formatText(result, written) {
   lines.push(
     `結果: ${result.passed ? "合格" : "不合格"}（検査 ${s.checks}、不合格 ${s.failed}、対象外 ${s.skipped}、エラー ${s.errors}、警告 ${s.warnings}）`
   );
+  if (result.passed && !result.artifactsPassed && result.decision) {
+    lines.push(`判定が「${result.decision}」のため、成果物の不合格は合否に含めない`);
+  }
   if (written) lines.push(`書き出し: ${written}`);
   return lines.join("\n");
 }
@@ -333,6 +338,7 @@ function checkArtifact(root, rule, idPrefix = "artifact") {
   const result = {
     id: `${idPrefix}:${rule.id}`,
     title: `${rule.subitem} ${rule.title}`,
+    subitem: rule.subitem,
     target: rule.path,
     status: "pass",
     findings: []
@@ -9304,8 +9310,27 @@ function loadRules(rulesDir, stage) {
 function compareIds(a, b) {
   return a.localeCompare(b, "en", { numeric: true });
 }
-function check(id, title, findings, target) {
-  return finalize({ id, title, target, status: "pass", findings });
+function check(id, title, findings, target, subitem) {
+  return finalize({ id, title, subitem, target, status: "pass", findings });
+}
+var SUBITEM_ID_CHECKS = ["ids:format", "ids:duplicate", "ids:unresolved"];
+function subitemTargets(rules) {
+  const targets = /* @__PURE__ */ new Map();
+  const add = (subitem, path) => targets.set(subitem, [...targets.get(subitem) ?? [], path]);
+  for (const a of rules.artifacts) add(a.subitem, a.path);
+  for (const g of rules.gherkin ?? []) add(g.subitem, g.files);
+  return targets;
+}
+function selectSubitem(checks, subitem, targets) {
+  const own = checks.filter((c) => c.subitem === subitem);
+  const ids = checks.filter((c) => SUBITEM_ID_CHECKS.includes(c.id)).map(
+    (c) => finalize({
+      ...c,
+      status: "pass",
+      findings: c.findings.filter((f) => f.file !== void 0 && matchesAny(f.file, targets))
+    })
+  );
+  return [...own, ...ids];
 }
 function scanIds(root, rules, classifier, featureLines, featureDefs, broken) {
   const tokens = [];
@@ -9416,7 +9441,7 @@ function idChecks(rules, scan) {
 function checkRecord(root, rules, artifactsPassed) {
   const rule = rules.record;
   const result = checkArtifact(root, { ...rule, required: true }, "record");
-  if (!existsSync2(join2(root, rule.path))) return result;
+  if (!existsSync2(join2(root, rule.path))) return { check: result, decision: null };
   const doc = parseMarkdown(readText(root, rule.path));
   const title = doc.headings.find((h) => h.level === 1);
   if (!title || !new RegExp(`^${rules.gate}(?:[:：\\s]|$)`).test(title.text)) {
@@ -9438,7 +9463,7 @@ function checkRecord(root, rules, artifactsPassed) {
       line: decision.line
     });
   }
-  return finalize(result);
+  return { check: finalize(result), decision: decision?.value || null };
 }
 function git(root, args) {
   try {
@@ -9452,8 +9477,18 @@ function git(root, args) {
 }
 var resultPath = (stage) => `gates/gate-${stage}.result.json`;
 function runGate(options) {
-  const { stage, root } = options;
+  const { stage, root, subitem } = options;
   const { rules, ids, rulesFile } = loadRules(options.rulesDir, stage);
+  const targets = subitem === void 0 ? void 0 : subitemTargets(rules).get(subitem);
+  if (subitem !== void 0) {
+    if (options.record) throw new ConfigError("--subitem と --record は同時に指定できません");
+    if (!targets) {
+      const known = [...subitemTargets(rules).keys()].sort(compareIds).join(", ");
+      throw new ConfigError(
+        `小項目 ${subitem} は段階 ${stage} の成果物の小項目ではありません（成果物の小項目: ${known}）`
+      );
+    }
+  }
   const classifier = new IdClassifier(ids);
   const bySubitem = [];
   for (const a of rules.artifacts)
@@ -9480,14 +9515,23 @@ function runGate(options) {
     }
     bySubitem.push({
       subitem: g.subitem,
-      check: check(`gherkin:${g.id}`, `${g.subitem} ${g.title}`, findings2, g.files)
+      check: check(`gherkin:${g.id}`, `${g.subitem} ${g.title}`, findings2, g.files, g.subitem)
     });
   }
-  const checks = bySubitem.sort((a, b) => compareIds(a.subitem, b.subitem)).map((x) => x.check);
+  let checks = bySubitem.sort((a, b) => compareIds(a.subitem, b.subitem)).map((x) => x.check);
   const scan = scanIds(root, rules, classifier, featureLines, featureDefs, broken);
   checks.push(...idChecks(rules, scan));
+  if (subitem !== void 0 && targets) checks = selectSubitem(checks, subitem, targets);
   const artifactsPassed = checks.every((c) => c.status !== "fail");
-  if (options.record) checks.push(checkRecord(root, rules, artifactsPassed));
+  let passed = artifactsPassed;
+  let decision = null;
+  if (options.record) {
+    const record = checkRecord(root, rules, artifactsPassed);
+    checks.push(record.check);
+    decision = record.decision;
+    const requiresPass = decision === null || rules.record.decisionsRequiringPass.includes(decision);
+    passed = record.check.status !== "fail" && (artifactsPassed || !requiresPass);
+  }
   const out = resultPath(stage);
   const commit = git(root, ["rev-parse", "HEAD"]);
   const status = git(root, ["status", "--porcelain", "--", ".", `:(exclude)${out}`]);
@@ -9509,7 +9553,10 @@ function runGate(options) {
     commit,
     dirty: status === null ? null : status !== "",
     rules: rulesFile,
-    passed: checks.every((c) => c.status !== "fail"),
+    ...subitem === void 0 ? {} : { subitem },
+    passed,
+    artifactsPassed,
+    decision,
     summary: {
       checks: checks.length,
       failed: checks.filter((c) => c.status === "fail").length,
@@ -9520,7 +9567,7 @@ function runGate(options) {
     checks,
     ids: defined
   };
-  if (options.write === false) return { result };
+  if (options.write === false || subitem !== void 0) return { result };
   mkdirSync(join2(root, "gates"), { recursive: true });
   writeFileSync(join2(root, out), `${JSON.stringify(result, null, 2)}
 `, "utf8");
@@ -9532,12 +9579,14 @@ var USAGE = `使い方: gate-check --stage <n> [--root <repo-path>] [オプシ�
 
 段階 <n> の完了条件を対象リポジトリで検査し、gates/gate-<n>.result.json を書く。
 不合格なら終了コード 1、引数・完了条件の誤りは 2。
+--record では、判定が保留・No-Go なら成果物の不合格を合否に含めない。
 
 オプション:
   --stage <n>        段階番号（必須）
   --root <path>      対象リポジトリのルート（既定: カレントディレクトリ）
   --rules-dir <dir>  完了条件のディレクトリ（既定: この CLI の ../rules）
   --record           判定記録 gates/gate-<n>.md も検査する（人の判定の記入後、CI で使う）
+  --subitem <ID>     合否を小項目 <ID> の成果物の検査と、その成果物の中の ID の指摘だけで決める（結果 JSON は書かない）
   --no-write         結果 JSON を書かない
   --json             標準出力に結果 JSON を出す
   -h, --help         この説明
@@ -9576,7 +9625,8 @@ ${USAGE}`);
       root: resolve(values.root ?? "."),
       rulesDir: resolve(values["rules-dir"] ?? defaultRulesDir()),
       record: values.record ?? false,
-      write: !(values["no-write"] ?? false)
+      write: !(values["no-write"] ?? false),
+      subitem: values.subitem
     });
     io.out(values.json ? JSON.stringify(result, null, 2) : formatText(result, written));
     return result.passed ? 0 : 1;
@@ -9598,6 +9648,7 @@ function parse2(argv) {
       root: { type: "string" },
       "rules-dir": { type: "string" },
       record: { type: "boolean" },
+      subitem: { type: "string" },
       "no-write": { type: "boolean" },
       json: { type: "boolean" },
       help: { type: "boolean", short: "h" },

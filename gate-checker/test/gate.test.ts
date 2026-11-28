@@ -2,6 +2,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { runGate } from "../src/run.ts";
+import { ConfigError } from "../src/types.ts";
 import { cleanup, copyFixture, edit, errorCodes, gate, RULES_DIR, read, write } from "./helpers.ts";
 
 afterEach(cleanup);
@@ -355,12 +356,98 @@ describe("判定記録（--record）", () => {
   it("成果物が不合格なのに Go は矛盾、No-Go は記録できる", () => {
     const root = copyFixture("todo-pass");
     edit(root, "docs/01-planning/concept.md", "## スコープ外", "## 範囲外");
-    expect(errorCodes(gate(root, 1, true).result)).toEqual([
-      "section.missing",
-      "record.decision.inconsistent",
-    ]);
+    const go = gate(root, 1, true).result;
+    expect(errorCodes(go)).toEqual(["section.missing", "record.decision.inconsistent"]);
+    expect(go).toMatchObject({ passed: false, artifactsPassed: false, decision: "Go" });
     edit(root, "gates/gate-1.md", "- 判定: Go", "- 判定: No-Go");
-    expect(errorCodes(gate(root, 1, true).result)).toEqual(["section.missing"]);
+    const noGo = gate(root, 1, true).result;
+    expect(errorCodes(noGo)).toEqual(["section.missing"]);
+    expect(noGo).toMatchObject({ passed: true, artifactsPassed: false, decision: "No-Go" });
+  });
+
+  it.each([
+    ["Go", false],
+    ["条件付き Go", false],
+    ["保留", true],
+    ["No-Go", true],
+  ])("成果物が不合格のとき、判定「%s」の合否は %s", (decision, passed) => {
+    const root = copyFixture("todo-pass");
+    rmSync(join(root, "docs/01-planning/plan-path.md"));
+    if (decision !== "Go") edit(root, "gates/gate-1.md", "- 判定: Go", `- 判定: ${decision}`);
+    expect(gate(root, 1, true).result).toMatchObject({ passed, artifactsPassed: false, decision });
+  });
+
+  it("保留・No-Go でも判定記録の不備は不合格", () => {
+    const root = copyFixture("todo-pass");
+    rmSync(join(root, "docs/01-planning/plan-path.md"));
+    edit(root, "gates/gate-1.md", "- 判定: Go", "- 判定: No-Go");
+    edit(root, "gates/gate-1.md", /- 理由: .*\n/, "");
+    const { result } = gate(root, 1, true);
+    expect(result.passed).toBe(false);
+    expect(errorCodes(result)).toEqual(["file.missing", "field.missing"]);
+  });
+
+  it("成果物だけの検査では判定を読まない", () => {
+    const { result } = gate(copyFixture("todo-pass"), 1);
+    expect(result).toMatchObject({ passed: true, artifactsPassed: true, decision: null });
+  });
+});
+
+describe("小項目の検査（--subitem）", () => {
+  const sub = (root: string, stage: number, subitem: string) =>
+    runGate({ stage, root, rulesDir: RULES_DIR, subitem, write: false }).result;
+
+  it("その小項目の成果物の検査と ID の検査だけを返す", () => {
+    const result = sub(copyFixture("todo-pass"), 1, "1-6");
+    expect(result.subitem).toBe("1-6");
+    expect(result.passed).toBe(true);
+    expect(result.checks.map((c) => c.id)).toEqual([
+      "artifact:constraints",
+      "ids:format",
+      "ids:duplicate",
+      "ids:unresolved",
+    ]);
+  });
+
+  it("まだ作っていない後の小項目の成果物は合否に含めない", () => {
+    const root = copyFixture("todo-pass");
+    rmSync(join(root, "docs/01-planning/plan-path.md"));
+    expect(gate(root, 1).result.passed).toBe(false);
+    expect(sub(root, 1, "1-6").passed).toBe(true);
+    // 2-2 の時点では画面遷移と MVP スライスが無い（対応の検査は含めない）
+    rmSync(join(root, "docs/02-ux/screens.md"));
+    rmSync(join(root, "docs/02-ux/mvp.md"));
+    expect(sub(root, 2, "2-2").passed).toBe(true);
+  });
+
+  it("ID の指摘は、その小項目の成果物の中のものだけを含める", () => {
+    const root = copyFixture("todo-pass");
+    edit(root, "docs/01-planning/constraints.md", "| CST-7 |", "| CST-07 |");
+    expect(errorCodes(sub(root, 1, "1-6"))).toEqual(["id.format"]);
+    expect(sub(root, 1, "1-4").passed).toBe(true);
+    edit(root, "docs/02-ux/stories/US-3.feature", "@US-3 @PER-1", "@US-3 @PER-9");
+    expect(errorCodes(sub(root, 2, "2-2"))).toEqual(["id.unresolved"]);
+    expect(errorCodes(sub(root, 2, "2-1"))).toEqual([]);
+  });
+
+  it("対象外の成果物（新規の 1-5）は合格として返す", () => {
+    const result = sub(copyFixture("todo-pass"), 1, "1-5");
+    expect(result.passed).toBe(true);
+    expect(result.checks[0]?.status).toBe("skip");
+  });
+
+  it.each(["1-1", "1-8", "2-2"])("段階 1 の成果物の小項目でない %s は設定の誤り", (subitem) => {
+    expect(() => sub(copyFixture("todo-pass"), 1, subitem)).toThrow(ConfigError);
+  });
+
+  it("--record とは同時に使えず、結果 JSON を書かない", () => {
+    const root = copyFixture("todo-pass");
+    expect(() =>
+      runGate({ stage: 1, root, rulesDir: RULES_DIR, subitem: "1-6", record: true }),
+    ).toThrow(ConfigError);
+    const { written } = runGate({ stage: 1, root, rulesDir: RULES_DIR, subitem: "1-6" });
+    expect(written).toBeUndefined();
+    expect(existsSync(join(root, "gates/gate-1.result.json"))).toBe(false);
   });
 });
 

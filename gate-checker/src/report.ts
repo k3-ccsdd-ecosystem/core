@@ -6,7 +6,9 @@ const LABEL: Record<CheckStatus, string> = { pass: "合格", fail: "不合格", 
 
 export function formatText(result: GateResult, written?: string): string {
   const lines: string[] = [];
-  lines.push(`gate-check: 段階 ${result.stage}（${result.gate} ${result.title}）`);
+  lines.push(
+    `gate-check: 段階 ${result.stage}（${result.gate} ${result.title}）${result.subitem ? `、小項目 ${result.subitem}` : ""}`,
+  );
   lines.push(
     `commit: ${result.commit ?? "（git 管理外）"}${result.dirty ? "（未コミットの変更あり）" : ""}`,
   );
@@ -22,6 +24,9 @@ export function formatText(result: GateResult, written?: string): string {
   lines.push(
     `結果: ${result.passed ? "合格" : "不合格"}（検査 ${s.checks}、不合格 ${s.failed}、対象外 ${s.skipped}、エラー ${s.errors}、警告 ${s.warnings}）`,
   );
+  if (result.passed && !result.artifactsPassed && result.decision) {
+    lines.push(`判定が「${result.decision}」のため、成果物の不合格は合否に含めない`);
+  }
   if (written) lines.push(`書き出し: ${written}`);
   return lines.join("\n");
 }
