@@ -85,8 +85,17 @@ CCSDD_DRY_RUN=1 bash .ccsdd/scripts/run-stage.sh 1 1-3   # 起動せずにコマ
 ```
 
 - 実行するコマンド: `claude -p "/<skill> <小項目 ID> <プロンプト>" --model opus --setting-sources project --settings .claude/settings.json --output-format json --max-turns 50`（`CCSDD_MODEL`、`CCSDD_MAX_TURNS` で変更できる）
-- 結果 JSON を `.ccsdd/runs/<日時>-<段階>-<小項目 ID>.json` に保存し、`permission_denials` と `total_cost_usd`（参考値）を要約して表示する。`.ccsdd/runs/` はコミットしない（雛形の `.gitignore` に入れる）
-- 終了コード: claude が失敗したらその値、成功でも `permission_denials` があれば 3。Read / Edit の deny で止めた操作は `permission_denials` に載らない
+- 結果 JSON を `.ccsdd/runs/<日時>-<段階>-<小項目 ID>.json` に保存し、`permission_denials`（件数と内容）と `total_cost_usd`（参考値）を要約して表示する。`.ccsdd/runs/` はコミットしない（雛形の `.gitignore` に入れる）
+- claude が成功し、小項目が成果物の小項目なら、`gate-check --stage <n> --subitem <小項目 ID>` で小項目の機械チェックを行い、結果を表示する
+
+| 終了コード | 意味 |
+|---|---|
+| 0 | claude が成功し、小項目の機械チェックが合格（判定の小項目と skill 名での起動は、claude の成功だけ） |
+| 2 | 引数の誤り、または機械チェックを実行できない |
+| 4 | claude は成功したが、小項目の機械チェックが不合格 |
+| その他 | claude の終了コード（claude が失敗した） |
+
+- `permission_denials` は終了コードに含めない。拒否があっても成果物ができたかは機械チェックで分かる。Read / Edit の deny で止めた操作は `permission_denials` に載らない
 - 段階ごとの小項目と skill は [docs/stages/](./docs/stages/)、判定の流れと完了条件は [docs/gates.md](./docs/gates.md)、ID は [docs/ids.md](./docs/ids.md)
 
 ## 開発方法

@@ -14,7 +14,7 @@ metadata:
 - 引数: `$ARGUMENTS`。最初の語が小項目 ID（`2-1`〜`2-4`）、残りが補足。小項目 ID が無ければ、2-1 → 2-2 → 2-3 → 2-4 のうち成果物がまだ無い最初の小項目だけを行う
 - 前提: GATE-1 の判定記録（`gates/gate-1.md`）が main にマージ済みで、判定が Go か条件付き Go。`git fetch origin main` の後に `git show origin/main:gates/gate-1.md` を実行して確かめ、ファイルが無いか判定がそれ以外なら作業せず報告する
 - 対応表: `.ccsdd/docs/stages/stage-02.md`
-- 守る規約: `.claude/rules/`（特に documents.md、ids.md、git-issue-pr.md）
+- 守る規約: `.claude/rules/`（特に documents.md、commands.md、ids.md、git-issue-pr.md）
 
 ## 書く範囲（共通）
 
@@ -27,7 +27,7 @@ metadata:
 1. 作業ブランチを用意する: `git branch --show-current` が `stage-2` ならそのまま進む。違えば `git switch stage-2` を実行し、ブランチが無くて失敗したら `git fetch origin main` と `git switch --no-track -c stage-2 origin/main` を順に実行する（リモートの main の最新から作る）
 2. 下の「小項目ごとの手順」を、指定された小項目についてだけ行う
 3. 「セルフレビューの観点」で見直し、直す
-4. `node .ccsdd/gate-checker/dist/gate-check.mjs --stage 2 --no-write` を実行し、自分の成果物への指摘が無いことを確かめる（まだ作っていない小項目に関する指摘、例: 2-2 の時点の「全ストーリーに画面」は残ってよい）
+4. `node .ccsdd/gate-checker/dist/gate-check.mjs --stage 2 --subitem <小項目 ID>` を実行し、終了コード 0（合格）を確かめる。不合格なら指摘を直して再実行する（後の小項目に依存する対応の検査、例: 「全ストーリーに画面」は含まれない）
 5. 成果物だけを `git add` し、`docs: <小項目 ID> <成果物名>` でコミットする
 6. 報告する: 作った・直したファイルと ID、gate-checker の結果、企画書に無い振る舞いを決めた受け入れ条件、暫定で決めたことと理由
 

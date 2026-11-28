@@ -16,6 +16,7 @@ metadata:
 - 調査対象が引数に無ければ、成果物を作らずに報告で所在を求める（新規開発なら成果物は要らない）
 - 対応表: `.ccsdd/docs/stages/stage-01.md`
 - テンプレート: `.ccsdd/templates/spec/01-planning/as-is.md` → 出力: `docs/01-planning/as-is.md`
+- 守る規約: `.claude/rules/`（特に documents.md、commands.md、ids.md、git-issue-pr.md）
 
 ## 書く範囲
 
@@ -33,7 +34,7 @@ metadata:
 5. 文書の所在を判定し、「設計書の有無」に文書ごとの所在と状態（最新 / 古い / 無い）を書く
 6. 開発の実践（ブランチ運用、レビュー、テスト、CI / CD、リリース）を、設定ファイルから読める事実で書く。対話セッションなら利用者に聞き取って書き、出所を添える。ヘッドレス実行なら、聞き取りが要る事項を報告に列挙する
 7. 「制約に当たる事実」に、読めた事実のうち制約一覧の 7 観点（認証方式、データ所在、マルチテナント、リアルタイム性、予算上限、法規、外部連携先と試験環境の有無）に当たるものを書く
-8. セルフレビューし、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --no-write` で自分の成果物への指摘が無いことを確かめる（計画パスの開発パターンが「既存」でないと、この成果物は「対象外」と表示される）
+8. セルフレビューし、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --subitem 1-5` の終了コード 0（合格）と、表示された指摘が無いことを確かめる
 9. `docs/01-planning/as-is.md` だけを `git add` し、`docs: 1-5 現状調査報告` でコミットする
 10. 報告する: 調査範囲、聞き取りが要る事項、暫定で決めたことと理由
 

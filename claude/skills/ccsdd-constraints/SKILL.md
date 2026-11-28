@@ -15,6 +15,7 @@ metadata:
 - インプット: 引数の外部条件、`docs/01-planning/concept.md`、既存システムの更改なら `docs/01-planning/as-is.md`
 - 対応表: `.ccsdd/docs/stages/stage-01.md`
 - テンプレート: `.ccsdd/templates/spec/01-planning/constraints.md` → 出力: `docs/01-planning/constraints.md`
+- 守る規約: `.claude/rules/`（特に documents.md、commands.md、ids.md、git-issue-pr.md）
 
 ## 書く範囲
 
@@ -33,7 +34,7 @@ metadata:
    - 「影響する段階」: その制約の値で成果物の内容が変わる段階の番号をカンマ区切りで（段階の名前は計画パスのテンプレートの 12 段階）。「与件なし」の行は「なし」
 4. 与件に 7 観点の外の制約があるときだけ、CST-8 から行を足す
 5. 企画書のスコープと矛盾する与件があれば、成果物を直さずに報告に書く
-6. セルフレビューし、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --no-write` で自分の成果物への指摘が無いことを確かめる
+6. セルフレビューし、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --subitem 1-6` の終了コード 0（合格）を確かめる
 7. `docs/01-planning/constraints.md` だけを `git add` し、`docs: 1-6 制約一覧` でコミットする
 8. 報告する: 与件が無かった観点、企画書と矛盾する与件、暫定で決めたことと理由
 

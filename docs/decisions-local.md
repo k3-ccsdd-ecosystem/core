@@ -44,7 +44,7 @@ core v0.1 の構築で、管理リポジトリの決定事項（D1〜D25）に�
 | L9 | 受け入れ条件の Gherkin はキーワードを英語、本文を日本語で書く。各 Scenario に When と Then を必須にする（Given は Background でもよい） | E2E ツールとの互換。観察できる結果を必ず持たせる | 段階 6 の E2E ツールの選定時 |
 | L10 | ID の定義は「見出しの先頭」か「第 1 列の見出しが `ID` の表の第 1 列」（Markdown）、Feature / Scenario のタグ（Gherkin）。定義になるのは、その接頭辞を定義する文書の中だけ。それ以外はすべて参照 | 書き手の負担を増やさずに、定義と参照を機械的に区別できる最小の規則 | PoC-1 の振り返り |
 | L11 | 他リポジトリの ID はリポジトリ名を付けずに書き、入力記録の「参照する ID」に並べる | 接頭辞ごとに定義するリポジトリが 1 つに決まり、`GATE-<n>` も段階番号で一意になる | template-fe の作成時 |
-| L12 | 判定の値は Go / 条件付き Go / 保留 / No-Go。Go と条件付き Go は機械チェックの合格を前提にする | D25（Go / No-Go / 条件付き）と 1-8 のアウトプット（Go / No-Go / 保留）を合わせた | PoC-1 の振り返り |
+| L12 | 判定の値は Go / 条件付き Go / 保留 / No-Go。Go と条件付き Go は機械チェックの合格を前提にする。保留と No-Go では `--record` の合否を判定記録の検査だけで決める | D25（Go / No-Go / 条件付き）と 1-8 のアウトプット（Go / No-Go / 保留）を合わせた。保留・No-Go は成果物が不十分でも記録できる必要がある | PoC-1 の振り返り |
 | L13 | 判定記録の「機械チェック結果」に小節「AI レビューの所見」を置く | D25 の 4 節を保ったまま、reviewer の所見（判定の参考）の置き場を作る | PoC-1 の振り返り |
 | L14 | 判定 1 の完了条件に 1-2 ブレスト記録を含める。1-5 現状調査報告は計画パスの「開発パターン: 既存」のときだけ必須 | ブレスト記録は企画書の参照元が指す。現状調査報告は既存のときだけの小項目 | PoC-1 の振り返り |
 | L15 | v0.1 の完了条件は計画パスの省略・縮小を読まない。省略した段階の判定は、判定記録に「省略（計画パスによる）」と書いて人が判定する | 省略の条件を完了条件に入れると規則が段階ごとに分岐する。v0.1 の題材は全段階を実施する | 省略する段階が出たとき |
@@ -59,7 +59,7 @@ core v0.1 の構築で、管理リポジトリの決定事項（D1〜D25）に�
 |---|---|---|---|
 | L17 | 完了条件は JSON（`rules/stage-<n>.json`）で書く。YAML にしない | 依存を増やさない。型は `src/types.ts` | — |
 | L18 | 依存込みの 1 ファイル（esbuild で `dist/gate-check.mjs`）をコミットし、製品リポジトリへはコピーで配る。CI で src から作り直したものと一致することを検査する。同梱した依存のライセンスは `dist/THIRD_PARTY_LICENSES.md` | D5 のコピー型。製品リポジトリで npm install を要らなくする | npm パッケージ化（v0.2 以降） |
-| L19 | 終了コードは 0 = 合格、1 = 不合格、2 = 引数・完了条件の誤り。`--record` で判定記録も検査し、`--no-write` で結果 JSON を書かない | CI と skill の両方から同じ CLI を使う | template-spec の CI の作成時 |
+| L19 | 終了コードは 0 = 合格、1 = 不合格、2 = 引数・完了条件の誤り。`--record` で判定記録も検査し、`--no-write` で結果 JSON を書かない。`--subitem <ID>` は合否を小項目の成果物の検査と、その成果物の中の ID の形式・重複・参照の指摘（と、その小項目の `consistency`）だけで決め、結果 JSON を書かない | CI と skill の両方から同じ CLI を使う。skill と run-stage.sh が、後の小項目の未作成に影響されずに小項目の成否を 1 コマンドで確かめる | template-spec の CI の作成時 |
 | L20 | 構文エラーの `.feature` の中の ID は参照の検査から除く（他の文書からの参照は未解決として残す） | 1 つの構文エラーから自身のタグの「未解決」が連鎖する誤検出を避ける | — |
 | L21 | 結果 JSON の `commit` と `dirty` は git から取る（`dirty` は結果 JSON 自身を除く。未追跡のファイルも含む） | 判定記録の「対象」のコミットに使う | — |
 | L52 | `docs/gates.md` と完了条件の差は、完了条件を厳しくする方で解消した: 1-2 ブレスト記録と 1-5 現状調査報告にも「参照元」のパスの検査を入れ、2-1 のジャーニーの「考え・感情」を必須の列にした。完了条件の方が厳しかった箇所（1-2〜1-5 の表の検査）は、文書の記述を完了条件に合わせた | 文書が「すべての成果物に共通」と定める検査を例外なく適用する方が、判定の基準として一貫する。1-2・1-5 の参照元は外部・既存の所在が中心で、パスを書いたときだけ検査されるため、書き手の負担は増えない | PoC-1 の振り返り |
@@ -85,7 +85,7 @@ core v0.1 の構築で、管理リポジトリの決定事項（D1〜D25）に�
 | L28 | 第 2 引数は小項目 ID か skill 名。小項目 ID から skill を、SKILL.md の `metadata.ccsdd-subitems` で引き、`/<skill> <小項目 ID> <プロンプト>` で起動する | 段階の対応表と起動を同じ ID で扱う | — |
 | L29 | 結果 JSON は `.ccsdd/runs/<日時>-<段階>-<小項目 ID または skill 名>.json`（依頼の `<日時>-<段階>.json` に識別子を足した） | 同じ段階の複数の起動を区別する | WBS 0-7 の集計の作成時 |
 | L30 | 既定は `--max-turns 50`、`--model opus`。環境変数 `CCSDD_MAX_TURNS`、`CCSDD_MODEL` で上書きでき、`CCSDD_DRY_RUN=1` で起動せずにコマンドを表示する | D23 のモデル分担を既定にし、確認用に軽いモデルでも動かせるようにする | PoC-1 の利用量の測定後 |
-| L31 | 終了コードは、claude が失敗したらその値、成功でも `permission_denials` があれば 3 | PoC-1 の成功基準（`permission_denials` が 0）をスクリプトの結果で判別する。ただし Read / Edit（Write）の deny で止めた操作は `permission_denials` に載らない（Bash の deny と許可外の拒否は載る。2026-11-09 に実測） | PoC-1 の振り返り |
+| L31 | 終了コードは 0（claude が成功し、小項目の機械チェックが合格）、2（引数の誤り、機械チェックを実行できない）、4（機械チェックが不合格）、それ以外は claude の終了コード。判定の小項目と skill 名での起動は claude の成否だけで決める。`permission_denials` は件数と内容を表示し、終了コードに含めない | PoC-1 の成功基準は「成果物の作成を妨げた拒否が 0」。拒否があっても成果物ができた場合と、失敗を区別する。Read / Edit（Write）の deny で止めた操作は `permission_denials` に載らない（Bash の deny と許可外の拒否は載る。2026-11-09 に実測） | WBS 0-7 の集計の作成時 |
 | L32 | claude の起動に `MSYS_NO_PATHCONV=1` を付ける | Git Bash（Windows）では「/」で始まるプロンプトが `C:/Program Files/Git/…` に変換され、skill が起動しない（2026-11-09 に実測） | — |
 | L55 | `.ccsdd/runs/`（run-stage.sh の結果 JSON、判定の PR 本文）はコミットしない。template の `.gitignore` に入れる | 実行の記録は手元の集計（WBS 0-7）に使い、記録の正は Issue と PR（D14）。コミットしないと gate-checker の `dirty` が真になるため、`.gitignore` で除く | WBS 0-7 の集計の作成時 |
 
@@ -98,9 +98,10 @@ core v0.1 の構築で、管理リポジトリの決定事項（D1〜D25）に�
 | L35 | 1-1（spec リポジトリの作成と雛形適用）は skill を置かず、人が GitHub のテンプレートからリポジトリを作り、必要なら sync-core.sh を実行する | 公開リポジトリの作成は auto mode の分類器が拒否する（WBS 0-4）。core の外の操作 | v0.2（CI 上の実行基盤） |
 | L36 | agents は planner（段階 1）、ux-designer（段階 2）、reviewer（品質、読み取り専用）。工程担当は担当の skill を `skills` で読み込み、`model` は `inherit` | D11 の工程担当と品質。reviewer はファイルを変えない | PoC-1 の振り返り |
 | L37 | 判定の skill は人の判定を決めない。プロンプトで渡された判定を転記するか、記入欄を残す。PR の本文は `.ccsdd/runs/` に書いて `--body-file` で渡す | D9。複数行の本文をコマンドに埋め込むと権限の判定が不安定になる | — |
-| L38 | settings.json の allow: `Edit(./**)`、WebSearch、WebFetch、git の参照・ブランチ・add・commit・push・pull、gh の PR・Issue の作成と参照、npm の lint / format / typecheck / test、gate-check、terraform の参照系（L46）。deny: D18 の項目（`gh pr merge`、force push（L47）、`terraform apply` / `destroy`、リポジトリ・リリース・シークレットの削除、`gh api` の DELETE）、リモートブランチの削除（L48）、秘密情報の Read（L49）、配布物・CI・`core.lock` の Edit（L50） | D18。WebFetch は 1-4 の調査に要る | template-infra の作成時 |
+| L38 | settings.json の allow: `Edit(./**)`、WebSearch、WebFetch、git の参照・ブランチ・add・commit・push・pull、gh の PR・Issue の作成と参照、CI の実行結果の参照（`gh run list` / `view`）、`git ls-files` / `ls-tree`、`ls`、`pwd`、npm の lint / format / typecheck / test、gate-check、terraform の参照系（L46）。deny: D18 の項目（`gh pr merge`、force push（L47）、`terraform apply` / `destroy`、リポジトリ・リリース・シークレットの削除、`gh api` の DELETE）、リモートブランチの削除（L48）、秘密情報の Read（L49）、配布物・CI・`core.lock` の Edit（L50） | D18。WebFetch は 1-4 の調査に要る | template-infra の作成時 |
 | L39 | hooks は置かない | permissions の deny で足りる。フックは ask / deny を覆せず（D18）、`jq` への依存で動かなかった例がある（WBS 0-2） | 拒否されるべき操作が通った例が出たら |
-| L40 | rules は 6 つ（language、documents、ids、git-issue-pr、delegation、security）。コードの開発原則は fe / be の雛形で足す | D11 の項目（規約、委譲、セキュリティ、日本語）と、成果物の書き方 | template-fe の作成時 |
+| L40 | rules は 7 つ（language、documents、commands、ids、git-issue-pr、delegation、security）。コードの開発原則は fe / be の雛形で足す | D11 の項目（規約、委譲、セキュリティ、日本語）と、成果物の書き方、コマンドの実行（L68） | template-fe の作成時 |
+| L68 | Bash はリポジトリのルートで 1 回に 1 コマンドだけを実行する（`cd`、`git -C`、`&&`、`;`、パイプを使わない）。確認に使うコマンドを `claude/rules/commands.md` の表に置き、足りない読み取り系のコマンドを allow に足す | allow は先頭からの一致で判定し、複合コマンドは拒否される。書き込み・削除系は足さない | 拒否が成果物の作成を妨げたとき |
 | L46 | allow に `terraform init` / `fmt` / `validate` / `plan` を入れる | D18 の allow に `terraform plan` がある。配布物を雛形の種類で分けず（L22）、ローカルの変更を上書きしない（L26）ため、後から足すより今入れる | template-infra の作成時 |
 | L47 | force push の deny に、短いオプションの結合形を足す（`-f` で始まる形と、`-uf`、`-vf`、`-qf`、`-uvf`、`-vuf`。コマンドの直後と引数の後ろの両方）。確実な防御は template の ruleset（WBS 1-2、D12 の force push の禁止）で行う | 規則の `*` は 1 語に限れず、すべての結合形を列挙できない。`-u` を含む書き方（`-u*`）を deny にすると、通常の `git push -u origin <ブランチ>` まで止まる | template-spec の ruleset の作成時 |
 | L48 | リモートブランチの削除を deny にする（`--delete`、`-d`。コマンドの直後と引数の後ろの両方）。`git push origin :<ブランチ>` は規則で表せないため入れず、ruleset の削除の禁止で守る | 末尾が `:*` の規則は旧記法の前方一致として読まれ、`Bash(git push * :*)` では削除を止められなかった（2026-11-09 に一時リポジトリで実測）。`scripts/test/settings.test.ts` が末尾 `:*` の規則を検出する | template-spec の ruleset の作成時 |

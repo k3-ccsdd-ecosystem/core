@@ -16,6 +16,7 @@ metadata:
 - 選択基準: `.ccsdd/docs/plan-path-criteria.md`
 - 対応表: `.ccsdd/docs/stages/stage-01.md`
 - テンプレート: `.ccsdd/templates/spec/01-planning/plan-path.md` → 出力: `docs/01-planning/plan-path.md`
+- 守る規約: `.claude/rules/`（特に documents.md、commands.md、ids.md、git-issue-pr.md）
 
 ## 書く範囲
 
@@ -30,7 +31,7 @@ metadata:
 2. 「開発パターン」を書く: `docs/01-planning/as-is.md` があれば「既存」、無ければ「新規」
 3. 選択基準を読み、12 段階それぞれの「適用」を選ぶ。「理由」に、当てはめた基準（「常に実施」「既定」、または縮小の条件）と根拠を書く。根拠は企画書と制約一覧に書かれた事実だけにし、制約の ID は内容が条件に対応するものを挙げる（例: 外部連携の条件には「外部連携先と試験環境の有無」の CST）
 4. 「選択の基準」に、基準の出典と、基準から外れた選択（引数で人が指示したものだけ。無ければ「なし」）を書く
-5. セルフレビューし、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --no-write` で自分の成果物への指摘が無いことを確かめる
+5. セルフレビューし、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --subitem 1-7` の終了コード 0（合格）を確かめる
 6. `docs/01-planning/plan-path.md` だけを `git add` し、`docs: 1-7 計画パス` でコミットする
 7. 報告する: 縮小・省略した段階と理由、暫定で決めたことと理由
 

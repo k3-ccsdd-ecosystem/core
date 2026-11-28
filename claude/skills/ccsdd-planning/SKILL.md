@@ -13,7 +13,7 @@ metadata:
 
 - 引数: `$ARGUMENTS`。最初の語が小項目 ID（`1-2`、`1-3`、`1-4`）、残りが補足。小項目 ID が無ければ、1-2 → 1-3 → 1-4 のうち成果物がまだ無い最初の小項目だけを行う
 - 対応表: `.ccsdd/docs/stages/stage-01.md`（インプット、アウトプット、テンプレート）
-- 守る規約: `.claude/rules/`（特に documents.md、ids.md、git-issue-pr.md）
+- 守る規約: `.claude/rules/`（特に documents.md、commands.md、ids.md、git-issue-pr.md）
 
 ## 書く範囲（共通）
 
@@ -24,7 +24,7 @@ metadata:
 1. 作業ブランチを用意する: `git branch --show-current` が `stage-1` ならそのまま進む。違えば `git switch stage-1` を実行し、ブランチが無くて失敗したら `git fetch origin main` と `git switch --no-track -c stage-1 origin/main` を順に実行する（リモートの main の最新から作る）
 2. 下の「小項目ごとの手順」を、指定された小項目についてだけ行う
 3. 「セルフレビューの観点」で見直し、直す
-4. `node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --no-write` を実行し、自分の成果物への指摘が無いことを確かめる（まだ作っていない小項目の指摘は残ってよい）
+4. `node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --subitem <小項目 ID>` を実行し、終了コード 0（合格）を確かめる。不合格なら指摘を直して再実行する
 5. 成果物だけを `git add` し、`docs: <小項目 ID> <成果物名>` でコミットする
 6. 報告する: 作った・直したファイル、gate-checker の結果、暫定で決めたことと理由
 
