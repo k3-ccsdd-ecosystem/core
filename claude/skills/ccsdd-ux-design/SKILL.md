@@ -1,6 +1,6 @@
 ---
 name: ccsdd-ux-design
-description: 段階 2 の中項目「設計」を行う。小項目 2-1 ペルソナとジャーニー（PER-n）、2-2 ユーザーストーリーと受け入れ条件（US-n、Gherkin の .feature、US-n-ACm）、2-3 画面遷移（SCR-n）、2-4 MVP スライス。UX 設計、ペルソナ、ストーリー、受け入れ条件、画面遷移、MVP の作成・修正を頼まれたときに使う。
+description: 段階 2 の中項目「設計」を行う。小項目 2-1 ペルソナ、ジャーニー（PER-n）、2-2 ストーリー群（US-n、Gherkin の .feature、US-n-ACm）、2-3 画面遷移（SCR-n）、2-4 MVP スライス。UX 設計、ペルソナ、ストーリー、受け入れ条件、画面遷移、MVP の作成・修正を頼まれたときに使う。
 argument-hint: "<小項目 ID: 2-1 | 2-2 | 2-3 | 2-4> [補足]"
 metadata:
   ccsdd-stage: "2"
@@ -33,7 +33,7 @@ metadata:
 
 ## 小項目ごとの手順
 
-### 2-1 ペルソナとジャーニー
+### 2-1 ペルソナ、ジャーニー
 
 - テンプレート: `.ccsdd/templates/spec/02-ux/personas.md` → 出力: `docs/02-ux/personas.md`
 - インプット: `docs/01-planning/concept.md`、`docs/01-planning/constraints.md`
