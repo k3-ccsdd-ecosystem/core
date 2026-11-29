@@ -84,6 +84,76 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
   });
 });
 
+describe.skipIf(!hasBash)("run-stage.sh の段階 3〜6（L94 の skill の担当小項目）", () => {
+  let fe = "";
+
+  beforeAll(() => {
+    fe = mkdtempSync(join(tmpdir(), "run-stage-fe-"));
+    execFileSync("git", ["init", "-q", fe]);
+    // 段階 3〜6 の skill の担当小項目の宣言だけを持つ SKILL.md（docs/decisions-local.md の L94）
+    const skills: Record<string, string> = {
+      "ccsdd-inputs": "3-2 4-2 6-1",
+      "ccsdd-issues": "3-5 5-3 6-2",
+      "ccsdd-implement": "3-7 5-4 6-3",
+      "ccsdd-ui-mock": "3-3 3-4 3-6 3-8 3-9",
+      "ccsdd-gate": "1-8 2-5 3-10 4-7 5-8 6-5",
+    };
+    for (const [name, subitems] of Object.entries(skills)) {
+      mkdirSync(join(fe, ".claude", "skills", name), { recursive: true });
+      writeFileSync(
+        join(fe, ".claude", "skills", name, "SKILL.md"),
+        `---\nname: ${name}\nmetadata:\n  ccsdd-subitems: "${subitems}"\n---\n`,
+      );
+    }
+    writeFileSync(join(fe, ".claude", "settings.json"), "{}\n");
+    cpSync(
+      join(CORE_ROOT, "scripts", "run-stage.sh"),
+      join(fe, ".ccsdd", "scripts", "run-stage.sh"),
+    );
+  });
+
+  afterAll(() => {
+    if (fe) rmSync(fe, { recursive: true, force: true });
+  });
+
+  const dryRun = (args: string[]) => {
+    const r = spawnSync("bash", [".ccsdd/scripts/run-stage.sh", ...args], {
+      cwd: fe,
+      encoding: "utf8",
+      env: { ...process.env, CCSDD_DRY_RUN: "1" },
+    });
+    return { status: r.status, out: r.stdout.trim() };
+  };
+
+  it.each([
+    [
+      ["3", "3-2", "k3-ccsdd-ecosystem/todo-spec"],
+      "/ccsdd-inputs 3-2 k3-ccsdd-ecosystem/todo-spec",
+    ],
+    [["3", "3-7", "#12"], "/ccsdd-implement 3-7 #12"],
+    [["3", "3-7"], "/ccsdd-implement 3-7"],
+    [["3", "3-10"], "/ccsdd-gate 3-10"],
+    [["4", "4-2", "k3-ccsdd-ecosystem/todo-fe"], "/ccsdd-inputs 4-2 k3-ccsdd-ecosystem/todo-fe"],
+    [["5", "5-4", "#3"], "/ccsdd-implement 5-4 #3"],
+    [["6", "6-3", "#21"], "/ccsdd-implement 6-3 #21"],
+    [["6", "6-5"], "/ccsdd-gate 6-5"],
+  ])("%j は「%s」で起動する（実装ループは 1 起動 = 1 Issue 番号）", (args, prompt) => {
+    const r = dryRun(args);
+    expect(r.status).toBe(0);
+    expect(r.out).toBe(
+      `claude -p "${prompt}" --model opus --setting-sources project --settings .claude/settings.json --output-format json --max-turns 50`,
+    );
+  });
+
+  it.each([
+    [["3", "3-1"], "人が行う小項目（3-10 の宣言に一致しない）"],
+    [["4", "4-1"], "人が行う小項目"],
+    [["4", "3-7"], "別の段階の小項目"],
+  ])("誤りは終了コード 2: %j（%s）", (args) => {
+    expect(dryRun(args).status).toBe(2);
+  });
+});
+
 describe.skipIf(!hasBash)("run-stage.sh の終了コード（偽の claude）", () => {
   let product = "";
   let bin = "";
