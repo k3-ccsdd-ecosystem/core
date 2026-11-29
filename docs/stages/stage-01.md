@@ -27,11 +27,14 @@
 
 ## 2. 作業の進め方
 
-1-1 は人が行う:
+1-1 は人が行う。コマンドと確かめ方は template-spec の README の 1 節「製品リポジトリの作り方」:
 
 1. GitHub で template-spec から製品の spec リポジトリを作る（例: `gh repo create <org>/<product>-spec --template k3-ccsdd-ecosystem/template-spec --public --clone`）
-2. 雛形から複製された `LICENSE` を削除してコミットする。製品リポジトリは LICENSE を置かない（全権利保留。D26）
-3. 既存のリポジトリに後付けする場合や、雛形より新しい core を入れる場合は、core のクローンで `scripts/sync-core.sh --target <spec リポジトリ>` を実行し、`core.lock` とコピーしたファイルをコミットする
+2. ruleset（`main`、`stage`）とマージ後のブランチの自動削除（`delete_branch_on_merge`）を適用する。テンプレートからの作成では引き継がれない（README の 1 節の 2）
+3. 仕上げの作業ブランチ `init/<product>-spec` を、リモートの main から作る（README の 1 節の 3）。`stage-<n>` は使わない（CI が判定記録まで検査して不合格になる）
+4. 雛形から複製された `LICENSE` を削除してコミットする。製品リポジトリは LICENSE を置かない（全権利保留。D26）
+5. 既存のリポジトリに後付けする場合や、雛形より新しい core を入れる場合は、core のクローンで `scripts/sync-core.sh --target <spec リポジトリ>` を実行し、`core.lock` とコピーしたファイルをコミットする
+6. 仕上げの作業ブランチを push して PR を作り、CI の合格を確かめてマージする。ローカルの main に切り替えて最新にする（README の 1 節の 7・8）
 
 開発パターン（新規 / 既存）は、人が段階 1 を始める前に決める:
 
