@@ -336,7 +336,7 @@ core の配布物（claude/、templates/、gate-checker の dist/ と rules/、d
 再実行すると、前回のコピーから変更されていないファイルだけを更新する。
 ローカルで変更されたファイルは更新せずに報告し、終了コード 1 を返す（--force で上書き）。
 --check は書き込まずに、配布先のファイルと core.lock の hash・実行権限を照合し、
-core.lock に無いファイル（.ccsdd/runs/ を除く）と無くなったファイルを報告する（不一致なら終了コード 1）。`;
+core.lock に無いファイル（.ccsdd/runs/ と .claude/settings.local.json を除く）と無くなったファイルを報告する（不一致なら終了コード 1）。`;
 
 export function main(argv: string[]): number {
   let values: {

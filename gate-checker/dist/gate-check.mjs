@@ -97,6 +97,7 @@ function globToRegExp(pattern) {
 var FENCE = /^\s{0,3}(`{3,}|~{3,})/;
 var HEADING = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 var PLACEHOLDER = /\{\{[^{}]*\}\}/g;
+var CODE_SPAN = /(?<![`\\])(`+)(?!`)(.+?)(?<!`)\1(?!`)/g;
 function stripHtmlComments(text) {
   return text.replace(/\r\n?/g, "\n").replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, " "));
 }
@@ -195,6 +196,19 @@ function findPlaceholders(lines) {
   const found = [];
   lines.forEach((l, i) => {
     for (const m of l.matchAll(PLACEHOLDER)) found.push({ text: m[0], line: i + 1 });
+  });
+  return found;
+}
+function maskInlineCode(line) {
+  return line.replace(CODE_SPAN, (m) => " ".repeat(m.length));
+}
+function findMarkdownPlaceholders(doc) {
+  const found = [];
+  doc.lines.forEach((l, i) => {
+    if (doc.inFence[i]) return;
+    for (const m of maskInlineCode(l).matchAll(PLACEHOLDER)) {
+      found.push({ text: l.slice(m.index, m.index + m[0].length), line: i + 1 });
+    }
   });
   return found;
 }
@@ -361,7 +375,7 @@ function checkArtifact(root, rule, idPrefix = "artifact") {
   }
   const doc = parseMarkdown(readText(root, file));
   const err = (code, message, line) => result.findings.push({ code, severity: "error", message, file, line });
-  for (const p of findPlaceholders(doc.lines)) {
+  for (const p of findMarkdownPlaceholders(doc)) {
     err("placeholder.remaining", `記入欄 ${p.text} が残っています`, p.line);
   }
   for (const name of rule.sections ?? []) {
