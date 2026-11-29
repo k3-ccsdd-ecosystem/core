@@ -43,6 +43,8 @@ export interface MarkdownDoc {
 const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
 const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 const PLACEHOLDER = /\{\{[^{}]*\}\}/g;
+/** インラインコード: 同じ長さの ` の連なりで囲んだ範囲（1 行の中だけを見る。\` は区切りにしない） */
+const CODE_SPAN = /(?<![`\\])(`+)(?!`)(.+?)(?<!`)\1(?!`)/g;
 
 /** 改行を LF に揃え、HTML コメントを除く（コメント内の改行は残す） */
 export function stripHtmlComments(text: string): string {
@@ -154,11 +156,28 @@ export function findFields(doc: MarkdownDoc, key: string, section?: Section): Fi
   return fields;
 }
 
-/** 埋め忘れの記入欄（{{...}}） */
+/** 埋め忘れの記入欄（{{...}}）。行の文字列をそのまま見る（Gherkin に使う） */
 export function findPlaceholders(lines: string[]): { text: string; line: number }[] {
   const found: { text: string; line: number }[] = [];
   lines.forEach((l, i) => {
     for (const m of l.matchAll(PLACEHOLDER)) found.push({ text: m[0], line: i + 1 });
+  });
+  return found;
+}
+
+/** 行のインラインコードを同じ長さの空白に置き換える */
+export function maskInlineCode(line: string): string {
+  return line.replace(CODE_SPAN, (m) => " ".repeat(m.length));
+}
+
+/** Markdown の埋め忘れの記入欄。コードブロックとインラインコードの中（記入欄の記法の説明や引用）は数えない */
+export function findMarkdownPlaceholders(doc: MarkdownDoc): { text: string; line: number }[] {
+  const found: { text: string; line: number }[] = [];
+  doc.lines.forEach((l, i) => {
+    if (doc.inFence[i]) return;
+    for (const m of maskInlineCode(l).matchAll(PLACEHOLDER)) {
+      found.push({ text: l.slice(m.index, m.index + m[0].length), line: i + 1 });
+    }
   });
   return found;
 }

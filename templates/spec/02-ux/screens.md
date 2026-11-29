@@ -30,9 +30,6 @@
 
 ## 遷移図
 
-<!-- 任意。Mermaid のノード名に ID のハイフンは使えないため、ラベルに ID を書く -->
+<!-- 任意。Mermaid の flowchart で描く。ノード名に ID のハイフンは使えないため、ラベルに ID を書く（例: SCR1["SCR-1 画面名"]） -->
 
-```mermaid
-flowchart LR
-  start(("起動")) --> SCR1["SCR-1 {{画面名}}"]
-```
+{{Mermaid の遷移図。描かなければ「なし」}}
