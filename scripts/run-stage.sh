@@ -137,7 +137,10 @@ try {
   console.log(`機械チェック: ${rulesFile} を読めない（${e.message}）`);
   process.exit(2);
 }
-const artifactSubitems = [...(rules.artifacts ?? []), ...(rules.gherkin ?? [])].map((a) => a.subitem);
+// 成果物を持つ小項目（gate-checker の --subitem が受け付ける小項目と同じキー）
+const artifactSubitems = ["artifacts", "gherkin", "json", "openapi", "inputs"]
+  .flatMap((key) => rules[key] ?? [])
+  .map((a) => a.subitem);
 if (!artifactSubitems.includes(subitem)) {
   console.log(`機械チェック: 対象外（${subitem} は成果物の小項目ではない）`);
   process.exit(0);

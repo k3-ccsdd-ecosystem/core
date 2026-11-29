@@ -1,17 +1,46 @@
-// 成果物ファイル（Markdown）の検査: 存在、記入欄の残り、必須節、表、フィールド、参照元のパス。
+// 成果物ファイル（Markdown）の検査: 存在、記入欄の残り、必須節、表、フィールド、コードブロック、参照元のパス。
 
 import { posix } from "node:path";
-import { exists, pathResolves, readText } from "./files.js";
+import { exists, globFiles, pathResolves, readText, stemOf } from "./files.js";
+import type { IdClassifier } from "./ids.js";
 import {
+  blocksIn,
+  childSections,
   findFields,
   findMarkdownPlaceholders,
   findSection,
+  firstContentLine,
   type MarkdownDoc,
   parseMarkdown,
   parseTables,
+  type Section,
   sectionHasContent,
 } from "./markdown.js";
-import type { ArtifactRule, CheckResult, FieldRule, Finding, TableRule } from "./types.js";
+import type {
+  ArtifactRule,
+  BlockRule,
+  CheckResult,
+  FieldRule,
+  Finding,
+  TableRule,
+} from "./types.js";
+
+/** 参照元に他リポジトリの成果物を書く形「（入力）<入力の名前>」（docs/gates.md の 7 節） */
+export const INPUT_SOURCE = "（入力）";
+
+/** 成果物の検査の前提 */
+export interface ArtifactContext {
+  /** 判定でだけ行う検査（gateOnly）を行う。--subitem では false */
+  gate: boolean;
+  /** tables[].kinds とファイル名の ID の判定に使う */
+  ids?: IdClassifier;
+  /** 入力記録の「入力」の名前。undefined なら参照元の（入力）を検査しない */
+  inputNames?: string[];
+  /** ファイル名の ID が定義されているか（artifacts[].files） */
+  isDefined?: (id: string) => boolean;
+}
+
+const DEFAULT_CONTEXT: ArtifactContext = { gate: true };
 
 /** requiredWhen を評価して、成果物が必須かを返す */
 export function isRequired(
@@ -34,52 +63,105 @@ export function isRequired(
   return { required: rule.required ?? true };
 }
 
-export function checkTable(doc: MarkdownDoc, file: string, t: TableRule): Finding[] {
+/** 表の検査。perSubsection なら節の直下の各節で行う */
+export function checkTable(
+  doc: MarkdownDoc,
+  file: string,
+  t: TableRule,
+  ctx: ArtifactContext = DEFAULT_CONTEXT,
+): Finding[] {
+  if (t.gateOnly && !ctx.gate) return [];
+  const parent = findSection(doc, t.section);
+  if (!parent) return []; // 節の欠落は sections の検査で報告する
+  const targets = t.perSubsection ? childSections(doc, parent) : [parent];
+  return targets.flatMap((section) => checkTableIn(doc, file, t, section, ctx));
+}
+
+function checkTableIn(
+  doc: MarkdownDoc,
+  file: string,
+  t: TableRule,
+  section: Section,
+  ctx: ArtifactContext,
+): Finding[] {
   const findings: Finding[] = [];
+  const name = section.heading.text;
   const err = (code: string, message: string, line?: number) =>
     findings.push({ code, severity: "error", message, file, line });
-  const section = findSection(doc, t.section);
-  if (!section) return findings; // 節の欠落は sections の検査で報告する
   const table = parseTables(doc, section).find((tb) =>
     t.columns.every((c) => tb.header.includes(c)),
   );
   if (!table) {
+    // 判定でだけ行う表の検査は値だけを見る（表の欠落は通常の検査が報告する）
+    if (t.gateOnly) return findings;
+    const first = firstContentLine(doc, section)?.replace(/^[-*]\s+/, "");
+    if (t.none && first !== undefined && t.none.some((w) => first.startsWith(w))) return findings;
+    const none = t.none ? `（表を置かないときは「${t.none.join("」か「")}」で始める）` : "";
     err(
       "table.missing",
-      `節「${t.section}」に列 ${t.columns.join(" / ")} を持つ表がありません`,
+      `節「${name}」に列 ${t.columns.join(" / ")} を持つ表がありません${none}`,
       section.heading.line,
     );
     return findings;
   }
   const minRows = t.minRows ?? 1;
   if (table.rows.length < minRows) {
-    err("table.rows.min", `節「${t.section}」の表に ${minRows} 行以上必要です`, table.line);
+    err("table.rows.min", `節「${name}」の表に ${minRows} 行以上必要です`, table.line);
   }
-  const col = (name: string) => table.header.indexOf(name);
-  for (const name of t.nonEmpty ?? []) {
-    const i = col(name);
+  const col = (column: string) => table.header.indexOf(column);
+  const missingColumn = (column: string) =>
+    err("table.column.missing", `節「${name}」の表に列「${column}」がありません`, table.line);
+  for (const column of t.nonEmpty ?? []) {
+    const i = col(column);
     if (i < 0) {
-      err("table.column.missing", `節「${t.section}」の表に列「${name}」がありません`, table.line);
+      missingColumn(column);
       continue;
     }
     for (const row of table.rows) {
       if ((row.cells[i] ?? "") === "") {
-        err("table.cell.empty", `節「${t.section}」の表の列「${name}」が空欄です`, row.line);
+        err("table.cell.empty", `節「${name}」の表の列「${column}」が空欄です`, row.line);
       }
     }
   }
-  for (const [name, allowed] of Object.entries(t.allowedValues ?? {})) {
-    const i = col(name);
+  for (const [column, allowed] of Object.entries(t.allowedValues ?? {})) {
+    const i = col(column);
     if (i < 0) {
-      err("table.column.missing", `節「${t.section}」の表に列「${name}」がありません`, table.line);
+      missingColumn(column);
       continue;
     }
     for (const row of table.rows) {
       const v = row.cells[i] ?? "";
-      if (v !== "" && !allowed.includes(v)) {
+      if (v === "" || allowed.includes(v)) continue;
+      if (t.gateOnly) {
+        err(
+          "table.cell.gate",
+          `節「${name}」の表の列「${column}」が「${v}」です（判定には ${allowed.join(" / ")} が必要）`,
+          row.line,
+        );
+      } else {
         err(
           "table.cell.invalid",
-          `節「${t.section}」の表の列「${name}」の値「${v}」は ${allowed.join(" / ")} のいずれでもありません`,
+          `節「${name}」の表の列「${column}」の値「${v}」は ${allowed.join(" / ")} のいずれでもありません`,
+          row.line,
+        );
+      }
+    }
+  }
+  for (const [column, kinds] of Object.entries(t.kinds ?? {})) {
+    const i = col(column);
+    if (i < 0) {
+      missingColumn(column);
+      continue;
+    }
+    if (!ctx.ids) continue;
+    for (const row of table.rows) {
+      const v = row.cells[i] ?? "";
+      if (v === "") continue; // 空欄は nonEmpty の検査で報告する
+      const found = ctx.ids.tokens(file, [v]).some((tk) => tk.kind && kinds.includes(tk.kind));
+      if (!found) {
+        err(
+          "table.cell.kind",
+          `節「${name}」の表の列「${column}」に ${kinds.join(" / ")} の ID がありません`,
           row.line,
         );
       }
@@ -88,11 +170,7 @@ export function checkTable(doc: MarkdownDoc, file: string, t: TableRule): Findin
   if (t.coverage) {
     const i = col(t.coverage.column);
     if (i < 0) {
-      err(
-        "table.column.missing",
-        `節「${t.section}」の表に列「${t.coverage.column}」がありません`,
-        table.line,
-      );
+      missingColumn(t.coverage.column);
       return findings;
     }
     const values = new Set(table.rows.map((r) => r.cells[i] ?? ""));
@@ -100,7 +178,7 @@ export function checkTable(doc: MarkdownDoc, file: string, t: TableRule): Findin
       if (!values.has(v)) {
         err(
           "table.coverage.missing",
-          `節「${t.section}」の表の列「${t.coverage.column}」に「${v}」の行がありません`,
+          `節「${name}」の表の列「${t.coverage.column}」に「${v}」の行がありません`,
           table.line,
         );
       }
@@ -109,26 +187,63 @@ export function checkTable(doc: MarkdownDoc, file: string, t: TableRule): Findin
   return findings;
 }
 
-export function checkField(doc: MarkdownDoc, file: string, f: FieldRule): Finding[] {
+export function checkField(
+  doc: MarkdownDoc,
+  file: string,
+  f: FieldRule,
+  ctx: ArtifactContext = DEFAULT_CONTEXT,
+): Finding[] {
+  if (f.gateOnly && !ctx.gate) return [];
   const found = findFields(doc, f.key)[0];
   const finding = (code: string, message: string): Finding[] => [
     { code, severity: "error", message, file, line: found?.line },
   ];
-  if (!found || found.value === "")
-    return finding("field.missing", `「- ${f.key}: 値」がありません`);
+  if (!found || found.value === "") {
+    // 判定でだけ行うフィールドの検査は値だけを見る（欠落は通常の検査が報告する）
+    return f.gateOnly ? [] : finding("field.missing", `「- ${f.key}: 値」がありません`);
+  }
+  const ok =
+    (!f.oneOf || f.oneOf.includes(found.value)) &&
+    (!f.pattern || new RegExp(f.pattern).test(found.value));
+  if (ok) return [];
+  if (f.gateOnly) {
+    const need = f.oneOf ? f.oneOf.join(" / ") : `形式 ${f.pattern}`;
+    return finding("field.gate", `「${f.key}」が「${found.value}」です（判定には ${need} が必要）`);
+  }
   if (f.oneOf && !f.oneOf.includes(found.value)) {
     return finding(
       "field.invalid",
       `「${f.key}」の値「${found.value}」は ${f.oneOf.join(" / ")} のいずれでもありません`,
     );
   }
-  if (f.pattern && !new RegExp(f.pattern).test(found.value)) {
-    return finding(
-      "field.invalid",
-      `「${f.key}」の値「${found.value}」が形式 ${f.pattern} に合いません`,
-    );
-  }
-  return [];
+  return finding(
+    "field.invalid",
+    `「${f.key}」の値「${found.value}」が形式 ${f.pattern} に合いません`,
+  );
+}
+
+/** 節（perSubsection なら直下の各節）に、言語と最初の語が合うコードブロックがあること */
+export function checkBlock(doc: MarkdownDoc, file: string, b: BlockRule): Finding[] {
+  const parent = findSection(doc, b.section);
+  if (!parent) return []; // 節の欠落は sections の検査で報告する
+  const targets = b.perSubsection ? childSections(doc, parent) : [parent];
+  const want = `${b.language}${b.firstWord ? ` の ${b.firstWord}` : ""}`;
+  return targets
+    .filter(
+      (s) =>
+        !blocksIn(doc, s).some(
+          (bl) =>
+            bl.language.toLowerCase() === b.language.toLowerCase() &&
+            (b.firstWord === undefined || bl.firstWord === b.firstWord),
+        ),
+    )
+    .map((s) => ({
+      code: "block.missing",
+      severity: "error",
+      message: `節「${s.heading.text}」に ${want} のコードブロックがありません`,
+      file,
+      line: s.heading.line,
+    }));
 }
 
 const looksLikePath = (p: string) =>
@@ -162,6 +277,35 @@ export function sourcePaths(
   return out;
 }
 
+/** 「（入力）」に続く文字列が、入力記録の「入力」の名前のどれかで始まり、その後が終わりか区切りか */
+export function isInputName(rest: string, names: string[]): boolean {
+  return names.some(
+    (n) =>
+      rest.startsWith(n) &&
+      (rest.length === n.length || /^[\s、，,:：（(`]/.test(rest.slice(n.length))),
+  );
+}
+
+/** 参照元の節の「（入力）<名前>」。name は区切り（、，,:：（(`）の前まで */
+export function sourceInputs(
+  doc: MarkdownDoc,
+  sectionName: string,
+): { rest: string; name: string; line: number }[] {
+  const section = findSection(doc, sectionName);
+  if (!section) return [];
+  const out: { rest: string; name: string; line: number }[] = [];
+  for (let line = section.startLine; line <= section.endLine; line++) {
+    const text = doc.lines[line - 1] ?? "";
+    let at = text.indexOf(INPUT_SOURCE);
+    while (at >= 0) {
+      const rest = text.slice(at + INPUT_SOURCE.length).trim();
+      out.push({ rest, name: rest.split(/[、，,:：（(`]/)[0]?.trim() ?? "", line });
+      at = text.indexOf(INPUT_SOURCE, at + INPUT_SOURCE.length);
+    }
+  }
+  return out;
+}
+
 export function finalize(result: CheckResult): CheckResult {
   if (result.status !== "skip") {
     result.status = result.findings.some((f) => f.severity === "error") ? "fail" : "pass";
@@ -169,39 +313,17 @@ export function finalize(result: CheckResult): CheckResult {
   return result;
 }
 
-/** 成果物 1 件の検査。ファイルが無く必須でなければ skip */
-export function checkArtifact(
+/** Markdown の成果物 1 ファイルの検査 */
+function checkFile(
   root: string,
+  file: string,
   rule: ArtifactRule,
-  idPrefix = "artifact",
-): CheckResult {
-  const result: CheckResult = {
-    id: `${idPrefix}:${rule.id}`,
-    title: `${rule.subitem} ${rule.title}`,
-    subitem: rule.subitem,
-    target: rule.path,
-    status: "pass",
-    findings: [],
-  };
-  const { required, reason } = isRequired(root, rule);
-  const file = rule.path;
-  if (!exists(root, file)) {
-    if (required) {
-      result.findings.push({
-        code: "file.missing",
-        severity: "error",
-        message: `${rule.title}（${file}）がありません`,
-        file,
-      });
-    } else {
-      result.status = "skip";
-      result.reason = reason ?? "任意の成果物で、ファイルが無い";
-    }
-    return finalize(result);
-  }
+  ctx: ArtifactContext,
+): Finding[] {
+  const findings: Finding[] = [];
   const doc = parseMarkdown(readText(root, file));
   const err = (code: string, message: string, line?: number) =>
-    result.findings.push({ code, severity: "error", message, file, line });
+    findings.push({ code, severity: "error", message, file, line });
 
   for (const p of findMarkdownPlaceholders(doc)) {
     err("placeholder.remaining", `記入欄 ${p.text} が残っています`, p.line);
@@ -212,13 +334,88 @@ export function checkArtifact(
     else if (!sectionHasContent(doc, s))
       err("section.empty", `節「${name}」が空です`, s.heading.line);
   }
-  for (const t of rule.tables ?? []) result.findings.push(...checkTable(doc, file, t));
-  for (const f of rule.fields ?? []) result.findings.push(...checkField(doc, file, f));
+  for (const t of rule.tables ?? []) findings.push(...checkTable(doc, file, t, ctx));
+  for (const f of rule.fields ?? []) findings.push(...checkField(doc, file, f, ctx));
+  for (const b of rule.blocks ?? []) findings.push(...checkBlock(doc, file, b));
   if (rule.sourceSection) {
     for (const p of sourcePaths(doc, file, rule.sourceSection)) {
       if (!pathResolves(root, p.path)) {
         err("path.unresolved", `参照元のパス ${p.path} が存在しません`, p.line);
       }
+    }
+    const names = ctx.inputNames;
+    if (names !== undefined) {
+      for (const s of sourceInputs(doc, rule.sourceSection)) {
+        if (!isInputName(s.rest, names)) {
+          err(
+            "source.input.unknown",
+            `参照元の${INPUT_SOURCE}${s.name}が入力記録の「入力」にありません`,
+            s.line,
+          );
+        }
+      }
+    }
+  }
+  return findings;
+}
+
+/** 成果物 1 件（files なら一致する全ファイル）の検査。ファイルが無く必須でなければ skip */
+export function checkArtifact(
+  root: string,
+  rule: ArtifactRule,
+  idPrefix = "artifact",
+  ctx: ArtifactContext = DEFAULT_CONTEXT,
+): CheckResult {
+  const target = rule.files ?? rule.path ?? "";
+  const result: CheckResult = {
+    id: `${idPrefix}:${rule.id}`,
+    title: `${rule.subitem} ${rule.title}`,
+    subitem: rule.subitem,
+    target,
+    status: "pass",
+    findings: [],
+  };
+  if (rule.gateOnly && !ctx.gate) {
+    result.status = "skip";
+    result.reason = "判定でだけ行う検査";
+    return result;
+  }
+  const { required, reason } = isRequired(root, rule);
+  const files = rule.files ? globFiles(root, [rule.files]) : exists(root, target) ? [target] : [];
+  if (files.length === 0) {
+    if (required) {
+      result.findings.push({
+        code: "file.missing",
+        severity: "error",
+        message: rule.files
+          ? `${rule.title}（${rule.files}）に一致するファイルがありません`
+          : `${rule.title}（${target}）がありません`,
+        file: rule.files ? undefined : target,
+      });
+    } else {
+      result.status = "skip";
+      result.reason = reason ?? "任意の成果物で、ファイルが無い";
+    }
+    return finalize(result);
+  }
+  for (const file of files) {
+    result.findings.push(...checkFile(root, file, rule, ctx));
+    if (!rule.files || !ctx.ids) continue;
+    const id = stemOf(file);
+    if (ctx.ids.classify(id) === null) {
+      result.findings.push({
+        code: "artifact.filename",
+        severity: "error",
+        message: `ファイル名 ${id} が ID の形式ではありません`,
+        file,
+      });
+    } else if (ctx.isDefined && !ctx.isDefined(id)) {
+      result.findings.push({
+        code: "artifact.filename",
+        severity: "error",
+        message: `ファイル名の ID ${id} が定義されていません`,
+        file,
+      });
     }
   }
   return finalize(result);

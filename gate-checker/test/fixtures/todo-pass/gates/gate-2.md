@@ -4,8 +4,8 @@
 
 | 成果物 | パス | コミット |
 |---|---|---|
-| ペルソナとジャーニー | `docs/02-ux/personas.md` | 89abcdef0123456789abcdef0123456789abcdef |
-| ストーリー一覧 | `docs/02-ux/stories/` | 89abcdef0123456789abcdef0123456789abcdef |
+| ペルソナ、ジャーニー | `docs/02-ux/personas.md` | 89abcdef0123456789abcdef0123456789abcdef |
+| ストーリー群 | `docs/02-ux/stories/` | 89abcdef0123456789abcdef0123456789abcdef |
 | 画面遷移 | `docs/02-ux/screens.md` | 89abcdef0123456789abcdef0123456789abcdef |
 | MVP スライス | `docs/02-ux/mvp.md` | 89abcdef0123456789abcdef0123456789abcdef |
 
@@ -38,7 +38,7 @@
 
 | 引き渡し物 | パス | 受け取る段階 |
 |---|---|---|
-| ストーリー一覧 | `docs/02-ux/stories/` | 3-2 |
-| 画面遷移図 | `docs/02-ux/screens.md` | 3-2 |
+| ストーリー群 | `docs/02-ux/stories/` | 3-2 |
+| 画面遷移 | `docs/02-ux/screens.md` | 3-2 |
 | MVP スライス | `docs/02-ux/mvp.md` | 3-2 |
 | 制約一覧 | `docs/01-planning/constraints.md` | 3-2 |

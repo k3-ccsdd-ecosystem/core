@@ -12,12 +12,14 @@ const ids = new IdClassifier(config);
 const found = (text: string) => ids.tokens("x.md", [text]).map((t) => [t.id, t.kind]);
 
 describe("ID の検出と形式", () => {
-  it("D24 の全接頭辞を正しい形式として分類する", () => {
+  it("D24 と L80 の全接頭辞を正しい形式として分類する", () => {
     for (const p of [
       "CST",
       "PER",
       "US",
       "SCR",
+      "DRQ",
+      "ENT",
       "API",
       "SEQ",
       "NFR",

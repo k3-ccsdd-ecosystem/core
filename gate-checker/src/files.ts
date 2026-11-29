@@ -1,9 +1,12 @@
 // 対象リポジトリのファイル操作。パスはルートからの相対パス（区切りは /）で扱う。
 
 import { existsSync, globSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, extname, join } from "node:path";
 
 export const toPosix = (p: string) => p.replace(/\\/g, "/");
+
+/** ファイル名から拡張子を除いたもの（ID ごとのファイルの ID） */
+export const stemOf = (file: string) => basename(file, extname(file));
 
 /** glob に一致するファイル（ディレクトリを除く）を、重複なく昇順で返す */
 export function globFiles(root: string, patterns: string[]): string[] {

@@ -1,26 +1,28 @@
-// 完了条件の読み込みから判定結果（gate-<n>.result.json）の書き出しまで。
+// 完了条件の読み込みから判定結果（gate-<n>.result.json）の書き出しまで。PR 本文の検査と、入力記録の固定先の取り出しも。
 
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkArtifact, finalize } from "./artifacts.js";
-import { globFiles, matchesAny, readText } from "./files.js";
-import { checkFeature, stripGherkinComments } from "./gherkin.js";
+import { type ArtifactContext, checkArtifact, finalize } from "./artifacts.js";
+import { exists, globFiles, matchesAny, readText, stemOf } from "./files.js";
+import { checkFeature } from "./gherkin.js";
+import { git } from "./git.js";
+import { IdClassifier, type IdToken, isDefinitionToken } from "./ids.js";
 import {
-  type Definition,
-  IdClassifier,
-  type IdToken,
-  isDefinitionToken,
-  markdownDefinitions,
-} from "./ids.js";
+  checkInputs,
+  type ExportOutput,
+  exportInputs,
+  type InputsState,
+  inputsArtifact,
+  loadInputs,
+} from "./inputs.js";
+import { checkJson } from "./json.js";
+import { findFields, findSection, parseMarkdown, parseTables, tableHeaderAt } from "./markdown.js";
+import { checkOpenApi } from "./openapi.js";
+import { checkPrBody, type IssueJson } from "./pr-body.js";
+import { type FeatureState, type IdScan, Resolver, scanIds } from "./scan.js";
+import { evaluateScopes, type ScopeValue } from "./scopes.js";
 import {
-  findFields,
-  findSection,
-  type MarkdownDoc,
-  parseMarkdown,
-  parseTables,
-} from "./markdown.js";
-import {
+  type ArtifactRule,
   type CheckResult,
   ConfigError,
   type Finding,
@@ -60,6 +62,49 @@ function readJson<T>(path: string): T {
   }
 }
 
+/** 段階 3〜6 のキー（docs/gates.md の 12 節）の形を確かめる */
+function validateStageKeys(rules: StageRules, problems: string[]): string[] {
+  const kinds: string[] = [];
+  const scopes = rules.scopes ?? {};
+  for (const a of rules.artifacts ?? []) {
+    if ((a.path === undefined) === (a.files === undefined)) {
+      problems.push(`成果物 ${a.id} に path か files のどちらか一方が必要です`);
+    }
+    for (const t of a.tables ?? []) kinds.push(...Object.values(t.kinds ?? {}).flat());
+  }
+  for (const i of rules.inputs ?? []) {
+    if (typeof i.path !== "string" || typeof i.subitem !== "string" || !Array.isArray(i.required)) {
+      problems.push("inputs[] に path、subitem、required（配列）が必要です");
+    }
+  }
+  if (rules.definitions?.some((d) => d.from === "inputs") && !(rules.inputs?.length ?? 0)) {
+    problems.push("definitions[].from が inputs のとき、inputs[] が必要です");
+  }
+  for (const [name, s] of Object.entries(scopes)) {
+    kinds.push(s.kind);
+    const refScope = s.childrenOf ?? s.referencing?.scope;
+    if (refScope !== undefined && !(refScope in scopes)) {
+      problems.push(`範囲 ${name} が参照する範囲 ${refScope} が scopes にありません`);
+    }
+    if (s.childrenOf === undefined && (!s.file || !s.section || !s.column)) {
+      problems.push(`範囲 ${name} に file、section、column（または childrenOf）が必要です`);
+    }
+  }
+  for (const c of rules.coverage ?? []) {
+    if (c.scope !== undefined && !(c.scope in scopes)) {
+      problems.push(`対応の検査 ${c.id} の範囲 ${c.scope} が scopes にありません`);
+    }
+  }
+  for (const j of rules.json ?? []) {
+    if (typeof j.files !== "string") problems.push(`JSON の成果物 ${j.id} に files が必要です`);
+  }
+  for (const o of rules.openapi ?? []) {
+    if (typeof o.path !== "string") problems.push(`OpenAPI の成果物 ${o.id} に path が必要です`);
+    kinds.push(o.idKind, ...(o.refKinds ?? []));
+  }
+  return kinds;
+}
+
 export function loadRules(
   rulesDir: string,
   stage: number,
@@ -86,8 +131,9 @@ export function loadRules(
     ...(rules.coverage ?? []).flatMap((c) => [c.each, ...(c.contextReferences ?? [])]),
     ...(rules.gherkin ?? []).flatMap((g) => [g.featureIdKind, g.scenarioIdKind]),
     ...(rules.consistency ?? []).map((c) => c.valueKind),
+    ...validateStageKeys(rules, problems),
   ];
-  for (const k of usedKinds)
+  for (const k of new Set(usedKinds))
     if (!kinds.has(k)) problems.push(`ID の種類 ${k} が ids.json にありません`);
   if (problems.length > 0) throw new ConfigError(problems.join("\n"));
   return { rules, ids, rulesFile };
@@ -116,10 +162,17 @@ export function subitemTargets(rules: StageRules): Map<string, string[]> {
   const targets = new Map<string, string[]>();
   const add = (subitem: string, path: string) =>
     targets.set(subitem, [...(targets.get(subitem) ?? []), path]);
-  for (const a of rules.artifacts) add(a.subitem, a.path);
+  for (const a of rules.artifacts) add(a.subitem, a.files ?? a.path ?? "");
   for (const g of rules.gherkin ?? []) add(g.subitem, g.files);
+  for (const j of rules.json ?? []) add(j.subitem, j.files);
+  for (const o of rules.openapi ?? []) add(o.subitem, o.path);
+  for (const i of rules.inputs ?? []) add(i.subitem, i.path);
   return targets;
 }
+
+/** 入力記録を Markdown の成果物として読むときの規則（テンプレートの照合に使う） */
+export const inputsArtifacts = (rules: StageRules): ArtifactRule[] =>
+  (rules.inputs ?? []).map(inputsArtifact);
 
 function selectSubitem(checks: CheckResult[], subitem: string, targets: string[]): CheckResult[] {
   const own = checks.filter((c) => c.subitem === subitem);
@@ -135,50 +188,87 @@ function selectSubitem(checks: CheckResult[], subitem: string, targets: string[]
   return [...own, ...ids];
 }
 
-interface IdScan {
-  /** 構文エラーのファイルを除いた ID（形式の検査には allTokens を使う） */
-  tokens: IdToken[];
-  allTokens: IdToken[];
-  definitions: Definition[];
-  docs: Map<string, MarkdownDoc>;
-}
-
-function scanIds(
+/** .feature の検査（gherkin[]）。結果と、ID の走査に使う定義 */
+function runGherkin(
   root: string,
   rules: StageRules,
   classifier: IdClassifier,
-  featureLines: Map<string, string[]>,
-  featureDefs: Definition[],
-  broken: Set<string>,
-): IdScan {
-  const tokens: IdToken[] = [];
-  const definitions: Definition[] = [...featureDefs];
-  const docs = new Map<string, MarkdownDoc>();
-  for (const file of globFiles(root, rules.scan)) {
-    const text = readText(root, file);
-    if (file.endsWith(".feature")) {
-      tokens.push(...classifier.tokens(file, featureLines.get(file) ?? stripGherkinComments(text)));
-      continue;
+): { checks: { subitem: string; check: CheckResult }[]; features: FeatureState } {
+  const features: FeatureState = { lines: new Map(), definitions: [], broken: new Set() };
+  const checks: { subitem: string; check: CheckResult }[] = [];
+  for (const g of rules.gherkin ?? []) {
+    const files = globFiles(root, [g.files]);
+    const findings: Finding[] = [];
+    if (files.length < (g.minFiles ?? 1)) {
+      findings.push({
+        code: "gherkin.files.min",
+        severity: "error",
+        message: `${g.files} に一致するファイルが ${g.minFiles ?? 1} 件以上必要です（${files.length} 件）`,
+      });
     }
-    const doc = parseMarkdown(text);
-    docs.set(file, doc);
-    const fileTokens = classifier.tokens(file, doc.lines);
-    tokens.push(...fileTokens);
-    const kinds = new Set(
-      rules.definitions.filter((d) => matchesAny(file, d.files)).map((d) => d.kind),
-    );
-    if (kinds.size > 0) definitions.push(...markdownDefinitions(file, doc, fileTokens, kinds));
+    for (const file of files) {
+      const r = checkFeature(g, file, readText(root, file), classifier);
+      findings.push(...r.findings);
+      features.definitions.push(...r.definitions);
+      features.lines.set(file, r.lines);
+      if (r.broken) features.broken.add(file);
+    }
+    checks.push({
+      subitem: g.subitem,
+      check: check(`gherkin:${g.id}`, `${g.subitem} ${g.title}`, findings, g.files, g.subitem),
+    });
   }
+  return { checks, features };
+}
+
+/** 固定先から読む文書: 固定先の定義の文書と、固定先の表から作る範囲の文書 */
+function fixedFiles(rules: StageRules): string[] {
+  return [
+    ...rules.definitions.filter((d) => d.from === "inputs").flatMap((d) => d.files),
+    ...Object.values(rules.scopes ?? {}).flatMap((s) =>
+      s.from === "inputs" && s.file ? [s.file] : [],
+    ),
+  ];
+}
+
+interface Prepared {
+  rules: StageRules;
+  ids: IdConfig;
+  rulesFile: string;
+  classifier: IdClassifier;
+  gherkin: ReturnType<typeof runGherkin>;
+  inputs: InputsState;
+  scan: IdScan;
+  resolver: Resolver;
+}
+
+/** 完了条件を読み、.feature の検査、固定先の取得、ID の走査まで行う */
+function prepare(rulesDir: string, stage: number, root: string): Prepared {
+  const { rules, ids, rulesFile } = loadRules(rulesDir, stage);
+  const classifier = new IdClassifier(ids);
+  const gherkin = runGherkin(root, rules, classifier);
+  const inputs = loadInputs(root, rules, { files: fixedFiles(rules), record: rules.record });
+  const scan = scanIds(root, rules, classifier, gherkin.features, inputs.docs);
   return {
-    tokens: tokens.filter((t) => !broken.has(t.file)),
-    allTokens: tokens,
-    definitions,
-    docs,
+    rules,
+    ids,
+    rulesFile,
+    classifier,
+    gherkin,
+    inputs,
+    scan,
+    resolver: new Resolver(scan),
   };
 }
 
-function idChecks(rules: StageRules, scan: IdScan, classifier: IdClassifier): CheckResult[] {
-  const { tokens, definitions } = scan;
+function idChecks(
+  root: string,
+  p: Prepared,
+  scopes: Map<string, ScopeValue>,
+  gate: boolean,
+): CheckResult[] {
+  const { rules, scan, resolver, classifier } = p;
+  const { tokens } = scan;
   const results: CheckResult[] = [];
 
   const format: Finding[] = scan.allTokens
@@ -192,11 +282,10 @@ function idChecks(rules: StageRules, scan: IdScan, classifier: IdClassifier): Ch
     }));
   results.push(check("ids:format", "ID の形式", format));
 
-  const first = new Map<string, Definition>();
   const duplicate: Finding[] = [];
-  for (const d of definitions) {
-    const prev = first.get(d.id);
-    if (prev) {
+  for (const d of scan.definitions) {
+    const prev = resolver.local.get(d.id);
+    if (prev && prev !== d) {
       duplicate.push({
         code: "id.duplicate",
         severity: "error",
@@ -204,13 +293,15 @@ function idChecks(rules: StageRules, scan: IdScan, classifier: IdClassifier): Ch
         file: d.file,
         line: d.line,
       });
-    } else first.set(d.id, d);
+    }
   }
   results.push(check("ids:duplicate", "ID の重複", duplicate));
 
-  const references = tokens.filter((t) => t.kind !== null && !isDefinitionToken(t, definitions));
+  const references = tokens.filter(
+    (t) => t.kind !== null && !isDefinitionToken(t, scan.definitions),
+  );
   const unresolved: Finding[] = references
-    .filter((t) => !first.has(t.id))
+    .filter((t) => !resolver.isResolved(t.id))
     .map((t) => ({
       code: "id.unresolved",
       severity: "error",
@@ -220,22 +311,48 @@ function idChecks(rules: StageRules, scan: IdScan, classifier: IdClassifier): Ch
     }));
   results.push(check("ids:unresolved", "ID 参照の解決", unresolved));
 
+  const tableCache = new Map<string, ReturnType<typeof parseTables>>();
+  const columnOf = (t: IdToken): string | undefined => {
+    const doc = scan.docs.get(t.file);
+    if (!doc) return undefined;
+    if (!tableCache.has(t.file)) tableCache.set(t.file, parseTables(doc));
+    return tableHeaderAt(doc, t.line, t.column, tableCache.get(t.file));
+  };
+  const definitions = resolver.all();
+
   for (const c of rules.coverage ?? []) {
+    if (c.gateOnly && !gate) continue;
     const severity = c.severity ?? "error";
     const findings: Finding[] = [];
+    const scope = c.scope === undefined ? undefined : scopes.get(c.scope);
+    for (const problem of scope?.problems ?? []) {
+      findings.push({
+        code: "scope.unresolved",
+        severity: "error",
+        message: `範囲「${c.scope}」を決められません: ${problem}`,
+      });
+    }
     const inSection = (t: IdToken) => {
       if (!c.inSection) return true;
       const doc = scan.docs.get(t.file);
       const s = doc ? findSection(doc, c.inSection) : undefined;
       return s !== undefined && t.line >= s.startLine && t.line <= s.endLine;
     };
+    const inColumn = (t: IdToken) => !c.inColumn || columnOf(t) === c.inColumn;
     const where = (files: string[]) =>
-      `${files.join(", ")}${c.inSection ? ` の節「${c.inSection}」` : ""}`;
-    for (const d of first.values()) {
+      `${files.join(", ")}${c.inSection ? ` の節「${c.inSection}」` : ""}${c.inColumn ? ` の列「${c.inColumn}」` : ""}`;
+    const stems =
+      c.files === undefined ? undefined : new Set(globFiles(root, [c.files]).map(stemOf));
+    for (const d of definitions) {
       if (d.kind !== c.each) continue;
+      if (scope && !scope.ids.has(d.id)) continue;
       if (c.referencedIn) {
         const referenced = references.some(
-          (t) => t.id === d.id && matchesAny(t.file, c.referencedIn ?? []) && inSection(t),
+          (t) =>
+            t.id === d.id &&
+            matchesAny(t.file, c.referencedIn ?? []) &&
+            inSection(t) &&
+            inColumn(t),
         );
         if (!referenced) {
           findings.push({
@@ -247,8 +364,17 @@ function idChecks(rules: StageRules, scan: IdScan, classifier: IdClassifier): Ch
           });
         }
       }
+      if (stems && !stems.has(d.id)) {
+        findings.push({
+          code: "id.file",
+          severity,
+          message: `${d.id} のファイル（${c.files} のうち名前が ${d.id} のもの）がありません`,
+          file: d.file,
+          line: d.line,
+        });
+      }
       for (const kind of c.contextReferences ?? []) {
-        const inRange = tokens.some(
+        const inRange = scan.rangeTokens.some(
           (t) =>
             t.file === d.file &&
             t.line >= d.range[0] &&
@@ -271,6 +397,7 @@ function idChecks(rules: StageRules, scan: IdScan, classifier: IdClassifier): Ch
   }
 
   for (const c of rules.consistency ?? []) {
+    if (c.gateOnly && !gate) continue;
     const severity = c.severity ?? "error";
     const findings: Finding[] = [];
     const doc = scan.docs.get(c.file);
@@ -288,10 +415,10 @@ function idChecks(rules: StageRules, scan: IdScan, classifier: IdClassifier): Ch
       const idsIn = (cell: string | undefined) => classifier.tokens(c.file, [cell ?? ""]);
       const values = idsIn(row.cells[vi]).filter((t) => t.kind === c.valueKind);
       for (const key of idsIn(row.cells[ki]).filter((t) => t.kind !== null)) {
-        const d = first.get(key.id);
+        const d = resolver.definition(key.id);
         if (!d) continue; // 未解決の参照は ids:unresolved が報告する
         for (const v of values) {
-          const written = tokens.some(
+          const written = scan.rangeTokens.some(
             (t) =>
               t.file === d.file && t.line >= d.range[0] && t.line <= d.range[1] && t.id === v.id,
           );
@@ -344,68 +471,80 @@ function checkRecord(
   return { check: finalize(result), decision: decision?.value || null };
 }
 
-function git(root: string, args: string[]): string | null {
-  try {
-    return execFileSync("git", ["-C", root, ...args], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-  } catch {
-    return null;
-  }
-}
-
 export const resultPath = (stage: number) => `gates/gate-${stage}.result.json`;
+
+function summarize(checks: CheckResult[]): GateResult["summary"] {
+  const findings = checks.flatMap((c) => c.findings);
+  return {
+    checks: checks.length,
+    failed: checks.filter((c) => c.status === "fail").length,
+    skipped: checks.filter((c) => c.status === "skip").length,
+    errors: findings.filter((f) => f.severity === "error").length,
+    warnings: findings.filter((f) => f.severity === "warning").length,
+  };
+}
 
 export function runGate(options: RunOptions): RunOutput {
   const { stage, root, subitem } = options;
-  const { rules, ids, rulesFile } = loadRules(options.rulesDir, stage);
-  const targets = subitem === undefined ? undefined : subitemTargets(rules).get(subitem);
+  const loaded = loadRules(options.rulesDir, stage);
+  const targets = subitem === undefined ? undefined : subitemTargets(loaded.rules).get(subitem);
   if (subitem !== undefined) {
     if (options.record) throw new ConfigError("--subitem と --record は同時に指定できません");
     if (!targets) {
-      const known = [...subitemTargets(rules).keys()].sort(compareIds).join(", ");
+      const known = [...subitemTargets(loaded.rules).keys()].sort(compareIds).join(", ");
       throw new ConfigError(
         `小項目 ${subitem} は段階 ${stage} の成果物の小項目ではありません（成果物の小項目: ${known}）`,
       );
     }
   }
-  const classifier = new IdClassifier(ids);
+  const p = prepare(options.rulesDir, stage, root);
+  const { rules, classifier, resolver, inputs } = p;
+  const gate = subitem === undefined;
+  const ctx: ArtifactContext = {
+    gate,
+    ids: classifier,
+    inputNames: (rules.inputs?.length ?? 0) > 0 ? inputs.names : undefined,
+    isDefined: resolver.isDefined,
+  };
+
   // 成果物の検査は小項目の順に並べる
   const bySubitem: { subitem: string; check: CheckResult }[] = [];
-
   for (const a of rules.artifacts)
-    bySubitem.push({ subitem: a.subitem, check: checkArtifact(root, a) });
-
-  const featureLines = new Map<string, string[]>();
-  const featureDefs: Definition[] = [];
-  const broken = new Set<string>();
-  for (const g of rules.gherkin ?? []) {
-    const files = globFiles(root, [g.files]);
-    const findings: Finding[] = [];
-    if (files.length < (g.minFiles ?? 1)) {
-      findings.push({
-        code: "gherkin.files.min",
-        severity: "error",
-        message: `${g.files} に一致するファイルが ${g.minFiles ?? 1} 件以上必要です（${files.length} 件）`,
-      });
-    }
-    for (const file of files) {
-      const r = checkFeature(g, file, readText(root, file), classifier);
-      findings.push(...r.findings);
-      featureDefs.push(...r.definitions);
-      featureLines.set(file, r.lines);
-      if (r.broken) broken.add(file);
-    }
+    bySubitem.push({ subitem: a.subitem, check: checkArtifact(root, a, "artifact", ctx) });
+  bySubitem.push(...p.gherkin.checks);
+  for (const j of rules.json ?? [])
+    bySubitem.push({ subitem: j.subitem, check: checkJson(root, j, ctx.inputNames) });
+  for (const o of rules.openapi ?? []) {
+    const text = exists(root, o.path) ? readText(root, o.path) : undefined;
+    bySubitem.push({ subitem: o.subitem, check: checkOpenApi(o, text, classifier) });
+  }
+  for (const r of inputs.records) {
+    // 固定先の更新の検知（main の取得）は、入力記録を検査するときだけ行う
+    const detectUpdates = gate || subitem === r.rule.subitem;
     bySubitem.push({
-      subitem: g.subitem,
-      check: check(`gherkin:${g.id}`, `${g.subitem} ${g.title}`, findings, g.files, g.subitem),
+      subitem: r.rule.subitem,
+      check: checkInputs(root, r, inputs, classifier, resolver.isFixedResolved, { detectUpdates }),
     });
   }
   let checks = bySubitem.sort((a, b) => compareIds(a.subitem, b.subitem)).map((x) => x.check);
 
-  const scan = scanIds(root, rules, classifier, featureLines, featureDefs, broken);
-  checks.push(...idChecks(rules, scan, classifier));
+  const scopes = evaluateScopes(
+    rules.scopes ?? {},
+    (file, fromInputs) => {
+      if (fromInputs) {
+        const d = inputs.docs.find((x) => x.inRows && x.path === file);
+        const doc = d ? p.scan.docs.get(d.label) : undefined;
+        return d && doc ? { doc, label: d.label } : undefined;
+      }
+      const doc =
+        p.scan.docs.get(file) ??
+        (exists(root, file) ? parseMarkdown(readText(root, file)) : undefined);
+      return doc ? { doc, label: file } : undefined;
+    },
+    classifier,
+    resolver.all().map((d) => d.id),
+  );
+  checks.push(...idChecks(root, p, scopes, gate));
   if (subitem !== undefined && targets) checks = selectSubitem(checks, subitem, targets);
 
   const artifactsPassed = checks.every((c) => c.status !== "fail");
@@ -424,9 +563,8 @@ export function runGate(options: RunOptions): RunOutput {
   const out = resultPath(stage);
   const commit = git(root, ["rev-parse", "HEAD"]);
   const status = git(root, ["status", "--porcelain", "--", ".", `:(exclude)${out}`]);
-  const findings = checks.flatMap((c) => c.findings);
   const defined: Record<string, string[]> = {};
-  for (const id of new Set(scan.definitions.map((d) => d.id))) {
+  for (const id of new Set(p.scan.definitions.map((d) => d.id))) {
     const kind = classifier.classify(id) ?? "unknown";
     defined[kind] = [...(defined[kind] ?? []), id];
   }
@@ -442,18 +580,12 @@ export function runGate(options: RunOptions): RunOutput {
     checkedAt: (options.now ?? new Date()).toISOString(),
     commit,
     dirty: status === null ? null : status !== "",
-    rules: rulesFile,
+    rules: p.rulesFile,
     ...(subitem === undefined ? {} : { subitem }),
     passed,
     artifactsPassed,
     decision,
-    summary: {
-      checks: checks.length,
-      failed: checks.filter((c) => c.status === "fail").length,
-      skipped: checks.filter((c) => c.status === "skip").length,
-      errors: findings.filter((f) => f.severity === "error").length,
-      warnings: findings.filter((f) => f.severity === "warning").length,
-    },
+    summary: summarize(checks),
     checks,
     ids: defined,
   };
@@ -462,4 +594,76 @@ export function runGate(options: RunOptions): RunOutput {
   mkdirSync(join(root, "gates"), { recursive: true });
   writeFileSync(join(root, out), `${JSON.stringify(result, null, 2)}\n`, "utf8");
   return { result, written: out };
+}
+
+export interface PrBodyOptions {
+  stage: number;
+  root: string;
+  rulesDir: string;
+  /** PR の本文 */
+  body: string;
+  /** PR の本文のファイル（指摘に書く名前） */
+  bodyFile: string;
+  issue: IssueJson;
+  now?: Date;
+}
+
+/** 実装の PR の本文を、Issue と照らして検査する（成果物の検査はしない。結果はファイルに書かない） */
+export function runPrBody(options: PrBodyOptions): GateResult {
+  const { stage, root } = options;
+  const p = prepare(options.rulesDir, stage, root);
+  // ID の解決に使う固定先を読めなかった理由（警告として並べる）
+  const loadProblems = p.inputs.records.flatMap((r) =>
+    r.rows === null
+      ? [
+          {
+            code: "inputs.missing",
+            severity: "warning" as const,
+            message: `入力記録 ${r.rule.path} が無いため、固定先の ID を解決に使えません`,
+            file: r.rule.path,
+          },
+        ]
+      : r.findings.filter((f) => f.code === "inputs.fetch.failed" || f.code === "inputs.git"),
+  );
+  const checks = checkPrBody(
+    options.body,
+    options.issue,
+    p.classifier,
+    p.resolver.isResolved,
+    loadProblems,
+    options.bodyFile,
+  );
+  const passed = checks.every((c) => c.status !== "fail");
+  return {
+    schemaVersion: 1,
+    tool: { name: TOOL_NAME, version: TOOL_VERSION },
+    stage,
+    gate: p.rules.gate,
+    title: p.rules.title,
+    mode: "pr-body",
+    checkedAt: (options.now ?? new Date()).toISOString(),
+    commit: git(root, ["rev-parse", "HEAD"]),
+    dirty: null,
+    rules: p.rulesFile,
+    passed,
+    artifactsPassed: passed,
+    decision: null,
+    summary: summarize(checks),
+    checks,
+    ids: {},
+  };
+}
+
+/** 段階の入力記録の固定先を <outDir>/<段階番号 2 桁>/<リポジトリ名>/<パス> に取り出す（検査はしない） */
+export function runExportInputs(options: {
+  stage: number;
+  root: string;
+  rulesDir: string;
+  outDir: string;
+}): ExportOutput {
+  const { rules } = loadRules(options.rulesDir, options.stage);
+  if (!(rules.inputs?.length ?? 0)) {
+    throw new ConfigError(`段階 ${options.stage} の完了条件に入力記録（inputs）がありません`);
+  }
+  return exportInputs(options.root, rules, options.outDir);
 }

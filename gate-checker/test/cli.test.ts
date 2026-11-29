@@ -3,8 +3,10 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { defaultRulesDir, main } from "../src/cli.ts";
+import { GIT_BASE_ENV } from "../src/git.ts";
 import { TOOL_VERSION } from "../src/version.ts";
 import { CORE_ROOT, cleanup, copyFixture, RULES_DIR, tempDir } from "./helpers.ts";
+import { createRemotes, productRoot, removeRemotes } from "./remotes.ts";
 
 afterEach(cleanup);
 
@@ -69,9 +71,9 @@ describe("main", () => {
   });
 
   it("完了条件が無い段階は 2", () => {
-    const r = run(["--stage", "3", "--root", tempDir(), "--no-write"]);
+    const r = run(["--stage", "7", "--root", tempDir(), "--no-write"]);
     expect(r.code).toBe(2);
-    expect(r.err).toContain("stage-3.json");
+    expect(r.err).toContain("stage-7.json");
   });
 
   it("--help と --version", () => {
@@ -114,5 +116,30 @@ describe("dist/gate-check.mjs", () => {
       "--no-write",
     ]);
     expect(fail.status).toBe(1);
+  });
+
+  it("段階 3〜6 も依存なしで動く（yaml を同梱し、固定先を取得する）", () => {
+    const remotes = createRemotes();
+    try {
+      const env = { ...process.env, [GIT_BASE_ENV]: remotes.base };
+      for (const [stage, fixture] of [
+        ["4", "todo-be-pass"],
+        ["6", "todo-fe-pass"],
+      ] as const) {
+        const root = productRoot(fixture, remotes, false);
+        const r = spawnSync(
+          process.execPath,
+          [dist, "--stage", stage, "--root", root, "--no-write"],
+          {
+            env,
+            encoding: "utf8",
+          },
+        );
+        expect(r.stderr).toBe("");
+        expect(r.status, r.stdout).toBe(0);
+      }
+    } finally {
+      removeRemotes();
+    }
   });
 });

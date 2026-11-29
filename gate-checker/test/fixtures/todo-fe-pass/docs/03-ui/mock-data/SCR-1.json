@@ -1,0 +1,8 @@
+{
+  "screen": "SCR-1",
+  "sources": ["docs/03-ui/screens/SCR-1.md"],
+  "states": {
+    "入力前": { "errorMessage": "" },
+    "失敗": { "errorMessage": "メールアドレスかパスワードが違います" }
+  }
+}

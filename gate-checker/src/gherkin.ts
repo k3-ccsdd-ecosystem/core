@@ -77,6 +77,46 @@ function stepTypes(steps: readonly Step[]): string[] {
   return types;
 }
 
+/**
+ * Feature と Scenario のタグのうち、kinds の種類の ID を定義として返す（完了条件は検査しない）。
+ * 入力記録の固定先の .feature を読むのに使う。構文エラーなら null
+ */
+export function featureTagDefinitions(
+  file: string,
+  text: string,
+  ids: IdClassifier,
+  kinds: Set<string>,
+): Definition[] | null {
+  const { doc } = parse(text);
+  if (!doc) return null;
+  const feature = doc.feature;
+  if (!feature) return [];
+  const totalLines = stripGherkinComments(text).length;
+  const defs: Definition[] = [];
+  const add = (
+    tags: readonly { name: string; location: { line: number } }[],
+    range: [number, number],
+  ) => {
+    for (const t of tags) {
+      const id = t.name.replace(/^@/, "");
+      const kind = ids.classify(id);
+      if (kind && kinds.has(kind)) defs.push({ id, kind, file, line: t.location.line, range });
+    }
+  };
+  add(feature.tags, [1, totalLines]);
+  const scenarios = scenariosOf(doc);
+  const starts = scenarios.map(({ scenario }) =>
+    Math.min(scenario.location.line, ...scenario.tags.map((t) => t.location.line)),
+  );
+  scenarios.forEach(({ scenario }, i) => {
+    add(scenario.tags, [
+      starts[i] ?? scenario.location.line,
+      (starts[i + 1] ?? totalLines + 1) - 1,
+    ]);
+  });
+  return defs;
+}
+
 export function checkFeature(
   rule: GherkinRule,
   file: string,
