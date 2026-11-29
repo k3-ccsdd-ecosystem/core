@@ -56,6 +56,7 @@ describe("syncCore", () => {
     // core の内部向けのファイルは配布しない
     expect(lock.files.some((f) => f.source.startsWith("gate-checker/src/"))).toBe(false);
     expect(lock.files.some((f) => f.source === "docs/decisions-local.md")).toBe(false);
+    expect(lock.files.some((f) => f.source.startsWith("docs/spec/"))).toBe(false);
   });
 
   it("再実行: 変更されていないファイルは更新し、ローカルの変更は残して報告する", () => {

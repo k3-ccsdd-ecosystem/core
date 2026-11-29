@@ -1,0 +1,206 @@
+# 機能と資材の対応表（docs/spec/README.md の文書 5）。
+# 機能ごとに、資材のリポジトリとパスを並べる。機能 ID と機能の意味は functions.md の機能一覧。
+#
+# パスの書き方: リポジトリのルートからの相対パス。末尾が / ならそのディレクトリの下のすべて。* と ** は glob。
+# 1 つの資材が複数の機能に属してよい。
+# 検査（npm run check-spec-assets。CI でも実行する）:
+#   - 機能 ID が functions.md の機能一覧と一致する
+#   - core のパスが存在する（core 以外のリポジトリのパスは検査しない）
+#   - coverage.include の下の core のファイル（coverage.exclude を除く）が、いずれかの機能に属する
+
+schemaVersion: 1
+
+coverage:
+  include:
+    - claude/
+    - templates/
+    - scripts/
+    - gate-checker/
+    - .github/workflows/
+  exclude:
+    - path: gate-checker/test/
+      reason: gate-checker の試験とフィクスチャ。機能を確かめる側で、実現する資材ではない
+    - path: scripts/test/
+      reason: スクリプトと settings の試験。機能を確かめる側で、実現する資材ではない
+
+functions:
+  # F1 工程の実行
+  F1-1:
+    core:
+      - scripts/run-stage.sh
+      - claude/skills/*/SKILL.md # metadata.ccsdd-subitems（担当する小項目の宣言）
+  F1-2:
+    core:
+      - claude/skills/ccsdd-planning/SKILL.md
+      - claude/skills/ccsdd-as-is/SKILL.md
+      - claude/skills/ccsdd-constraints/SKILL.md
+      - claude/skills/ccsdd-plan-path/SKILL.md
+      - claude/skills/ccsdd-ux-design/SKILL.md
+      - claude/agents/planner.md
+      - claude/agents/ux-designer.md
+      - claude/rules/delegation.md
+  F1-3:
+    core:
+      - claude/skills/ccsdd-planning/SKILL.md
+      - claude/skills/ccsdd-as-is/SKILL.md
+      - claude/skills/ccsdd-constraints/SKILL.md
+      - claude/skills/ccsdd-plan-path/SKILL.md
+      - claude/skills/ccsdd-ux-design/SKILL.md
+      - claude/rules/git-issue-pr.md
+  F1-4:
+    core:
+      - claude/skills/ccsdd-ux-design/SKILL.md
+      - claude/rules/commands.md
+
+  # F2 成果物の統制
+  F2-1:
+    core:
+      - templates/spec/
+      - claude/rules/documents.md
+      - gate-checker/src/artifacts.ts
+      - gate-checker/src/markdown.ts
+  F2-2:
+    core:
+      - claude/rules/documents.md
+      - claude/rules/language.md
+      - claude/skills/ccsdd-planning/SKILL.md
+      - claude/skills/ccsdd-as-is/SKILL.md
+      - claude/skills/ccsdd-constraints/SKILL.md
+      - claude/skills/ccsdd-plan-path/SKILL.md
+      - claude/skills/ccsdd-ux-design/SKILL.md
+      - templates/spec/
+  F2-3:
+    core:
+      - claude/rules/ids.md
+      - gate-checker/rules/ids.json
+      - gate-checker/src/ids.ts
+      - claude/skills/ccsdd-gate/SKILL.md # PR の本文の Refs:
+  F2-4:
+    core:
+      - templates/common/inputs.md
+      - claude/rules/delegation.md
+
+  # F3 判定
+  F3-1:
+    core:
+      - gate-checker/src/
+      - gate-checker/rules/
+      - gate-checker/dist/
+      - gate-checker/build.ts
+  F3-2:
+    core:
+      - gate-checker/src/run.ts # --subitem
+      - scripts/run-stage.sh
+      - claude/skills/ccsdd-planning/SKILL.md
+      - claude/skills/ccsdd-as-is/SKILL.md
+      - claude/skills/ccsdd-constraints/SKILL.md
+      - claude/skills/ccsdd-plan-path/SKILL.md
+      - claude/skills/ccsdd-ux-design/SKILL.md
+  F3-3:
+    core:
+      - claude/skills/ccsdd-gate/SKILL.md
+      - claude/agents/reviewer.md
+      - claude/rules/delegation.md
+  F3-4:
+    core:
+      - claude/skills/ccsdd-gate/SKILL.md
+      - templates/common/gate.md
+      - claude/rules/delegation.md
+  F3-5:
+    core:
+      - claude/skills/ccsdd-gate/SKILL.md
+      - gate-checker/src/run.ts # --record
+      - gate-checker/rules/stage-*.json # record
+      - claude/settings.json # gh pr merge の deny
+    template-spec:
+      - .github/workflows/ci.yml # job gate-check
+      - .github/rulesets/main.json # required_status_checks
+  F3-6:
+    core:
+      - gate-checker/src/run.ts # decisionsRequiringPass
+      - gate-checker/rules/stage-*.json
+      - claude/skills/ccsdd-gate/SKILL.md # 条件・不足の Issue
+
+  # F4 権限の統制
+  F4-1:
+    core:
+      - claude/settings.json # permissions.allow
+      - claude/rules/commands.md
+      - scripts/run-stage.sh # --setting-sources project --settings
+  F4-2:
+    core:
+      - claude/settings.json # permissions.deny（Bash）
+      - claude/rules/security.md
+      - claude/rules/git-issue-pr.md
+    template-spec:
+      - .github/rulesets/main.json
+      - .github/rulesets/stage.json
+  F4-3:
+    core:
+      - claude/settings.json # permissions.deny（Read）
+      - claude/rules/security.md
+    template-spec:
+      - .gitignore
+  F4-4:
+    core:
+      - claude/settings.json # permissions.deny（Edit）
+      - claude/rules/security.md
+
+  # F5 配布と更新
+  F5-1:
+    core:
+      - scripts/sync-core.ts
+      - scripts/sync-core.sh
+  F5-2:
+    core:
+      - scripts/sync-core.ts
+    template-spec:
+      - core.lock
+      - .gitattributes
+  F5-3:
+    core:
+      - scripts/sync-core.ts # --check
+    template-spec:
+      - .github/workflows/ci.yml # job core-lock
+      - .github/rulesets/main.json # required_status_checks
+  F5-4:
+    core:
+      - scripts/sync-core.ts
+
+  # F6 リポジトリの生成と保護
+  F6-1:
+    template-spec:
+      - README.md # 1 節「製品リポジトリの作り方」
+      - docs/01-planning/.gitkeep
+      - docs/02-ux/stories/.gitkeep
+      - gates/.gitkeep
+      - .github/workflows/ci.yml
+      - .github/rulesets/
+  F6-2:
+    template-spec:
+      - .github/rulesets/main.json
+      - .github/rulesets/stage.json
+      - README.md # 1 節の ruleset の適用
+  F6-3:
+    core:
+      - claude/rules/git-issue-pr.md
+    template-spec:
+      - README.md # 1 節の delete_branch_on_merge の適用
+      - .github/rulesets/stage.json
+
+  # F7 実行の記録
+  F7-1:
+    core:
+      - scripts/run-stage.sh
+    template-spec:
+      - .gitignore # .ccsdd/runs/
+
+  # F8 エコシステムの変更の検証
+  F8-1:
+    core:
+      - .github/workflows/ci.yml
+      - gate-checker/build.ts
+  F8-2:
+    core:
+      - scripts/check-spec-assets.ts
+      - .github/workflows/ci.yml
