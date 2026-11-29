@@ -6,9 +6,13 @@ const LABEL: Record<CheckStatus, string> = { pass: "合格", fail: "不合格", 
 
 export function formatText(result: GateResult, written?: string): string {
   const lines: string[] = [];
-  lines.push(
-    `gate-check: 段階 ${result.stage}（${result.gate} ${result.title}）${result.subitem ? `、小項目 ${result.subitem}` : ""}`,
-  );
+  const what =
+    result.mode === "pr-body"
+      ? "、実装の PR の本文"
+      : result.subitem
+        ? `、小項目 ${result.subitem}`
+        : "";
+  lines.push(`gate-check: 段階 ${result.stage}（${result.gate} ${result.title}）${what}`);
   lines.push(
     `commit: ${result.commit ?? "（git 管理外）"}${result.dirty ? "（未コミットの変更あり）" : ""}`,
   );

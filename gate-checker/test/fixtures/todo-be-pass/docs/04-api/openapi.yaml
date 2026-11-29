@@ -1,0 +1,49 @@
+openapi: 3.1.0
+info:
+  title: シンプル ToDo API
+  version: 0.1.0
+  # 説明とコメントの ID（DRQ-9）は検査しない
+  description: データ要求 DRQ-9 の操作は無い
+paths:
+  /session:
+    post:
+      operationId: createSession
+      x-ccsdd-id: API-1
+      x-ccsdd-refs: [DRQ-1]
+      summary: ログインする
+      responses:
+        "204":
+          description: ログインした
+  /todos:
+    get:
+      operationId: listTodos
+      x-ccsdd-id: API-2
+      x-ccsdd-refs: [DRQ-2]
+      summary: ToDo の一覧を取得する
+      responses:
+        "200":
+          description: ToDo の一覧
+    post:
+      operationId: createTodo
+      x-ccsdd-id: API-3
+      x-ccsdd-refs:
+        - DRQ-3
+      summary: ToDo を追加する
+      responses:
+        "201":
+          description: 追加した ToDo
+  /todos/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: completeTodo
+      x-ccsdd-id: API-4
+      x-ccsdd-refs: [DRQ-4]
+      summary: ToDo を完了にする
+      responses:
+        "200":
+          description: 完了にした ToDo

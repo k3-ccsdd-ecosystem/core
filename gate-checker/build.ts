@@ -20,10 +20,14 @@ await build({
   legalComments: "none",
   charset: "utf8",
   logLevel: "warning",
+  // 同梱した CommonJS の依存（yaml）が Node.js の組み込みモジュールを require するため
+  banner: {
+    js: 'import { createRequire as __cjsRequire } from "node:module";\nconst require = __cjsRequire(import.meta.url);',
+  },
 });
 
 // 同梱した依存のライセンス表示
-const bundled = ["@cucumber/gherkin", "@cucumber/messages"];
+const bundled = ["@cucumber/gherkin", "@cucumber/messages", "yaml"];
 const notices = bundled.map((name) => {
   const dir = join(root, "node_modules", ...name.split("/"));
   const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {

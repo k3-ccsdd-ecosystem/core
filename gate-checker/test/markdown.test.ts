@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  blocksIn,
+  childSections,
   findFields,
   findMarkdownPlaceholders,
   findPlaceholders,
   findSection,
+  firstContentLine,
   parseMarkdown,
   parseTables,
   sectionHasContent,
   splitRow,
+  tableHeaderAt,
+  unquoteCell,
 } from "../src/markdown.ts";
 
 const doc = parseMarkdown(
@@ -104,5 +109,61 @@ describe("表とフィールド", () => {
       { text: "{{y}}", line: 3 },
       { text: "{{z}}", line: 4 },
     ]);
+  });
+});
+
+describe("段階 3〜6 で使う読み方", () => {
+  const md = parseMarkdown(
+    [
+      "## シーケンス",
+      "",
+      "### SEQ-1: 追加",
+      "",
+      "```mermaid",
+      "",
+      "sequenceDiagram",
+      "  A->>B: x",
+      "```",
+      "",
+      "| エンティティ | 操作 |",
+      "|---|---|",
+      "| ENT-1 | 作成 \\| 更新 |",
+      "",
+      "#### 補足",
+      "",
+      "```text",
+      "```",
+      "### SEQ-2: 一覧",
+      "",
+      "該当なし（理由）",
+      "## 次",
+    ].join("\n"),
+  );
+
+  it("コードブロックの言語と最初の語", () => {
+    expect(md.blocks).toEqual([
+      { line: 5, endLine: 9, language: "mermaid", firstWord: "sequenceDiagram" },
+      { line: 17, endLine: 18, language: "text", firstWord: "" },
+    ]);
+  });
+
+  it("直下の節と、節の中のコードブロック", () => {
+    const parent = findSection(md, "シーケンス");
+    const kids = parent ? childSections(md, parent) : [];
+    expect(kids.map((k) => k.heading.text)).toEqual(["SEQ-1: 追加", "SEQ-2: 一覧"]);
+    expect(kids.map((k) => blocksIn(md, k).length)).toEqual([2, 0]);
+    expect(kids[1] && firstContentLine(md, kids[1])).toBe("該当なし（理由）");
+  });
+
+  it("表の行の位置から列見出しを引く（\\| はセルの区切りにしない）", () => {
+    const line = md.lines[12] ?? "";
+    expect(tableHeaderAt(md, 13, line.indexOf("ENT-1") + 1)).toBe("エンティティ");
+    expect(tableHeaderAt(md, 13, line.indexOf("更新") + 1)).toBe("操作");
+    expect(tableHeaderAt(md, 11, 3)).toBeUndefined();
+  });
+
+  it("セルの前後の ` を外す", () => {
+    expect(unquoteCell(" `docs/a.md` ")).toBe("docs/a.md");
+    expect(unquoteCell("`a` と `b`")).toBe("`a` と `b`");
   });
 });

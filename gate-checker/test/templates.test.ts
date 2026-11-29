@@ -75,7 +75,9 @@ describe("記入前のテンプレート", () => {
     const root = tempDir();
     for (const stage of stages) {
       for (const a of rulesOf(stage).artifacts) {
-        if (a.template) write(root, a.path, readFileSync(join(TEMPLATES_DIR, a.template), "utf8"));
+        if (a.template && a.path) {
+          write(root, a.path, readFileSync(join(TEMPLATES_DIR, a.template), "utf8"));
+        }
       }
       for (const g of rulesOf(stage).gherkin ?? []) {
         const text = readFileSync(join(TEMPLATES_DIR, g.template ?? ""), "utf8");

@@ -38,9 +38,21 @@ export interface MarkdownDoc {
   /** 行がコードブロックの内側（区切り行を含む）か */
   inFence: boolean[];
   headings: Heading[];
+  blocks: CodeBlock[];
 }
 
-const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
+export interface CodeBlock {
+  /** 開きの区切り行（1 始まり） */
+  line: number;
+  /** 閉じの区切り行（閉じていなければ文書の最後の行） */
+  endLine: number;
+  /** 情報文字列の最初の語（例: mermaid）。無ければ "" */
+  language: string;
+  /** 中身の最初の空でない行の最初の語。無ければ "" */
+  firstWord: string;
+}
+
+const FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([^\s`]*)/;
 const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 const PLACEHOLDER = /\{\{[^{}]*\}\}/g;
 /** インラインコード: 同じ長さの ` の連なりで囲んだ範囲（1 行の中だけを見る。\` は区切りにしない） */
@@ -55,16 +67,25 @@ export function parseMarkdown(text: string): MarkdownDoc {
   const lines = stripHtmlComments(text).split("\n");
   const inFence: boolean[] = [];
   const headings: Heading[] = [];
+  const blocks: CodeBlock[] = [];
   let fence: string | null = null;
+  let block: CodeBlock | undefined;
   lines.forEach((line, i) => {
     const m = FENCE.exec(line);
     if (fence !== null) {
       inFence.push(true);
-      if (m?.[1] && m[1][0] === fence[0] && m[1].length >= fence.length) fence = null;
+      if (m?.[1] && m[1][0] === fence[0] && m[1].length >= fence.length) {
+        fence = null;
+        if (block) block.endLine = i + 1;
+      } else if (block && block.firstWord === "" && line.trim() !== "") {
+        block.firstWord = line.trim().split(/\s+/)[0] ?? "";
+      }
       return;
     }
     if (m?.[1]) {
       fence = m[1];
+      block = { line: i + 1, endLine: lines.length, language: m[2] ?? "", firstWord: "" };
+      blocks.push(block);
       inFence.push(true);
       return;
     }
@@ -74,7 +95,7 @@ export function parseMarkdown(text: string): MarkdownDoc {
       headings.push({ level: h[1].length, text: h[2].trim(), line: i + 1 });
     }
   });
-  return { lines, inFence, headings };
+  return { lines, inFence, headings, blocks };
 }
 
 export function sectionOf(doc: MarkdownDoc, heading: Heading): Section {
@@ -93,6 +114,33 @@ export function findSection(doc: MarkdownDoc, name: string): Section | undefined
   return heading ? sectionOf(doc, heading) : undefined;
 }
 
+/** 節の直下（1 つ下の水準）の節 */
+export function childSections(doc: MarkdownDoc, section: Section): Section[] {
+  return doc.headings
+    .filter(
+      (h) =>
+        h.line > section.heading.line &&
+        h.line <= section.endLine &&
+        h.level === section.heading.level + 1,
+    )
+    .map((h) => sectionOf(doc, h));
+}
+
+/** 節の範囲で始まるコードブロック */
+export const blocksIn = (doc: MarkdownDoc, section: Section) =>
+  doc.blocks.filter((b) => b.line >= section.startLine && b.line <= section.endLine);
+
+/** 節の本文の、見出しを除く最初の空でない行（無ければ undefined） */
+export function firstContentLine(doc: MarkdownDoc, section: Section): string | undefined {
+  const headingLines = new Set(doc.headings.map((h) => h.line));
+  for (let line = section.startLine; line <= section.endLine; line++) {
+    if (headingLines.has(line)) continue;
+    const text = (doc.lines[line - 1] ?? "").trim();
+    if (text !== "") return text;
+  }
+  return undefined;
+}
+
 /** 節の本文に、見出し以外の文字があるか */
 export function sectionHasContent(doc: MarkdownDoc, section: Section): boolean {
   const headingLines = new Set(doc.headings.map((h) => h.line));
@@ -109,6 +157,13 @@ export function splitRow(line: string): string[] {
   if (s.endsWith("|") && !s.endsWith("\\|")) s = s.slice(0, -1);
   return s.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
 }
+
+/** セルの値の前後の ` を外す（`docs/a.md` → docs/a.md） */
+export const unquoteCell = (cell: string) =>
+  cell
+    .trim()
+    .replace(/^`([^`]*)`$/, "$1")
+    .trim();
 
 const isTableLine = (line: string) => /^\s*\|/.test(line);
 const isSeparator = (line: string) =>
@@ -136,6 +191,23 @@ export function parseTables(doc: MarkdownDoc, section?: Section): Table[] {
     line++;
   }
   return tables;
+}
+
+/** 表の本文行の、文字の位置（1 始まりの列）を含むセルの列見出し。表の本文行でなければ undefined */
+export function tableHeaderAt(
+  doc: MarkdownDoc,
+  line: number,
+  column: number,
+  tables: Table[] = parseTables(doc),
+): string | undefined {
+  const table = tables.find((t) => t.rows.some((r) => r.line === line));
+  if (!table) return undefined;
+  const text = doc.lines[line - 1] ?? "";
+  let cell = -1;
+  for (let i = 0; i < column - 1 && i < text.length; i++) {
+    if (text[i] === "|" && text[i - 1] !== "\\") cell++;
+  }
+  return cell >= 0 ? table.header[cell] : undefined;
 }
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

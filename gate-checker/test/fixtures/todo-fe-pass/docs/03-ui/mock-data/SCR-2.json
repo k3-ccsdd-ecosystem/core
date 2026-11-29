@@ -1,0 +1,8 @@
+{
+  "screen": "SCR-2",
+  "sources": ["docs/03-ui/screens/SCR-2.md", "（入力）2-2 ストーリー群"],
+  "states": {
+    "空": { "todos": [] },
+    "一覧あり": { "todos": [{ "title": "牛乳を買う" }] }
+  }
+}

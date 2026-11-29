@@ -41,9 +41,14 @@ export function write(root: string, rel: string, text: string): void {
 }
 
 /** ファイルの文字列を置き換える。置き換え対象が無ければ失敗させる */
-export function edit(root: string, rel: string, from: string | RegExp, to: string): void {
+export function edit(
+  root: string,
+  rel: string,
+  from: string | RegExp,
+  to: string | ((match: string) => string),
+): void {
   const text = read(root, rel);
-  const next = text.replace(from, to);
+  const next = typeof to === "string" ? text.replace(from, to) : text.replace(from, to);
   if (next === text) throw new Error(`置き換え対象がありません: ${rel}: ${String(from)}`);
   write(root, rel, next);
 }
