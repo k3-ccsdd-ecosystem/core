@@ -131,6 +131,18 @@
       "severity": "warning"
     }
   ],
+  "consistency": [
+    {
+      "id": "mvp-constraint-story",
+      "title": "MVP スライスの関係する制約が、そのストーリーにある",
+      "subitem": "2-4",
+      "file": "docs/02-ux/mvp.md",
+      "section": "スライス",
+      "keyColumn": "ストーリー",
+      "valueColumn": "関係する制約",
+      "valueKind": "CST"
+    }
+  ],
   "record": {
     "id": "gate-2",
     "title": "判定記録",

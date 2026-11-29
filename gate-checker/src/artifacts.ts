@@ -178,6 +178,7 @@ export function checkArtifact(
   const result: CheckResult = {
     id: `${idPrefix}:${rule.id}`,
     title: `${rule.subitem} ${rule.title}`,
+    subitem: rule.subitem,
     target: rule.path,
     status: "pass",
     findings: [],

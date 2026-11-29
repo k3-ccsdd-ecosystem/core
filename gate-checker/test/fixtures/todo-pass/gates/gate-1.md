@@ -5,8 +5,8 @@
 | 成果物 | パス | コミット |
 |---|---|---|
 | ブレスト記録 | `docs/01-planning/brainstorm.md` | 0123456789abcdef0123456789abcdef01234567 |
-| 企画書 | `docs/01-planning/concept.md` | 0123456789abcdef0123456789abcdef01234567 |
 | 調査メモ | `docs/01-planning/research.md` | 0123456789abcdef0123456789abcdef01234567 |
+| 企画書 | `docs/01-planning/concept.md` | 0123456789abcdef0123456789abcdef01234567 |
 | 制約一覧 | `docs/01-planning/constraints.md` | 0123456789abcdef0123456789abcdef01234567 |
 | 計画パス | `docs/01-planning/plan-path.md` | 0123456789abcdef0123456789abcdef01234567 |
 
@@ -20,8 +20,8 @@
 | 検査 | 結果 | 指摘 |
 |---|---|---|
 | 1-2 ブレスト記録 | 合格 | なし |
-| 1-3 企画書 | 合格 | なし |
-| 1-4 調査メモ | 合格 | なし |
+| 1-3 調査メモ | 合格 | なし |
+| 1-4 企画書 | 合格 | なし |
 | 1-5 現状調査報告 | 対象外 | 開発パターンが新規 |
 | 1-6 制約一覧 | 合格 | なし |
 | 1-7 計画パス | 合格 | なし |

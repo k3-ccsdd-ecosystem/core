@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { defaultRulesDir, main } from "../src/cli.ts";
@@ -44,6 +44,29 @@ describe("main", () => {
       expect(run(args).code).toBe(2);
     },
   );
+
+  it("--record は判定が No-Go なら成果物の不合格でも 0", () => {
+    const root = copyFixture("todo-pass");
+    rmSync(join(root, "docs/01-planning/plan-path.md"));
+    const args = ["--stage", "1", "--root", root, "--record", "--no-write"];
+    expect(run(args).code).toBe(1);
+    const file = join(root, "gates", "gate-1.md");
+    writeFileSync(file, readFileSync(file, "utf8").replace("- 判定: Go", "- 判定: No-Go"));
+    const r = run(args);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("判定が「No-Go」のため、成果物の不合格は合否に含めない");
+  });
+
+  it("--subitem は小項目の合否で終了コードを返し、誤った小項目は 2", () => {
+    const root = copyFixture("todo-pass");
+    rmSync(join(root, "docs/01-planning/plan-path.md"));
+    const r = run(["--stage", "1", "--root", root, "--subitem", "1-6"]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("小項目 1-6");
+    expect(existsSync(join(root, "gates", "gate-1.result.json"))).toBe(false);
+    expect(run(["--stage", "1", "--root", root, "--subitem", "1-7"]).code).toBe(1);
+    expect(run(["--stage", "1", "--root", root, "--subitem", "1-8"]).code).toBe(2);
+  });
 
   it("完了条件が無い段階は 2", () => {
     const r = run(["--stage", "3", "--root", tempDir(), "--no-write"]);

@@ -1,7 +1,8 @@
 @US-2 @PER-1
 Feature: ToDo を追加する
-  佐藤さん として、やることを 1 行で追加したい。なぜなら 忘れる前に書き留めたいから。
+  佐藤さんとして、やることを 1 行で追加したい。なぜなら、忘れる前に書き留めたいから。
 
+  参照元: `docs/02-ux/personas.md`、`docs/01-planning/concept.md`
   関係する制約: なし
 
   Background:

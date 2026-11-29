@@ -73,6 +73,18 @@ describe("settings.json の Bash の規則", () => {
     "gh pr create --base main --head stage-1 --title 'GATE-1: 追求判定' --body-file .ccsdd/runs/pr-body-gate-1.md",
     "gh issue create --title 'US-2: 受け入れ条件の追加'",
     "node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --no-write",
+    "node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --subitem 1-6",
+    "git fetch origin main",
+    "git switch --no-track -c stage-2 origin/main",
+    "git show origin/main:gates/gate-1.md",
+    "git ls-files docs/01-planning",
+    "git ls-tree origin/main gates/",
+    "git log --oneline -5 -- gates/gate-1.md",
+    "gh pr checks stage-1",
+    "gh run view 123",
+    "ls docs/01-planning",
+    "ls",
+    "pwd",
     "terraform init",
     "terraform fmt -check",
     "terraform validate",
@@ -88,13 +100,20 @@ describe("settings.json の Bash の規則", () => {
     expect(all.filter((r) => r.startsWith("Bash(") && r.endsWith(":*)"))).toEqual([]);
   });
 
-  it("Edit の deny は配布物・CI・core.lock を守り、.ccsdd/runs/ は書ける", () => {
+  it("Read・Edit の規則に否定（!）を使わない（deny の中で否定しても読み書きを戻せない）", () => {
+    const all = [...settings.permissions.allow, ...settings.permissions.deny];
+    expect(all.filter((r) => /^(Read|Edit)\(!/.test(r))).toEqual([]);
+  });
+
+  it("Edit の deny は配布物・CI・ruleset・AI 設定・core.lock を守り、.ccsdd/runs/ は書ける", () => {
     const deny = settings.permissions.deny;
     // sync-core.ts の MAPPINGS で .ccsdd/ の下に配るディレクトリをすべて守る
     for (const dir of ["gate-checker", "templates", "docs", "scripts"]) {
       expect(deny).toContain(`Edit(.ccsdd/${dir}/**)`);
     }
     expect(deny).toContain("Edit(.github/workflows/**)");
+    expect(deny).toContain("Edit(.github/rulesets/**)");
+    expect(deny).toContain("Edit(.claude/**)");
     expect(deny).toContain("Edit(core.lock)");
     // ディレクトリ全体の deny は否定（!）で部分的に戻せないため、.ccsdd/** を deny しない
     expect(deny).not.toContain("Edit(.ccsdd/**)");

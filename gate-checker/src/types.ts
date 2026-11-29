@@ -84,6 +84,22 @@ export interface CoverageRule {
   severity?: Severity;
 }
 
+/** 表の各行で、keyColumn の ID の定義範囲に valueColumn の ID（valueKind）が書かれていること */
+export interface ConsistencyRule {
+  id: string;
+  title: string;
+  /** 対応する小項目（--subitem で絞るときに使う） */
+  subitem: string;
+  /** 表のある文書 */
+  file: string;
+  /** 表を探す節 */
+  section: string;
+  keyColumn: string;
+  valueColumn: string;
+  valueKind: string;
+  severity?: Severity;
+}
+
 export interface GherkinRule {
   id: string;
   title: string;
@@ -120,6 +136,7 @@ export interface StageRules {
   artifacts: ArtifactRule[];
   definitions: DefinitionRule[];
   coverage?: CoverageRule[];
+  consistency?: ConsistencyRule[];
   gherkin?: GherkinRule[];
   record: RecordRule;
 }
@@ -137,6 +154,8 @@ export type CheckStatus = "pass" | "fail" | "skip";
 export interface CheckResult {
   id: string;
   title: string;
+  /** 成果物・判定記録の検査が対応する小項目（ID の検査には無い） */
+  subitem?: string;
   target?: string;
   status: CheckStatus;
   reason?: string;
@@ -154,7 +173,14 @@ export interface GateResult {
   commit: string | null;
   dirty: boolean | null;
   rules: string;
+  /** --subitem で検査を絞った小項目 */
+  subitem?: string;
+  /** 合否。record では、判定が decisionsRequiringPass でなければ判定記録の検査だけで決める */
   passed: boolean;
+  /** 判定記録を除く検査の合否 */
+  artifactsPassed: boolean;
+  /** 判定記録の判定の値（record で読めたときだけ） */
+  decision: string | null;
   summary: { checks: number; failed: number; skipped: number; errors: number; warnings: number };
   checks: CheckResult[];
   ids: Record<string, string[]>;
