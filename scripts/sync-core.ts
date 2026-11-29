@@ -497,9 +497,20 @@ function targetFiles(target: string): string[] {
   );
 }
 
+/** git の index のファイルとモード（「<mode> <object> <stage>TAB<path>」の mode） */
+function indexModes(target: string): Map<string, string> {
+  const out = git(target, ["ls-files", "-s", "-z"]).toString("utf8");
+  const modes = new Map<string, string>();
+  for (const entry of out.split("\0").filter(Boolean)) {
+    modes.set(entry.slice(entry.indexOf("\t") + 1), entry.slice(0, entry.indexOf(" ")));
+  }
+  return modes;
+}
+
 /**
  * 配布先のファイルが core.lock と一致するかを検査する（ファイルは書かない）。
  * 種類は core.lock の type（無ければ spec）。expectedType を渡すと、それとの一致も確かめる。
+ * 対象が git リポジトリなら、git の index に無いファイル（コミットに入らない）も missing にする。
  */
 export function checkTarget(targetDir: string, expectedType?: string): CheckResult {
   const target = resolve(targetDir);
@@ -511,7 +522,7 @@ export function checkTarget(targetDir: string, expectedType?: string): CheckResu
   }
   const type = resolveType(expectedType, lock);
   const problems: CheckResult["problems"] = [];
-  const gitTarget = isGitWorkTree(target);
+  const index = isGitWorkTree(target) ? indexModes(target) : undefined;
   for (const f of lock.files) {
     const p = join(target, f.path);
     if (!existsSync(p)) {
@@ -522,6 +533,14 @@ export function checkTarget(targetDir: string, expectedType?: string): CheckResu
       });
       continue;
     }
+    if (index && !index.has(f.path)) {
+      problems.push({
+        path: f.path,
+        problem: "missing",
+        reason: "ファイルはあるが git の index に無い（コミットに入らない）",
+      });
+      continue;
+    }
     if (hashContent(readFileSync(p)) !== f.sha256) {
       problems.push({
         path: f.path,
@@ -529,9 +548,9 @@ export function checkTarget(targetDir: string, expectedType?: string): CheckResu
         reason: "core.lock の sha256 と一致しない",
       });
     }
-    if (f.executable && gitTarget) {
-      const staged = git(target, ["ls-files", "-s", "--", f.path]).toString().trim();
-      if (staged !== "" && !staged.startsWith("100755 ")) {
+    if (f.executable && index) {
+      const mode = index.get(f.path);
+      if (mode !== "100755") {
         problems.push({
           path: f.path,
           problem: "mode",
@@ -561,7 +580,7 @@ core.lock の type と違う --type は誤り（終了コード 2）。
 再実行すると、前回のコピーから変更されていないファイルだけを更新する。
 ローカルで変更されたファイルは更新せずに報告し、終了コード 1 を返す（--force で上書き）。
 --check は書き込まずに、配布先のファイルと core.lock の hash・実行権限を照合し、core.lock に無いファイル
-（.ccsdd/runs/、.ccsdd/inputs/、.claude/settings.local.json を除く）と無くなったファイルを報告する
+（.ccsdd/runs/、.ccsdd/inputs/、.claude/settings.local.json を除く）と、無いか git の index に無いファイルを報告する
 （不一致なら終了コード 1）。--type を付けると、core.lock の type との一致も確かめる。`;
 
 export function main(argv: string[]): number {

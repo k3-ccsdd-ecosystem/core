@@ -45,7 +45,7 @@ const readLock = (dir: string) => JSON.parse(readFileSync(join(dir, LOCK_FILE), 
 const now = new Date("2026-11-09T00:00:00Z");
 const gitIn = (dir: string, args: string[]) =>
   execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" });
-/** 対象リポジトリで配布したファイルをコミットの対象にする */
+/** 対象リポジトリで配布したファイルをコミットの対象にする（--check は git の index に無いファイルを missing にする） */
 const stageAll = (dir: string) => gitIn(dir, ["add", "-A"]);
 
 const silent = (fn: () => number) => {
@@ -584,6 +584,37 @@ describe("checkTarget（--check）", () => {
     expect(checkTarget(dir).problems).toMatchObject([
       { path: ".ccsdd/scripts/run-stage.sh", problem: "mode" },
     ]);
+  });
+
+  it("git の index に無いファイル（追跡から外した、無視される、追加していない）は missing", () => {
+    const dir = target();
+    execFileSync("git", ["init", "-q", dir]);
+    const { lock } = syncCore({ coreRoot: CORE_ROOT, target: dir, type: "spec", now });
+    // 追加していない（git add の前）
+    expect(checkTarget(dir).problems.length).toBe(lock.files.length - 1);
+    stageAll(dir);
+    expect(checkTarget(dir).problems).toEqual([]);
+
+    const [a, b] = lock.files.filter((f) => !f.executable);
+    if (!a || !b) throw new Error("配布対象が 2 件未満");
+    gitIn(dir, ["rm", "-q", "--cached", "--", a.path]);
+    writeFileSync(join(dir, ".gitignore"), `${b.path}\n`);
+    gitIn(dir, ["rm", "-q", "--cached", "--", b.path]);
+    expect(existsSync(join(dir, a.path))).toBe(true);
+    expect(checkTarget(dir).problems).toMatchObject(
+      [
+        {
+          path: a.path,
+          problem: "missing",
+          reason: expect.stringContaining("git の index に無い"),
+        },
+        {
+          path: b.path,
+          problem: "missing",
+          reason: expect.stringContaining("git の index に無い"),
+        },
+      ].sort((x, y) => x.path.localeCompare(y.path)),
+    );
   });
 
   it("core.lock が無い、または他のオプションと併用したら 2", () => {
