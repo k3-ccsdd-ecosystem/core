@@ -28,13 +28,15 @@ v0.1 の対象は段階 1（企画）と段階 2（UX 設計）。
 | `docs/stages/` | 段階ごとの中項目・小項目の対応表（インプット、アウトプット、skill、機械チェック） | `.ccsdd/docs/stages/` |
 | `docs/plan-path-criteria.md` | 計画パス（1-7）の選択基準 | `.ccsdd/docs/plan-path-criteria.md` |
 | `docs/decisions-local.md` | core で置いた暫定決定の一覧 | 配布しない |
+| `docs/spec/` | エコシステム自体の設計文書（全体構成書、機能仕様書、機能と資材の対応表）の索引と、変更の進め方 | 配布しない |
 | `templates/spec/` | spec リポジトリの成果物テンプレート（段階 1・2） | `.ccsdd/templates/spec/` |
 | `templates/common/` | 全リポジトリ共通のテンプレート（判定記録、入力記録） | `.ccsdd/templates/common/` |
 | `gate-checker/` | 完了条件の機械チェック CLI（TypeScript）。`rules/` に完了条件を宣言的に置く | `.ccsdd/gate-checker/`（`dist/` と `rules/`） |
 | `claude/` | 製品リポジトリの AI 設定（rules / agents / skills / settings.json） | `.claude/` |
 | `scripts/run-stage.sh` | 製品リポジトリで段階の skill をヘッドレス起動する | `.ccsdd/scripts/run-stage.sh` |
 | `scripts/sync-core.sh`（本体は `sync-core.ts`） | core の配布物を対象リポジトリへコピーし `core.lock` を書く | 配布しない（core から実行） |
-| `.github/workflows/ci.yml` | lint / typecheck / test / build の確認 | 配布しない |
+| `scripts/check-spec-assets.ts` | 機能と資材の対応表（`docs/spec/assets.yaml`）の検査 | 配布しない |
+| `.github/workflows/ci.yml` | lint / typecheck / test / build と、対応表の検査 | 配布しない |
 
 製品リポジトリ（spec）の配置:
 
@@ -109,13 +111,15 @@ npm ci
 npm run lint        # Biome（lint と整形の検査。Markdown は対象外）
 npm run format      # Biome で整形する
 npm run typecheck   # tsc
-npm test            # Vitest（gate-checker と sync-core）
+npm test            # Vitest（gate-checker と scripts）
 npm run build       # gate-checker/dist/gate-check.mjs を作り直す
 npm run gate-check -- --stage 2 --root gate-checker/test/fixtures/todo-pass --no-write
+npm run check-spec-assets   # 機能と資材の対応表を検査する
 ```
 
 - `gate-checker/src/` を変えたら `npm run build` を実行し、`dist/` も一緒にコミットする（CI が src から作り直したものとの一致を検査する）
 - 完了条件（`gate-checker/rules/`）を変えたら、テンプレート（`templates/`）、[docs/gates.md](./docs/gates.md)、フィクスチャ（`gate-checker/test/fixtures/`）を合わせて直す。テンプレートと完了条件のずれは `gate-checker/test/templates.test.ts` が検出する
 - 段階を足すときは、`gate-checker/rules/stage-<n>.json`、`templates/<リポジトリ>/`、`docs/stages/stage-<n を 2 桁>.md`、`claude/skills/` をそろえる
+- 資材（`claude/`、`templates/`、`scripts/`、`gate-checker/`、`.github/workflows/` の下のファイル）を足す・消す・移したら、[docs/spec/assets.yaml](./docs/spec/assets.yaml) を合わせて直す。振る舞いを変える変更の進め方は [docs/spec/README.md](./docs/spec/README.md) の 2 節
 - コミットメッセージは「`<type>: <要約>`」（type は docs / feat / fix / chore / test / ci）
 - core で置いた暫定の決定は [docs/decisions-local.md](./docs/decisions-local.md)
