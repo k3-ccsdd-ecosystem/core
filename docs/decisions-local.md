@@ -22,7 +22,7 @@ core v0.1 の構築で、管理リポジトリの決定事項（D 系）に書�
 | # | 決定 | 理由 | 見直し |
 |---|---|---|---|
 | L1 | 成果物は `docs/<段階番号 2 桁>-<英名>/`（`docs/01-planning/`、`docs/02-ux/`）、判定記録は `gates/`、core の配布物は `.ccsdd/`、AI 設定は `.claude/` に置く | D7「成果物は可視ディレクトリに集め、AI 設定は `.claude/`」。段階番号で並び、fe / be / infra でも同じ形（`docs/03-ui/` など）にできる | template-fe の作成時 |
-| L2 | 成果物のファイル名: `brainstorm.md`、`concept.md`、`research.md`、`as-is.md`、`constraints.md`、`plan-path.md`、`personas.md`、`stories/US-<n>.feature`、`screens.md`、`mvp.md`。ストーリー一覧は `stories/` ディレクトリそのもので、索引ファイルを置かない | 索引と `.feature` の二重管理を避ける | 段階 3 の入力の固定で不便が出たら |
+| L2 | 成果物のファイル名: `brainstorm.md`、`concept.md`、`research.md`、`as-is.md`、`constraints.md`、`plan-path.md`、`personas.md`、`stories/US-<n>.feature`、`screens.md`、`mvp.md`。ストーリー群は `stories/` ディレクトリそのもので、索引ファイルを置かない | 索引と `.feature` の二重管理を避ける | 段階 3 の入力の固定で不便が出たら |
 | L3 | テンプレートの記入欄は `{{...}}`、記入の手引きは HTML コメント。gate-checker は記入欄の残りを不合格にし、HTML コメントを読まない | 埋め忘れを機械的に検出でき、手引きを成果物に残しても判定に影響しない | PoC-1 の振り返り |
 | L4 | 判定記録と入力記録のテンプレートは `templates/common/` に置く（依頼では `templates/spec/` の対象） | fe / be / infra の雛形も同じテンプレートを使う | template-fe の作成時 |
 | L5 | 計画パスの「深さ」は「適用」列（実施 / 縮小 / 省略）で表し、深さの列を置かない | 段階ごとに深さの尺度が違い、v0.1 では選択の記録で足りる | PoC-1 の振り返り |

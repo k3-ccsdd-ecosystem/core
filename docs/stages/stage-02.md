@@ -1,6 +1,6 @@
 # 段階 2: UX 設計
 
-リポジトリ: spec。判定: GATE-2 UX 承認。引き渡し物: ストーリー一覧、画面遷移図、MVP スライス。
+リポジトリ: spec。判定: GATE-2 UX 承認。引き渡し物: ストーリー群、画面遷移、MVP スライス。
 
 この文書の構成:
 
@@ -16,11 +16,11 @@
 
 | ID | 中項目 | 小項目 | インプット | アウトプット（置き場） | テンプレート | skill | agent | 機械チェック |
 |---|---|---|---|---|---|---|---|---|
-| 2-1 | 設計 | ペルソナとジャーニーの作成 | 1-4 企画書、1-6 制約一覧 | ペルソナとジャーニー（`docs/02-ux/personas.md`。ID: `PER`） | `spec/02-ux/personas.md` | `ccsdd-ux-design` | ux-designer | 必須節、表、全ペルソナにジャーニー、`PER` の形式・重複・参照 |
-| 2-2 | 設計 | ユーザーストーリーと受け入れ条件の作成 | 2-1 ペルソナ、ジャーニー | ストーリー一覧（`docs/02-ux/stories/US-<n>.feature`。ID: `US`、`US-<n>-AC<m>`） | `spec/02-ux/stories/US-n.feature` | `ccsdd-ux-design` | ux-designer | Gherkin の構文、ID タグ、ファイル名、When / Then、全ストーリーがペルソナを参照 |
-| 2-3 | 設計 | 画面遷移の定義 | 2-2 ストーリー一覧 | 画面遷移図（`docs/02-ux/screens.md`。ID: `SCR`） | `spec/02-ux/screens.md` | `ccsdd-ux-design` | ux-designer | 必須節、表、全ストーリーに画面、全画面がストーリーを参照 |
-| 2-4 | 設計 | MVP の切り方（ストーリーの優先順位） | 2-2 ストーリー一覧、1-6 制約一覧 | MVP スライス（`docs/02-ux/mvp.md`） | `spec/02-ux/mvp.md` | `ccsdd-ux-design` | ux-designer | 必須節、優先度と MVP の値、全ストーリーが分類済み |
-| 2-5 | 判定 | UX 承認 | 2-2 ストーリー一覧、2-3 画面遷移図、2-4 MVP スライス | 判定記録（`gates/gate-2.md`、`gates/gate-2.result.json`） | `common/gate.md` | `ccsdd-gate` | reviewer | 上記すべてと ID の重複。CI では判定記録も（`--record`） |
+| 2-1 | 設計 | ペルソナとジャーニーの作成 | 1-4 企画書、1-6 制約一覧 | ペルソナ、ジャーニー（`docs/02-ux/personas.md`。ID: `PER`） | `spec/02-ux/personas.md` | `ccsdd-ux-design` | ux-designer | 必須節、表、全ペルソナにジャーニー、`PER` の形式・重複・参照 |
+| 2-2 | 設計 | ユーザーストーリーと受け入れ条件の作成 | 2-1 ペルソナ、ジャーニー | ストーリー群（`docs/02-ux/stories/US-<n>.feature`。ID: `US`、`US-<n>-AC<m>`） | `spec/02-ux/stories/US-n.feature` | `ccsdd-ux-design` | ux-designer | Gherkin の構文、ID タグ、ファイル名、When / Then、全ストーリーがペルソナを参照 |
+| 2-3 | 設計 | 画面遷移の定義 | 2-2 ストーリー群 | 画面遷移（`docs/02-ux/screens.md`。ID: `SCR`） | `spec/02-ux/screens.md` | `ccsdd-ux-design` | ux-designer | 必須節、表、全ストーリーに画面、全画面がストーリーを参照 |
+| 2-4 | 設計 | MVP の切り方（ストーリーの優先順位） | 2-2 ストーリー群、1-6 制約一覧 | MVP スライス（`docs/02-ux/mvp.md`） | `spec/02-ux/mvp.md` | `ccsdd-ux-design` | ux-designer | 必須節、優先度と MVP の値、全ストーリーが分類済み |
+| 2-5 | 判定 | UX 承認 | 2-1 ペルソナ、ジャーニー、2-2 ストーリー群、2-3 画面遷移、2-4 MVP スライス | 判定記録（`gates/gate-2.md`、`gates/gate-2.result.json`） | `common/gate.md` | `ccsdd-gate` | reviewer | 上記すべてと ID の重複。CI では判定記録も（`--record`） |
 
 ## 2. 作業の進め方
 
@@ -42,8 +42,8 @@ bash .ccsdd/scripts/run-stage.sh 2 2-5
 
 | 引き渡し物 | パス | 受け取る段階 |
 |---|---|---|
-| ストーリー一覧 | `docs/02-ux/stories/` | 3-2 入力の固定 |
-| 画面遷移図 | `docs/02-ux/screens.md` | 3-2 入力の固定 |
+| ストーリー群 | `docs/02-ux/stories/` | 3-2 入力の固定 |
+| 画面遷移 | `docs/02-ux/screens.md` | 3-2 入力の固定 |
 | MVP スライス | `docs/02-ux/mvp.md` | 3-2 入力の固定 |
 | 制約一覧（段階 1） | `docs/01-planning/constraints.md` | 3-2 入力の固定 |
 
