@@ -4,7 +4,7 @@ import { posix } from "node:path";
 import { exists, pathResolves, readText } from "./files.js";
 import {
   findFields,
-  findPlaceholders,
+  findMarkdownPlaceholders,
   findSection,
   type MarkdownDoc,
   parseMarkdown,
@@ -203,7 +203,7 @@ export function checkArtifact(
   const err = (code: string, message: string, line?: number) =>
     result.findings.push({ code, severity: "error", message, file, line });
 
-  for (const p of findPlaceholders(doc.lines)) {
+  for (const p of findMarkdownPlaceholders(doc)) {
     err("placeholder.remaining", `記入欄 ${p.text} が残っています`, p.line);
   }
   for (const name of rule.sections ?? []) {

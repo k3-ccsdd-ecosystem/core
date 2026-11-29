@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   findFields,
+  findMarkdownPlaceholders,
   findPlaceholders,
   findSection,
   parseMarkdown,
@@ -82,6 +83,26 @@ describe("表とフィールド", () => {
     expect(findPlaceholders(["a {{x}} b {{y}}", "c"])).toEqual([
       { text: "{{x}}", line: 1 },
       { text: "{{y}}", line: 1 },
+    ]);
+  });
+
+  it("Markdown の記入欄は、コードブロックとインラインコードの中を数えない", () => {
+    const md = parseMarkdown(
+      [
+        "所見: 記入欄 `{{...}}` の残りは無い。``a ` {{b}}``",
+        "残り {{x}} と {{`パス`}}",
+        "閉じない ` {{y}}",
+        "\\`{{z}}\\`",
+        "```text",
+        "{{コード}}",
+        "```",
+      ].join("\n"),
+    );
+    expect(findMarkdownPlaceholders(md)).toEqual([
+      { text: "{{x}}", line: 2 },
+      { text: "{{`パス`}}", line: 2 },
+      { text: "{{y}}", line: 3 },
+      { text: "{{z}}", line: 4 },
     ]);
   });
 });

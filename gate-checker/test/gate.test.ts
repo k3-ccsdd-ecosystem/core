@@ -350,6 +350,17 @@ describe("判定記録（--record）", () => {
     expect(errorCodes(gate(root, 1, true).result)).toEqual(["file.missing"]);
   });
 
+  it("所見のコードの中にある記入欄の記法は、記入欄の残りにしない", () => {
+    const root = copyFixture("todo-pass");
+    edit(
+      root,
+      "gates/gate-1.md",
+      "### AI レビューの所見\n\nなし",
+      "### AI レビューの所見\n\n記入欄 `{{...}}` の残りは無い。\n\n```text\n{{例}}\n```",
+    );
+    expect(errorCodes(gate(root, 1, true).result)).toEqual([]);
+  });
+
   it("記入欄が残る・題の ID が違う・判定の値が不正", () => {
     const root = copyFixture("todo-pass");
     edit(root, "gates/gate-1.md", "# GATE-1:", "# GATE-2:");

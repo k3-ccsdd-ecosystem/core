@@ -3,8 +3,15 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { globFiles } from "../src/files.ts";
 import { stripGherkinComments } from "../src/gherkin.ts";
-import { findSection, parseMarkdown, parseTables } from "../src/markdown.ts";
+import {
+  findMarkdownPlaceholders,
+  findPlaceholders,
+  findSection,
+  parseMarkdown,
+  parseTables,
+} from "../src/markdown.ts";
 import { loadRules } from "../src/run.ts";
 import type { ArtifactRule } from "../src/types.ts";
 import { cleanup, errorCodes, gate, RULES_DIR, TEMPLATES_DIR, tempDir, write } from "./helpers.ts";
@@ -51,6 +58,16 @@ describe.each(stages)("段階 %i のテンプレート", (stage) => {
       expect(body).toContain("Scenario:");
     }
   });
+});
+
+describe("Markdown のテンプレートの記入欄", () => {
+  it.each(globFiles(TEMPLATES_DIR, ["**/*.md"]))(
+    "%s: 記入欄がすべてコードの外にある（残りを機械チェックが検出できる）",
+    (file) => {
+      const doc = parseMarkdown(readFileSync(join(TEMPLATES_DIR, file), "utf8"));
+      expect(findMarkdownPlaceholders(doc)).toEqual(findPlaceholders(doc.lines));
+    },
+  );
 });
 
 describe("記入前のテンプレート", () => {
