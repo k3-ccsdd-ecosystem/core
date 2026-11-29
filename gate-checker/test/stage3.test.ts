@@ -356,6 +356,9 @@ describe("MVP の範囲（docs/gates.md の 7 節）", () => {
     const { result } = gate(root, 3);
     expect(errorCodes(result)).toEqual([
       "inputs.required.missing",
+      // 画面仕様の参照元の（入力）2-4 MVP スライスも入力記録に無くなる
+      "source.input.unknown",
+      "source.input.unknown",
       ...Array(6).fill("scope.unresolved"),
     ]);
   });

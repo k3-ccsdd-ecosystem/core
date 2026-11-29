@@ -6,7 +6,7 @@
 
 | 入力 | リポジトリ | パス | コミット | 判定記録 | 参照する ID |
 |---|---|---|---|---|---|
-| 3-3 画面仕様 | example-org/todo-fe | `docs/03-ui/screens/` | 3333333333333333333333333333333333333333 | GATE-3 | SCR-1, SCR-2 |
+| 3-3 画面仕様 | example-org/todo-fe | `docs/03-ui/screens/` | 3333333333333333333333333333333333333333 | GATE-3 | なし |
 | 3-9 データ要求一覧 | example-org/todo-fe | `docs/03-ui/data-requirements.md` | 3333333333333333333333333333333333333333 | GATE-3 | DRQ-1, DRQ-2, DRQ-3, DRQ-4 |
 | 1-6 制約一覧 | example-org/todo-spec | `docs/01-planning/constraints.md` | 1111111111111111111111111111111111111111 | GATE-1 | CST-1 |
 
