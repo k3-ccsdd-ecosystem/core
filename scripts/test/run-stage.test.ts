@@ -38,6 +38,41 @@ afterAll(() => {
   if (repo) rmSync(repo, { recursive: true, force: true });
 });
 
+/** 偽の claude を置いた PATH で、bash の claude が偽の claude に解決されることを確かめる（本物を起動しない） */
+function assertFakeClaude(cwd: string, bin: string): void {
+  const r = spawnSync("bash", ["-c", "command -v claude"], {
+    cwd,
+    encoding: "utf8",
+    env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` },
+  });
+  if (!/fake-bin[\\/]claude$/.test(r.stdout.trim())) {
+    throw new Error(`偽の claude に解決されないため、試験を止める: ${r.stdout.trim()}`);
+  }
+}
+
+/** 結果 JSON を出して FAKE_CLAUDE_CODE で終わる偽の claude を dir/fake-bin に置き、そのディレクトリを返す */
+function fakeClaudeBin(dir: string): string {
+  const bin = join(dir, "fake-bin");
+  mkdirSync(bin);
+  const claude = join(bin, "claude");
+  writeFileSync(
+    claude,
+    '#!/usr/bin/env bash\nprintf \'%s\' "$FAKE_CLAUDE_JSON"\nexit "$FAKE_CLAUDE_CODE"\n',
+  );
+  chmodSync(claude, 0o755);
+  assertFakeClaude(dir, bin);
+  return bin;
+}
+
+const SUCCESS = JSON.stringify({
+  subtype: "success",
+  is_error: false,
+  num_turns: 1,
+  duration_ms: 1000,
+  total_cost_usd: 0,
+  permission_denials: [],
+});
+
 function runStage(args: string[], env: Record<string, string> = {}) {
   const r = spawnSync("bash", [".ccsdd/scripts/run-stage.sh", ...args], {
     cwd: repo,
@@ -248,6 +283,7 @@ describe.skipIf(!hasBash)("run-stage.sh の終了コード（偽の claude）", 
       '#!/usr/bin/env bash\nprintf \'%s\' "$FAKE_CLAUDE_JSON"\nexit "$FAKE_CLAUDE_CODE"\n',
     );
     chmodSync(claude, 0o755);
+    assertFakeClaude(product, bin);
   });
 
   afterAll(() => {
@@ -306,5 +342,83 @@ describe.skipIf(!hasBash)("run-stage.sh の終了コード（偽の claude）", 
     expect(run(["1", "1-6"], { FAKE_CLAUDE_JSON: result(0), FAKE_CLAUDE_CODE: "5" }).status).toBe(
       5,
     );
+  });
+});
+
+describe.skipIf(!hasBash)("run-stage.sh の段階 3〜6 の小項目の機械チェック（偽の claude）", () => {
+  let product = "";
+  let bin = "";
+
+  beforeAll(() => {
+    product = mkdtempSync(join(tmpdir(), "run-stage-fe-be-"));
+    execFileSync("git", ["init", "-q", product]);
+    for (const fixture of ["todo-fe-pass", "todo-be-pass"]) {
+      cpSync(join(CORE_ROOT, "gate-checker", "test", "fixtures", fixture), product, {
+        recursive: true,
+      });
+    }
+    cpSync(join(CORE_ROOT, "claude"), join(product, ".claude"), { recursive: true });
+    for (const dir of ["dist", "rules"]) {
+      cpSync(join(CORE_ROOT, "gate-checker", dir), join(product, ".ccsdd", "gate-checker", dir), {
+        recursive: true,
+      });
+    }
+    cpSync(
+      join(CORE_ROOT, "scripts", "run-stage.sh"),
+      join(product, ".ccsdd", "scripts", "run-stage.sh"),
+    );
+    bin = fakeClaudeBin(product);
+  });
+
+  afterAll(() => {
+    if (product) rmSync(product, { recursive: true, force: true });
+  });
+
+  function run(args: string[]) {
+    const r = spawnSync("bash", [".ccsdd/scripts/run-stage.sh", ...args], {
+      cwd: product,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`,
+        FAKE_CLAUDE_CODE: "0",
+        FAKE_CLAUDE_JSON: SUCCESS,
+        // 入力記録の固定先をネットワークから取得しない（取得元を無いディレクトリにする）
+        CCSDD_INPUTS_BASE_URL: `${join(product, "no-remote").replace(/\\/g, "/")}/`,
+      },
+    });
+    return { status: r.status, out: r.stdout };
+  }
+
+  it("JSON の成果物の小項目（3-6）を機械チェックする", () => {
+    const r = run(["3", "3-6"]);
+    expect(r.out).toContain("機械チェック（gate-check --stage 3 --subitem 3-6）: 合格");
+    expect(r.out).toContain("3-6 モックデータ");
+    expect(r.status).toBe(0);
+  });
+
+  it("OpenAPI の成果物の小項目（4-5）を機械チェックする（固定先が無く DRQ が未解決なら 4）", () => {
+    const r = run(["4", "4-5"]);
+    expect(r.out).toContain("機械チェック（gate-check --stage 4 --subitem 4-5）: 不合格");
+    expect(r.out).toContain("id.unresolved");
+    expect(r.status).toBe(4);
+  });
+
+  it("入力記録の小項目（3-2、6-1）を機械チェックする（固定先を取得できなければ 4）", () => {
+    for (const [stage, subitem] of [
+      ["3", "3-2"],
+      ["6", "6-1"],
+    ]) {
+      const r = run([stage as string, subitem as string]);
+      expect(r.out).toContain(`${subitem} 入力記録`);
+      expect(r.out).toContain("inputs.fetch.failed");
+      expect(r.status).toBe(4);
+    }
+  });
+
+  it("成果物の無い小項目（3-5 の Issue）は対象外", () => {
+    const r = run(["3", "3-5"]);
+    expect(r.out).toContain("機械チェック: 対象外（3-5 は成果物の小項目ではない）");
+    expect(r.status).toBe(0);
   });
 });
