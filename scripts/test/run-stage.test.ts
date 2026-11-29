@@ -2,11 +2,21 @@
 // 偽の claude を使った終了コード（小項目の機械チェック）。
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { parseMarkdown, parseTables } from "../../gate-checker/src/markdown.ts";
 
 const CORE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const hasBash = spawnSync("bash", ["-c", "true"]).status === 0;
@@ -51,6 +61,61 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
     expect(r.out).toBe(
       `claude -p "/${skill} ${subitem}" --model opus --setting-sources project --settings .claude/settings.json --output-format json --max-turns 50`,
     );
+  });
+
+  it.each([
+    ["3", "3-2", "ccsdd-inputs"],
+    ["3", "3-3", "ccsdd-ui-mock"],
+    ["3", "3-5", "ccsdd-issues"],
+    ["3", "3-7", "ccsdd-implement"],
+    ["3", "3-8", "ccsdd-ui-mock"],
+    ["3", "3-10", "ccsdd-gate"],
+    ["4", "4-2", "ccsdd-inputs"],
+    ["4", "4-5", "ccsdd-api-contract"],
+    ["4", "4-7", "ccsdd-gate"],
+    ["5", "5-1", "ccsdd-backend"],
+    ["5", "5-3", "ccsdd-issues"],
+    ["5", "5-4", "ccsdd-implement"],
+    ["5", "5-5", "ccsdd-backend"],
+    ["5", "5-8", "ccsdd-gate"],
+    ["6", "6-1", "ccsdd-inputs"],
+    ["6", "6-2", "ccsdd-issues"],
+    ["6", "6-3", "ccsdd-implement"],
+    ["6", "6-4", "ccsdd-integration"],
+    ["6", "6-5", "ccsdd-gate"],
+  ])("段階 %s の小項目 %s は %s で起動する", (stage, subitem, skill) => {
+    const r = runStage([stage, subitem]);
+    expect(r.status).toBe(0);
+    expect(r.out).toContain(`claude -p "/${skill} ${subitem}"`);
+  });
+
+  it("実装ループに Issue 番号を渡せる", () => {
+    expect(runStage(["3", "3-7", "#12"]).out).toContain('claude -p "/ccsdd-implement 3-7 #12"');
+  });
+
+  it("段階の対応表の skill 列と、SKILL.md の担当する小項目の宣言が 1 対 1 で一致する", () => {
+    const declared = new Map<string, string[]>();
+    for (const dir of readdirSync(join(CORE_ROOT, "claude", "skills"))) {
+      const text = readFileSync(join(CORE_ROOT, "claude", "skills", dir, "SKILL.md"), "utf8");
+      const m = /^\s*ccsdd-subitems:\s*"([^"]*)"/m.exec(text);
+      for (const id of (m?.[1] ?? "").split(/\s+/).filter(Boolean)) {
+        declared.set(id, [...(declared.get(id) ?? []), dir]);
+      }
+    }
+    const expected = new Map<string, string[]>();
+    const stagesDir = join(CORE_ROOT, "docs", "stages");
+    for (const file of readdirSync(stagesDir)) {
+      const doc = parseMarkdown(readFileSync(join(stagesDir, file), "utf8"));
+      for (const table of parseTables(doc).filter((t) => t.header[0] === "ID")) {
+        const col = table.header.indexOf("skill");
+        for (const row of table.rows) {
+          const skill = /^`(ccsdd-[a-z-]+)`$/.exec(row.cells[col] ?? "")?.[1];
+          if (skill) expected.set(row.cells[0] ?? "", [skill]);
+        }
+      }
+    }
+    expect(expected.size).toBeGreaterThan(0);
+    expect(Object.fromEntries(declared)).toEqual(Object.fromEntries(expected));
   });
 
   it("段階 2 の小項目と、プロンプト・環境変数の受け渡し", () => {
