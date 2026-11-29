@@ -17,7 +17,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "node gate-checker/build.ts",
-    "gate-check": "node gate-checker/dist/gate-check.mjs"
+    "gate-check": "node gate-checker/dist/gate-check.mjs",
+    "check-spec-assets": "node scripts/check-spec-assets.ts"
   },
   "dependencies": {
     "@cucumber/gherkin": "42.0.1",
@@ -28,6 +29,7 @@
     "@types/node": "24.19.2",
     "esbuild": "0.28.2",
     "typescript": "5.9.3",
-    "vitest": "4.1.12"
+    "vitest": "4.1.12",
+    "yaml": "2.9.1"
   }
 }
