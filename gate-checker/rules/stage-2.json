@@ -6,7 +6,7 @@
   "artifacts": [
     {
       "id": "personas",
-      "title": "ペルソナとジャーニー",
+      "title": "ペルソナ、ジャーニー",
       "subitem": "2-1",
       "path": "docs/02-ux/personas.md",
       "template": "spec/02-ux/personas.md",
