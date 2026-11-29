@@ -84,10 +84,10 @@ export function readInputRows(root: string, path: string): InputRow[] | null {
   }));
 }
 
-/** パスの書き方（ファイル、末尾 / のディレクトリ、"." は全体）。外へ出るパスは不可 */
+/** パスの書き方（ファイル、末尾 / のディレクトリ、"." は全体）。外へ出るパスと、git の pathspec の記法（: で始まる）は不可 */
 function normalizePath(p: string): string | null {
   if (p === "." || p === "./") return ".";
-  if (p === "" || p.startsWith("/") || /^[A-Za-z]:/.test(p) || p.includes("\\")) return null;
+  if (p === "" || /^[/:]/.test(p) || /^[A-Za-z]:/.test(p) || p.includes("\\")) return null;
   const n = posix.normalize(p);
   if (n === ".." || n.startsWith("../")) return null;
   return n.endsWith("/") && n !== "/" ? n.slice(0, -1) : n;

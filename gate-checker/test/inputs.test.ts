@@ -4,7 +4,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { main } from "../src/cli.ts";
-import { GIT_BASE_ENV } from "../src/git.ts";
+import { GIT_BASE_ENV, repoUrl } from "../src/git.ts";
 import { runExportInputs, runGate } from "../src/run.ts";
 import { ConfigError } from "../src/types.ts";
 import {
@@ -89,6 +89,11 @@ describe("入力記録の検査（段階 3 の 3-2）", () => {
     [
       "パスがリポジトリの外を指す",
       (r) => row16(r, (s) => s.replace("`docs/01-planning/constraints.md`", "`../secret.md`")),
+      ["inputs.path.format"],
+    ],
+    [
+      "パスが git の pathspec の記法",
+      (r) => row16(r, (s) => s.replace("`docs/01-planning/constraints.md`", "`:(exclude)docs`")),
       ["inputs.path.format"],
     ],
     [
@@ -197,6 +202,30 @@ describe("入力記録の検査（段階 3 の 3-2）", () => {
 });
 
 describe("固定先の取得", () => {
+  it("取得元の URL は既定で https://github.com/<組織>/<リポジトリ>.git", () => {
+    const prev = process.env[GIT_BASE_ENV];
+    delete process.env[GIT_BASE_ENV];
+    try {
+      expect(repoUrl(REPOS.spec)).toBe("https://github.com/example-org/todo-spec.git");
+      process.env[GIT_BASE_ENV] = "file:///tmp/remotes";
+      expect(repoUrl(REPOS.spec)).toBe("file:///tmp/remotes/example-org/todo-spec.git");
+    } finally {
+      process.env[GIT_BASE_ENV] = prev;
+    }
+  });
+
+  it("固定する参照先の表が空なら、必須の入力が無く、範囲と ID を決められない", () => {
+    const root = fe();
+    edit(root, INPUTS, /(\|---\|---\|---\|---\|---\|---\|\n)(\|.*\n)+/, "$1");
+    const { result } = gate(root, 3);
+    const c = result.checks.find((x) => x.id === "inputs:3-2");
+    expect(c?.findings.map((f) => f.code)).toEqual([
+      "table.rows.min",
+      ...Array(4).fill("inputs.required.missing"),
+    ]);
+    expect(errorCodes(result)).toContain("scope.unresolved");
+  });
+
   it("手元に無い固定先のコミットを取得して読む", () => {
     const root = productRoot("todo-fe-pass", remotes, false);
     expect(() => gitIn(root, ["cat-file", "-e", `${remotes.spec}^{commit}`])).toThrow();

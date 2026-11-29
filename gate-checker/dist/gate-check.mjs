@@ -17060,7 +17060,7 @@ function readInputRows(root, path) {
 }
 function normalizePath(p) {
   if (p === "." || p === "./") return ".";
-  if (p === "" || p.startsWith("/") || /^[A-Za-z]:/.test(p) || p.includes("\\")) return null;
+  if (p === "" || /^[/:]/.test(p) || /^[A-Za-z]:/.test(p) || p.includes("\\")) return null;
   const n = posix2.normalize(p);
   if (n === ".." || n.startsWith("../")) return null;
   return n.endsWith("/") && n !== "/" ? n.slice(0, -1) : n;
