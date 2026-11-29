@@ -74,11 +74,15 @@ functions:
       - claude/rules/git-issue-pr.md # 段階 3〜6 の作業ブランチ（段階の開始）
   F1-5:
     core:
+      - claude/settings.fe.json # gh label list / create の allow
+      - claude/settings.be.json # gh label list / create の allow
       - claude/skills/ccsdd-issues/SKILL.md
       - templates/common/issue.md
       - claude/rules/git-issue-pr.md
   F1-6:
     core:
+      - claude/settings.fe.json # npm run build の allow、依存とビルド・試験の設定の Edit の deny
+      - claude/settings.be.json # npm run build の allow、依存とビルド・試験の設定の Edit の deny
       - claude/skills/ccsdd-implement/SKILL.md
       - claude/agents/ui-designer.md
       - claude/agents/be-developer.md
@@ -126,6 +130,9 @@ functions:
       - templates/common/inputs.md
       - claude/skills/ccsdd-inputs/SKILL.md
       - claude/rules/delegation.md
+      - scripts/sync-core.ts # --check で .ccsdd/inputs/ を除く
+      - claude/settings.fe.json # Edit(.ccsdd/inputs/**) の deny
+      - claude/settings.be.json # Edit(.ccsdd/inputs/**) の deny
       - claude/rules/commands.md # 固定先の読み方
       - claude/rules/documents.md # 参照元の（入力）
   F2-5:
@@ -175,6 +182,8 @@ functions:
       - gate-checker/src/run.ts # --record
       - gate-checker/rules/stage-*.json # record
       - claude/settings.json # gh pr merge の deny
+      - claude/settings.fe.json # gh pr merge の deny
+      - claude/settings.be.json # gh pr merge の deny
     template-spec:
       - .github/workflows/ci.yml # job gate-check
       - .github/rulesets/main.json # required_status_checks
@@ -188,11 +197,15 @@ functions:
   F4-1:
     core:
       - claude/settings.json # permissions.allow
+      - claude/settings.fe.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、e2e、generate:api）
+      - claude/settings.be.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、contract）
       - claude/rules/commands.md
       - scripts/run-stage.sh # --setting-sources project --settings
   F4-2:
     core:
       - claude/settings.json # permissions.deny（Bash）
+      - claude/settings.fe.json # permissions.deny（Bash）
+      - claude/settings.be.json # permissions.deny（Bash）
       - claude/rules/security.md
       - claude/rules/git-issue-pr.md
     template-spec:
@@ -201,12 +214,16 @@ functions:
   F4-3:
     core:
       - claude/settings.json # permissions.deny（Read）
+      - claude/settings.fe.json # permissions.deny（Read）
+      - claude/settings.be.json # permissions.deny（Read）
       - claude/rules/security.md
     template-spec:
       - .gitignore
   F4-4:
     core:
       - claude/settings.json # permissions.deny（Edit）
+      - claude/settings.fe.json # permissions.deny（Edit）。構成規約、依存とビルド・試験の設定、.ccsdd/inputs/ も
+      - claude/settings.be.json # permissions.deny（Edit）。構成規約、依存とビルド・試験の設定、.ccsdd/inputs/ も
       - claude/rules/security.md
 
   # F5 配布と更新
@@ -271,11 +288,13 @@ functions:
   # F9 製品の確認
   F9-1:
     core:
+      - claude/settings.fe.json # gh issue reopen の allow
       - claude/skills/ccsdd-ui-mock/SKILL.md # 3-8
       - templates/fe/03-ui/evaluation.md
       - claude/rules/delegation.md # 人の評価を AI が決めない
   F9-2:
     core:
+      - claude/settings.be.json # npm run contract の allow
       - claude/skills/ccsdd-api-contract/SKILL.md # 4-6
       - templates/be/04-api/contract-check.md
       - templates/be/04-api/openapi.yaml
@@ -285,5 +304,6 @@ functions:
       - templates/be/05-backend/api-test-results.md
   F9-4:
     core:
+      - claude/settings.fe.json # npm run e2e の allow
       - claude/skills/ccsdd-integration/SKILL.md
       - templates/fe/06-integration/e2e-results.md

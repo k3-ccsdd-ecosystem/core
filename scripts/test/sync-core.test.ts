@@ -13,14 +13,19 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  agentSkills,
   checkTarget,
+  classifySources,
   hashContent,
   LOCK_FILE,
   type Lock,
   listSources,
   main,
+  type RepoType,
   sanitizeUrl,
+  skillStages,
   syncCore,
+  TYPES,
 } from "../sync-core.ts";
 
 const CORE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -38,15 +43,38 @@ afterEach(() => {
 
 const readLock = (dir: string) => JSON.parse(readFileSync(join(dir, LOCK_FILE), "utf8")) as Lock;
 const now = new Date("2026-11-09T00:00:00Z");
+const gitIn = (dir: string, args: string[]) =>
+  execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+/** 対象リポジトリで配布したファイルをコミットの対象にする（--check は git の index に無いファイルを missing にする） */
+const stageAll = (dir: string) => gitIn(dir, ["add", "-A"]);
+
+const silent = (fn: () => number) => {
+  const log = console.log;
+  const error = console.error;
+  console.log = () => {};
+  console.error = () => {};
+  try {
+    return fn();
+  } finally {
+    console.log = log;
+    console.error = error;
+  }
+};
 
 describe("syncCore", () => {
-  it("配布対象を HEAD の内容でコピーし、core.lock に commit と hash を書く", () => {
+  it("配布対象を HEAD の内容でコピーし、core.lock に種類、commit、hash を書く", () => {
     const dir = target();
-    const { lock, actions, conflicts } = syncCore({ coreRoot: CORE_ROOT, target: dir, now });
-    const sources = listSources(CORE_ROOT, "HEAD");
+    const { lock, actions, conflicts } = syncCore({
+      coreRoot: CORE_ROOT,
+      target: dir,
+      type: "spec",
+      now,
+    });
+    const sources = listSources(CORE_ROOT, "HEAD", "spec");
     expect(sources.length).toBeGreaterThan(0);
     expect(conflicts).toBe(false);
     expect(actions.every((a) => a.action === "added")).toBe(true);
+    expect(lock.type).toBe("spec");
     expect(lock.commit).toMatch(/^[0-9a-f]{40}$/);
     expect(lock.syncedAt).toBe("2026-11-09T00:00:00.000Z");
     expect(readLock(dir)).toEqual(lock);
@@ -61,7 +89,7 @@ describe("syncCore", () => {
 
   it("再実行: 変更されていないファイルは更新し、ローカルの変更は残して報告する", () => {
     const dir = target();
-    const first = syncCore({ coreRoot: CORE_ROOT, target: dir, now });
+    const first = syncCore({ coreRoot: CORE_ROOT, target: dir, type: "spec", now });
     const [a, b] = first.lock.files;
     if (!a || !b) throw new Error("配布対象が 2 件未満");
 
@@ -88,7 +116,7 @@ describe("syncCore", () => {
 
   it("core から消えたファイルは、変更が無ければ削除し、変更があれば残す", () => {
     const dir = target();
-    syncCore({ coreRoot: CORE_ROOT, target: dir, now });
+    syncCore({ coreRoot: CORE_ROOT, target: dir, type: "spec", now });
     const lock = readLock(dir);
     writeFileSync(join(dir, ".claude/old.md"), "old\n");
     writeFileSync(join(dir, ".claude/edited.md"), "edited\n");
@@ -111,31 +139,36 @@ describe("syncCore", () => {
 
   it("--dry-run は書き込まない", () => {
     const dir = target();
-    const result = syncCore({ coreRoot: CORE_ROOT, target: dir, dryRun: true, now });
+    const result = syncCore({ coreRoot: CORE_ROOT, target: dir, type: "fe", dryRun: true, now });
     expect(result.actions.length).toBeGreaterThan(0);
+    expect(result.lock.type).toBe("fe");
     expect(existsSync(join(dir, LOCK_FILE))).toBe(false);
   });
 
   it("core.lock の ref は省略時もブランチ名かコミットで、HEAD のままにしない", () => {
-    const { lock } = syncCore({ coreRoot: CORE_ROOT, target: target(), now });
+    const { lock } = syncCore({ coreRoot: CORE_ROOT, target: target(), type: "spec", now });
     expect(lock.ref).not.toBe("HEAD");
     expect(lock.ref.length).toBeGreaterThan(0);
-    const pinned = syncCore({ coreRoot: CORE_ROOT, target: target(), ref: lock.commit, now });
+    const pinned = syncCore({
+      coreRoot: CORE_ROOT,
+      target: target(),
+      type: "spec",
+      ref: lock.commit,
+      now,
+    });
     expect(pinned.lock.ref).toBe(lock.commit);
   });
 
   it("実行権限のあるファイルを core.lock に記録し、git の index に 100755 で載せる", () => {
     const dir = target();
     execFileSync("git", ["init", "-q", dir]);
-    const { lock } = syncCore({ coreRoot: CORE_ROOT, target: dir, now });
+    const { lock } = syncCore({ coreRoot: CORE_ROOT, target: dir, type: "spec", now });
     const runStage = lock.files.find((f) => f.path === ".ccsdd/scripts/run-stage.sh");
     expect(runStage?.executable).toBe(true);
     expect(lock.files.filter((f) => f.executable).map((f) => f.path)).toEqual([
       ".ccsdd/scripts/run-stage.sh",
     ]);
-    const staged = execFileSync("git", ["-C", dir, "ls-files", "-s", "--", runStage?.path ?? ""], {
-      encoding: "utf8",
-    });
+    const staged = gitIn(dir, ["ls-files", "-s", "--", runStage?.path ?? ""]);
     expect(staged.startsWith("100755 ")).toBe(true);
     if (process.platform !== "win32") {
       expect(statSync(join(dir, ".ccsdd/scripts/run-stage.sh")).mode & 0o111).not.toBe(0);
@@ -156,30 +189,361 @@ describe("syncCore", () => {
   });
 });
 
-describe("checkTarget（--check）", () => {
-  const silent = (fn: () => number) => {
-    const log = console.log;
-    const error = console.error;
-    console.log = () => {};
-    console.error = () => {};
-    try {
-      return fn();
-    } finally {
-      console.log = log;
-      console.error = error;
-    }
-  };
+describe("雛形の種類（--type）と core.lock の type", () => {
+  it("初回は --type が必須で、未知の種類は誤り（終了コード 2）", () => {
+    const dir = target();
+    expect(() => syncCore({ coreRoot: CORE_ROOT, target: dir, now })).toThrow(/--type/);
+    expect(silent(() => main(["--target", dir]))).toBe(2);
+    expect(silent(() => main(["--target", dir, "--type", "infra"]))).toBe(2);
+    expect(silent(() => main(["--target", dir, "--type", "fe", "--dry-run"]))).toBe(0);
+    expect(existsSync(join(dir, LOCK_FILE))).toBe(false);
+  });
 
+  it("2 回目からは core.lock の type を使い、違う --type は誤り（配布も照合も）", () => {
+    const dir = target();
+    syncCore({ coreRoot: CORE_ROOT, target: dir, type: "be", now });
+    expect(syncCore({ coreRoot: CORE_ROOT, target: dir, now }).lock.type).toBe("be");
+    expect(() => syncCore({ coreRoot: CORE_ROOT, target: dir, type: "fe", now })).toThrow(
+      /core\.lock の type（be）/,
+    );
+    expect(silent(() => main(["--target", dir, "--type", "spec"]))).toBe(2);
+    expect(checkTarget(dir).type).toBe("be");
+    expect(checkTarget(dir, "be").problems).toEqual([]);
+    expect(() => checkTarget(dir, "fe")).toThrow(/core\.lock の type（be）/);
+    expect(silent(() => main(["--target", dir, "--check", "--type", "fe"]))).toBe(2);
+    expect(silent(() => main(["--target", dir, "--check", "--type", "be"]))).toBe(0);
+  });
+
+  it("type の無い core.lock（種類で分ける前の版）は spec とみなし、配り直すと type: spec を書く", () => {
+    const dir = target();
+    syncCore({ coreRoot: CORE_ROOT, target: dir, type: "spec", now });
+    const { type: _, ...legacy } = readLock(dir);
+    writeFileSync(join(dir, LOCK_FILE), `${JSON.stringify(legacy, null, 2)}\n`);
+
+    expect(checkTarget(dir)).toMatchObject({ type: "spec", problems: [] });
+    expect(() => checkTarget(dir, "fe")).toThrow(/type の無い core\.lock は spec/);
+    expect(() => syncCore({ coreRoot: CORE_ROOT, target: dir, type: "be", now })).toThrow();
+
+    const resynced = syncCore({ coreRoot: CORE_ROOT, target: dir, now });
+    expect(resynced.actions.every((a) => a.action === "unchanged")).toBe(true);
+    expect(readLock(dir)).toEqual({ ...legacy, type: "spec" });
+  });
+
+  it("core.lock の type が未知なら、配布も照合も誤り", () => {
+    const dir = target();
+    syncCore({ coreRoot: CORE_ROOT, target: dir, type: "spec", now });
+    writeFileSync(join(dir, LOCK_FILE), JSON.stringify({ ...readLock(dir), type: "infra" }));
+    expect(() => checkTarget(dir)).toThrow(/type が不明/);
+    expect(() => syncCore({ coreRoot: CORE_ROOT, target: dir, now })).toThrow(/type が不明/);
+    expect(silent(() => main(["--target", dir, "--check"]))).toBe(2);
+  });
+});
+
+/** 種類ごとの配布物を確かめる、段階 1〜6 の資材の名前（docs/decisions-local.md の L33、L36、L94）を持つ偽の core */
+function fakeCore(): string {
+  const root = target();
+  const skill = (name: string, stage: string) =>
+    `---\nname: ${name}\ndescription: ${name}\nmetadata:\n  ccsdd-stage: "${stage}"\n  ccsdd-subitems: "x"\n---\n\n# ${name}\n`;
+  const agent = (name: string, skills: string[]) =>
+    `---\nname: ${name}\ndescription: ${name}\ntools: Read\nmodel: inherit\n${skills.length > 0 ? `skills:\n${skills.map((s) => `  - ${s}\n`).join("")}` : ""}---\n\n# ${name}\n`;
+  const files: Record<string, string> = {
+    "claude/settings.json": '{"type":"spec"}\n',
+    "claude/settings.fe.json": '{"type":"fe"}\n',
+    "claude/settings.be.json": '{"type":"be"}\n',
+    "claude/rules/language.md": "rule\n",
+    // ccsdd-gate は metadata に関わらず全種類に配る（L90）
+    "claude/skills/ccsdd-gate/SKILL.md": skill("ccsdd-gate", "1 2"),
+    "claude/skills/ccsdd-planning/SKILL.md": skill("ccsdd-planning", "1"),
+    "claude/skills/ccsdd-ux-design/SKILL.md": skill("ccsdd-ux-design", "2"),
+    "claude/skills/ccsdd-inputs/SKILL.md": skill("ccsdd-inputs", "3 4 6"),
+    "claude/skills/ccsdd-issues/SKILL.md": skill("ccsdd-issues", "3 5 6"),
+    "claude/skills/ccsdd-implement/SKILL.md": skill("ccsdd-implement", "3 5 6"),
+    "claude/skills/ccsdd-implement/plan.md": "skill の補助ファイル\n",
+    "claude/skills/ccsdd-ui-mock/SKILL.md": skill("ccsdd-ui-mock", "3"),
+    "claude/skills/ccsdd-api-contract/SKILL.md": skill("ccsdd-api-contract", "4"),
+    "claude/skills/ccsdd-backend/SKILL.md": skill("ccsdd-backend", "5"),
+    "claude/skills/ccsdd-integration/SKILL.md": skill("ccsdd-integration", "6"),
+    "claude/skills/ccsdd-infra/SKILL.md": skill("ccsdd-infra", "7"),
+    "claude/agents/reviewer.md": agent("reviewer", []),
+    "claude/agents/planner.md": agent("planner", ["ccsdd-planning"]),
+    "claude/agents/ux-designer.md": agent("ux-designer", ["ccsdd-ux-design"]),
+    "claude/agents/ui-designer.md": agent("ui-designer", [
+      "ccsdd-inputs",
+      "ccsdd-ui-mock",
+      "ccsdd-issues",
+      "ccsdd-implement",
+    ]),
+    "claude/agents/api-designer.md": agent("api-designer", ["ccsdd-inputs", "ccsdd-api-contract"]),
+    "claude/agents/be-developer.md": agent("be-developer", [
+      "ccsdd-issues",
+      "ccsdd-implement",
+      "ccsdd-backend",
+    ]),
+    "claude/agents/fe-developer.md": agent("fe-developer", [
+      "ccsdd-inputs",
+      "ccsdd-issues",
+      "ccsdd-implement",
+      "ccsdd-integration",
+      "ccsdd-gate",
+    ]),
+    "templates/common/gate.md": "gate\n",
+    "templates/common/issue.md": "issue\n",
+    "templates/spec/02-ux/mvp.md": "mvp\n",
+    "templates/fe/03-ui/components.md": "components\n",
+    "templates/be/04-api/openapi.yaml": "openapi: 3.1.0\n",
+    "gate-checker/dist/gate-check.mjs": "// dist\n",
+    "gate-checker/rules/stage-3.json": "{}\n",
+    "gate-checker/src/run.ts": "// src\n",
+    "docs/ids.md": "ids\n",
+    "docs/gates.md": "gates\n",
+    "docs/plan-path-criteria.md": "criteria\n",
+    "docs/stages/stage-03.md": "stage 3\n",
+    "docs/decisions-local.md": "decisions\n",
+    "docs/spec/overview.md": "overview\n",
+    "scripts/run-stage.sh": "#!/usr/bin/env bash\n",
+    "scripts/sync-core.ts": "// sync\n",
+  };
+  execFileSync("git", ["init", "-q", root]);
+  for (const [p, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, p)), { recursive: true });
+    writeFileSync(join(root, p), content);
+  }
+  gitIn(root, ["add", "-A"]);
+  gitIn(root, ["update-index", "--chmod=+x", "scripts/run-stage.sh"]);
+  gitIn(root, [
+    "-c",
+    "user.name=test",
+    "-c",
+    "user.email=test@example.invalid",
+    "-c",
+    "commit.gpgsign=false",
+    "commit",
+    "-q",
+    "-m",
+    "fake core",
+  ]);
+  return root;
+}
+
+/** 全種類に配る配布物（L90） */
+const COMMON = [
+  ".ccsdd/docs/gates.md",
+  ".ccsdd/docs/ids.md",
+  ".ccsdd/docs/plan-path-criteria.md",
+  ".ccsdd/docs/stages/stage-03.md",
+  ".ccsdd/gate-checker/dist/gate-check.mjs",
+  ".ccsdd/gate-checker/rules/stage-3.json",
+  ".ccsdd/scripts/run-stage.sh",
+  ".ccsdd/templates/common/gate.md",
+  ".ccsdd/templates/common/issue.md",
+  ".claude/agents/reviewer.md",
+  ".claude/rules/language.md",
+  ".claude/settings.json",
+  ".claude/skills/ccsdd-gate/SKILL.md",
+];
+/** 種類ごとに配る配布物（docs/spec/overview.md の「雛形の種類ごとの配布物」） */
+const BY_TYPE: Record<RepoType, string[]> = {
+  spec: [
+    ".ccsdd/templates/spec/02-ux/mvp.md",
+    ".claude/agents/planner.md",
+    ".claude/agents/ux-designer.md",
+    ".claude/skills/ccsdd-planning/SKILL.md",
+    ".claude/skills/ccsdd-ux-design/SKILL.md",
+  ],
+  fe: [
+    ".ccsdd/templates/fe/03-ui/components.md",
+    ".claude/agents/fe-developer.md",
+    ".claude/agents/ui-designer.md",
+    ".claude/skills/ccsdd-implement/SKILL.md",
+    ".claude/skills/ccsdd-implement/plan.md",
+    ".claude/skills/ccsdd-inputs/SKILL.md",
+    ".claude/skills/ccsdd-integration/SKILL.md",
+    ".claude/skills/ccsdd-issues/SKILL.md",
+    ".claude/skills/ccsdd-ui-mock/SKILL.md",
+  ],
+  be: [
+    ".ccsdd/templates/be/04-api/openapi.yaml",
+    ".claude/agents/api-designer.md",
+    ".claude/agents/be-developer.md",
+    ".claude/skills/ccsdd-api-contract/SKILL.md",
+    ".claude/skills/ccsdd-backend/SKILL.md",
+    ".claude/skills/ccsdd-implement/SKILL.md",
+    ".claude/skills/ccsdd-implement/plan.md",
+    ".claude/skills/ccsdd-inputs/SKILL.md",
+    ".claude/skills/ccsdd-issues/SKILL.md",
+  ],
+};
+
+describe("種類ごとの配布物（偽の core）", () => {
+  it.each(TYPES)(
+    "%s: 共通の配布物と、その種類の段階の skill・subagent・テンプレート・settings",
+    (type) => {
+      const core = fakeCore();
+      const sources = listSources(core, "HEAD", type);
+      expect(sources.map((s) => s.path)).toEqual(
+        [...COMMON, ...BY_TYPE[type]].sort((a, b) => a.localeCompare(b)),
+      );
+      // settings は種類ごとのファイルを .claude/settings.json に配る
+      expect(sources.find((s) => s.path === ".claude/settings.json")?.source).toBe(
+        type === "spec" ? "claude/settings.json" : `claude/settings.${type}.json`,
+      );
+      expect(sources.filter((s) => s.executable).map((s) => s.path)).toEqual([
+        ".ccsdd/scripts/run-stage.sh",
+      ]);
+
+      const dir = target();
+      execFileSync("git", ["init", "-q", dir]);
+      const { lock } = syncCore({ coreRoot: core, target: dir, type, now });
+      expect(lock.type).toBe(type);
+      expect(JSON.parse(readFileSync(join(dir, ".claude/settings.json"), "utf8"))).toEqual({
+        type,
+      });
+      stageAll(dir);
+      expect(checkTarget(dir).problems).toEqual([]);
+    },
+  );
+
+  it("段階 7 以降だけの skill はどの種類にも配らない", () => {
+    const core = fakeCore();
+    for (const type of TYPES) {
+      expect(listSources(core, "HEAD", type).some((s) => s.source.includes("ccsdd-infra"))).toBe(
+        false,
+      );
+    }
+  });
+
+  it("metadata.ccsdd-stage の無い skill は、配る種類を決められないため誤り", () => {
+    const core = fakeCore();
+    writeFileSync(
+      join(core, "claude/skills/ccsdd-planning/SKILL.md"),
+      "---\nname: ccsdd-planning\n---\n",
+    );
+    gitIn(core, ["add", "-A"]);
+    gitIn(core, [
+      "-c",
+      "user.name=test",
+      "-c",
+      "user.email=test@example.invalid",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "-q",
+      "-m",
+      "no stage",
+    ]);
+    expect(() => listSources(core, "HEAD", "spec")).toThrow(/ccsdd-stage/);
+    const dir = target();
+    expect(() => syncCore({ coreRoot: core, target: dir, type: "spec", now })).toThrow(
+      /ccsdd-stage/,
+    );
+    expect(existsSync(join(dir, LOCK_FILE))).toBe(false);
+  });
+
+  it("種類を変えるときは core.lock の type を書き換えて配り直すと、他の種類の配布物を消す", () => {
+    const core = fakeCore();
+    const dir = target();
+    syncCore({ coreRoot: core, target: dir, type: "spec", now });
+    writeFileSync(join(dir, LOCK_FILE), JSON.stringify({ ...readLock(dir), type: "fe" }));
+    const result = syncCore({ coreRoot: core, target: dir, now });
+    const actionOf = (p: string) => result.actions.find((x) => x.path === p)?.action;
+    expect(actionOf(".claude/skills/ccsdd-planning/SKILL.md")).toBe("removed");
+    expect(actionOf(".claude/skills/ccsdd-ui-mock/SKILL.md")).toBe("added");
+    expect(actionOf(".claude/settings.json")).toBe("updated");
+    expect(existsSync(join(dir, ".ccsdd/templates/spec/02-ux/mvp.md"))).toBe(false);
+    expect(checkTarget(dir, "fe").problems).toEqual([]);
+  });
+});
+
+describe("種類を決める frontmatter の読み方", () => {
+  it("SKILL.md の metadata.ccsdd-stage", () => {
+    expect(skillStages('---\nname: a\nmetadata:\n  ccsdd-stage: "3 4 6"\n---\n')).toEqual([
+      "3",
+      "4",
+      "6",
+    ]);
+    expect(skillStages("---\r\nmetadata:\r\n  ccsdd-stage: '5'\r\n---\r\n")).toEqual(["5"]);
+    expect(skillStages("---\nname: a\n---\nccsdd-stage: 1\n")).toBeUndefined();
+  });
+
+  it("subagent の skills（ブロックの列と [a, b]）", () => {
+    expect(
+      agentSkills("---\nname: a\nskills:\n  - x\n  - 'y' # 補足\nmodel: inherit\n---\n"),
+    ).toEqual(["x", "y"]);
+    expect(agentSkills('---\nskills: [x, "y"]\n---\n')).toEqual(["x", "y"]);
+    expect(agentSkills("---\nname: a\n---\n")).toEqual([]);
+  });
+
+  it("subagent の種類は skills の種類の共通部分。全種類の skill と core に無い skill は数えない", () => {
+    const files: Record<string, string> = {
+      "claude/skills/s-fe/SKILL.md": '---\nmetadata:\n  ccsdd-stage: "3"\n---\n',
+      "claude/skills/s-febe/SKILL.md": '---\nmetadata:\n  ccsdd-stage: "3 5"\n---\n',
+      "claude/skills/s-spec/SKILL.md": '---\nmetadata:\n  ccsdd-stage: "1"\n---\n',
+      "claude/agents/a.md":
+        "---\nskills:\n  - s-febe\n  - s-fe\n  - ccsdd-gate\n  - vendored\n---\n",
+      "claude/agents/b.md": "---\nskills:\n  - s-febe\n---\n",
+      "claude/agents/c.md": "---\nskills:\n  - s-fe\n  - s-spec\n---\n",
+      "claude/agents/d.md": "---\nname: d\n---\n",
+    };
+    const types = classifySources(Object.keys(files), (p) => files[p]);
+    const of = (p: string) => [...(types.get(p) ?? [])].sort();
+    expect(of("claude/agents/a.md")).toEqual(["fe"]);
+    expect(of("claude/agents/b.md")).toEqual(["be", "fe"]);
+    expect(of("claude/agents/c.md")).toEqual([]);
+    expect(of("claude/agents/d.md")).toEqual(["be", "fe", "spec"]);
+  });
+});
+
+describe("core の HEAD の配布物", () => {
+  it.each(TYPES)("%s: settings はその種類のファイルで、共通の配布物を含む", (type) => {
+    const sources = listSources(CORE_ROOT, "HEAD", type);
+    expect(sources.find((s) => s.path === ".claude/settings.json")?.source).toBe(
+      type === "spec" ? "claude/settings.json" : `claude/settings.${type}.json`,
+    );
+    for (const p of [
+      ".claude/agents/reviewer.md",
+      ".claude/skills/ccsdd-gate/SKILL.md",
+      ".ccsdd/scripts/run-stage.sh",
+      ".ccsdd/templates/common/gate.md",
+      ".ccsdd/gate-checker/dist/gate-check.mjs",
+    ]) {
+      expect(sources.map((s) => s.path)).toContain(p);
+    }
+    for (const other of TYPES.filter((t) => t !== type)) {
+      expect(sources.some((s) => s.path.startsWith(`.ccsdd/templates/${other}/`))).toBe(false);
+    }
+  });
+
+  it("claude/skills と claude/agents のファイルは、どれかの種類に配られる", () => {
+    const distributed = new Set(
+      TYPES.flatMap((t) => listSources(CORE_ROOT, "HEAD", t)).map((s) => s.source),
+    );
+    const files = gitIn(CORE_ROOT, [
+      "ls-tree",
+      "-r",
+      "--name-only",
+      "HEAD",
+      "--",
+      "claude/skills",
+      "claude/agents",
+    ])
+      .split("\n")
+      .filter(Boolean);
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((f) => !distributed.has(f))).toEqual([]);
+  });
+});
+
+describe("checkTarget（--check）", () => {
   it("配布した直後は一致し、終了コード 0", () => {
     const dir = target();
-    syncCore({ coreRoot: CORE_ROOT, target: dir, now });
+    syncCore({ coreRoot: CORE_ROOT, target: dir, type: "spec", now });
     expect(checkTarget(dir).problems).toEqual([]);
     expect(silent(() => main(["--target", dir, "--check"]))).toBe(0);
   });
 
-  it("変更・削除・追加を検出し、終了コード 1（.ccsdd/runs/ と個人設定は対象外）", () => {
+  it("変更・削除・追加を検出し、終了コード 1（.ccsdd/runs/、.ccsdd/inputs/ と個人設定は対象外）", () => {
     const dir = target();
-    const { lock } = syncCore({ coreRoot: CORE_ROOT, target: dir, now });
+    const { lock } = syncCore({ coreRoot: CORE_ROOT, target: dir, type: "fe", now });
     const [a, b] = lock.files;
     if (!a || !b) throw new Error("配布対象が 2 件未満");
     writeFileSync(join(dir, a.path), "changed\n");
@@ -187,6 +551,8 @@ describe("checkTarget（--check）", () => {
     writeFileSync(join(dir, ".claude/extra.md"), "extra\n");
     mkdirSync(join(dir, ".ccsdd/runs"), { recursive: true });
     writeFileSync(join(dir, ".ccsdd/runs/result.json"), "{}\n");
+    mkdirSync(join(dir, ".ccsdd/inputs/03/todo-spec/docs/02-ux"), { recursive: true });
+    writeFileSync(join(dir, ".ccsdd/inputs/03/todo-spec/docs/02-ux/mvp.md"), "mvp\n");
     writeFileSync(join(dir, ".claude/settings.local.json"), "{}\n");
     const problems = checkTarget(dir).problems.map((p) => [p.path, p.problem]);
     expect(problems).toEqual(
@@ -201,7 +567,7 @@ describe("checkTarget（--check）", () => {
 
   it("CRLF に変わっただけなら一致とみなす", () => {
     const dir = target();
-    const { lock } = syncCore({ coreRoot: CORE_ROOT, target: dir, now });
+    const { lock } = syncCore({ coreRoot: CORE_ROOT, target: dir, type: "spec", now });
     const md = lock.files.find((f) => f.path.endsWith(".md"));
     if (!md) throw new Error("Markdown の配布物が無い");
     const text = readFileSync(join(dir, md.path), "utf8");
@@ -212,17 +578,49 @@ describe("checkTarget（--check）", () => {
   it("git の index で実行権限が落ちていれば検出する", () => {
     const dir = target();
     execFileSync("git", ["init", "-q", dir]);
-    syncCore({ coreRoot: CORE_ROOT, target: dir, now });
-    execFileSync("git", ["-C", dir, "update-index", "--chmod=-x", ".ccsdd/scripts/run-stage.sh"]);
+    syncCore({ coreRoot: CORE_ROOT, target: dir, type: "spec", now });
+    stageAll(dir);
+    gitIn(dir, ["update-index", "--chmod=-x", ".ccsdd/scripts/run-stage.sh"]);
     expect(checkTarget(dir).problems).toMatchObject([
       { path: ".ccsdd/scripts/run-stage.sh", problem: "mode" },
     ]);
   });
 
+  it("git の index に無いファイル（追跡から外した、無視される、追加していない）は missing", () => {
+    const dir = target();
+    execFileSync("git", ["init", "-q", dir]);
+    const { lock } = syncCore({ coreRoot: CORE_ROOT, target: dir, type: "spec", now });
+    // 追加していない（git add の前）
+    expect(checkTarget(dir).problems.length).toBe(lock.files.length - 1);
+    stageAll(dir);
+    expect(checkTarget(dir).problems).toEqual([]);
+
+    const [a, b] = lock.files.filter((f) => !f.executable);
+    if (!a || !b) throw new Error("配布対象が 2 件未満");
+    gitIn(dir, ["rm", "-q", "--cached", "--", a.path]);
+    writeFileSync(join(dir, ".gitignore"), `${b.path}\n`);
+    gitIn(dir, ["rm", "-q", "--cached", "--", b.path]);
+    expect(existsSync(join(dir, a.path))).toBe(true);
+    expect(checkTarget(dir).problems).toMatchObject(
+      [
+        {
+          path: a.path,
+          problem: "missing",
+          reason: expect.stringContaining("git の index に無い"),
+        },
+        {
+          path: b.path,
+          problem: "missing",
+          reason: expect.stringContaining("git の index に無い"),
+        },
+      ].sort((x, y) => x.path.localeCompare(y.path)),
+    );
+  });
+
   it("core.lock が無い、または他のオプションと併用したら 2", () => {
     const dir = target();
     expect(silent(() => main(["--target", dir, "--check"]))).toBe(2);
-    syncCore({ coreRoot: CORE_ROOT, target: dir, now });
+    syncCore({ coreRoot: CORE_ROOT, target: dir, type: "spec", now });
     expect(silent(() => main(["--target", dir, "--check", "--force"]))).toBe(2);
   });
 });

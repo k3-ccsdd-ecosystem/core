@@ -15,9 +15,9 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 - 工程の定義を、AI と機械チェックが使える形にする（段階ごとのインプット、アウトプット、skill、完了条件）
 - 成果物の形式を揃える（テンプレート、ID 規約、記法）
 - 判定の前に完了条件を機械チェックし、人の判定を記録する形式を決める
-- 製品リポジトリで Claude Code が使う設定と手順（rules / agents / skills / settings.json）を配る
+- 製品リポジトリで Claude Code が使う設定と手順（rules / agents / skills / settings.json）を、雛形の種類（spec / fe / be）ごとに配る
 
-v0.1 の対象は段階 1（企画）と段階 2（UX 設計）。
+v0.1 の対象は段階 1〜6。段階 1（企画）と段階 2（UX 設計）は spec、段階 3（UI 設計・モック）と段階 6（FE 接続・結合）は fe、段階 4（API 契約）と段階 5（BE 設計・実装）は be のリポジトリで行う。
 
 ## 構成
 
@@ -30,43 +30,80 @@ v0.1 の対象は段階 1（企画）と段階 2（UX 設計）。
 | `docs/decisions-local.md` | core で置いた暫定決定の一覧 | 配布しない |
 | `docs/spec/` | エコシステム自体の設計文書（全体構成書、機能仕様書、機能と資材の対応表）の索引と、変更の進め方 | 配布しない |
 | `templates/spec/` | spec リポジトリの成果物テンプレート（段階 1・2） | `.ccsdd/templates/spec/` |
-| `templates/common/` | 全リポジトリ共通のテンプレート（判定記録、入力記録） | `.ccsdd/templates/common/` |
+| `templates/fe/` | fe リポジトリの成果物テンプレート（段階 3・6） | `.ccsdd/templates/fe/` |
+| `templates/be/` | be リポジトリの成果物テンプレート（段階 4・5） | `.ccsdd/templates/be/` |
+| `templates/common/` | 全リポジトリ共通のテンプレート（判定記録、入力記録、実装の Issue と PR の本文） | `.ccsdd/templates/common/` |
 | `gate-checker/` | 完了条件の機械チェック CLI（TypeScript）。`rules/` に完了条件を宣言的に置く | `.ccsdd/gate-checker/`（`dist/` と `rules/`） |
-| `claude/` | 製品リポジトリの AI 設定（rules / agents / skills / settings.json） | `.claude/` |
+| `claude/` | 製品リポジトリの AI 設定（rules / agents / skills） | `.claude/` |
+| `claude/settings.json`、`claude/settings.fe.json`、`claude/settings.be.json` | 雛形の種類（spec / fe / be）ごとの settings（permissions） | `.claude/settings.json` |
 | `scripts/run-stage.sh` | 製品リポジトリで段階の skill をヘッドレス起動する | `.ccsdd/scripts/run-stage.sh` |
-| `scripts/sync-core.sh`（本体は `sync-core.ts`） | core の配布物を対象リポジトリへコピーし `core.lock` を書く | 配布しない（core から実行） |
+| `scripts/sync-core.sh`（本体は `sync-core.ts`） | core の配布物を雛形の種類ごとに対象リポジトリへコピーし `core.lock` を書く | 配布しない（core から実行） |
 | `scripts/check-spec-assets.ts` | 機能と資材の対応表（`docs/spec/assets.yaml`）の検査 | 配布しない |
 | `.github/workflows/ci.yml` | lint / typecheck / test / build と、対応表の検査 | 配布しない |
 
-製品リポジトリ（spec）の配置:
+雛形の種類ごとに配るものは「配布」の節の表。
+
+製品リポジトリの配置:
 
 ```text
-<product>-spec/
-├── .claude/              AI 設定（core の claude/ のコピー）
-├── .ccsdd/               core の配布物（テンプレート、gate-checker、文書、起動スクリプト）と実行記録（runs/）
-├── core.lock             コピー元の core のコミット、コピーしたファイルと hash
+<product>-<種類>/
+├── CLAUDE.md             構成規約（fe・be だけ。雛形が持ち、core からは配らない）
+├── .claude/              AI 設定（core の claude/ のうち、その種類に配るもの）
+├── .ccsdd/               core の配布物（テンプレート、gate-checker、文書、起動スクリプト）、実行記録（runs/）、入力の取り出し先（inputs/）
+├── core.lock             雛形の種類、コピー元の core のコミット、コピーしたファイルと hash
 ├── docs/
-│   ├── 01-planning/      段階 1 の成果物
-│   └── 02-ux/            段階 2 の成果物（stories/ に .feature）
+│   ├── 01-planning/      段階 1 の成果物（spec）
+│   ├── 02-ux/            段階 2 の成果物（spec。stories/ に .feature）
+│   ├── 03-ui/            段階 3 の成果物（fe）
+│   ├── 04-api/           段階 4 の成果物（be）
+│   ├── 05-backend/       段階 5 の成果物（be）
+│   └── 06-integration/   段階 6 の成果物（fe）
 └── gates/                判定記録（gate-<段階番号>.md と gate-<段階番号>.result.json）
 ```
+
+- fe・be のアプリのコード、依存とビルド・試験の設定は雛形が持つ。置き場は構成規約
+- `.ccsdd/runs/` と `.ccsdd/inputs/` はコミットしない（雛形の `.gitignore` に入れる）
 
 ## 配布
 
 雛形（template-spec など）を作るとき、または製品リポジトリを core の新しい版に更新するときに、core のクローンで実行する。前提は Node.js 24 以上と git。
 
 ```bash
-scripts/sync-core.sh --target ../template-spec                 # HEAD の内容を配布
+scripts/sync-core.sh --target ../template-fe --type fe         # 初回は雛形の種類を指定して、HEAD の内容を配布
+scripts/sync-core.sh --target ../template-spec                 # 2 回目からは core.lock の種類で配布
 scripts/sync-core.sh --target ../todo-spec --ref <コミット|タグ>  # 版を指定
 scripts/sync-core.sh --target ../todo-spec --dry-run           # 変わるファイルの確認だけ
 scripts/sync-core.sh --target ../todo-spec --check             # 配布先と core.lock の照合だけ
 ```
 
+雛形の種類（`--type`）ごとの配布物:
+
+| 配布物 | spec | fe | be |
+|---|---|---|---|
+| `claude/rules/`、`claude/agents/reviewer.md`、`claude/skills/ccsdd-gate/`、`templates/common/`、`gate-checker/` の `dist/` と `rules/`、`docs/` の工程定義書（`ids.md`、`gates.md`、`plan-path-criteria.md`、`stages/`）、`scripts/run-stage.sh` | ○ | ○ | ○ |
+| `claude/skills/` の段階の skill | 段階 1・2 | 段階 3・6 | 段階 4・5 |
+| `claude/agents/` の工程担当の subagent | 段階 1・2 | 段階 3・6 | 段階 4・5 |
+| 成果物のテンプレート | `templates/spec/` | `templates/fe/` | `templates/be/` |
+| settings（`.claude/settings.json` に配る） | `claude/settings.json` | `claude/settings.fe.json` | `claude/settings.be.json` |
+
+- 種類の決め方
+  - skill: SKILL.md の `metadata.ccsdd-stage` の段階。複数の種類の段階を担当する skill（`ccsdd-inputs`、`ccsdd-issues`、`ccsdd-implement`）は、その種類すべてに配る。`ccsdd-stage` の無い skill があると配布は終了コード 2
+  - subagent: frontmatter の `skills` に並ぶ skill の種類の共通部分（全種類に配る skill と、core に無い skill は数えない）。`skills` に段階の skill が無ければ全種類
+  - 段階と種類の対応は `sync-core.ts` の `STAGE_TYPES`。段階 7 以降の skill と subagent は spec / fe / be に配らない
+- `--type` の指定
+  - 初回（`core.lock` が無いとき）は必須。種類を `core.lock` の `type` に記録し、2 回目からは省略できる
+  - `core.lock` の `type` と違う `--type`、未知の種類は終了コード 2。種類を変えるときは、`core.lock` の `type` を書き換えてから配り直す（他の種類の配布物は、変更が無ければ削除される）
+  - `type` の無い `core.lock`（種類で分ける前の版で配ったもの）は spec とみなす。配り直すと `type: "spec"` を書く
+- fe・be の settings は、spec の allow と deny に次を足したもの（L95）。依存の導入（`npm ci`、`npm install`）は許可しない
+  - allow: `gh label list`、`gh label create`、`gh issue reopen`、`npm run build`。fe は `npm run e2e`、`npm run generate:api`、be は `npm run contract`
+  - Edit の deny: `CLAUDE.md`、`package.json`、`package-lock.json`、`tsconfig*.json`、`biome.json`、`vite.config.*`、`vitest.config.*`、`playwright.config.*`、`.ccsdd/inputs/**`
 - 配るのは core の git の ref の内容（作業ツリーの未コミットの変更は配らない）
-- 対象リポジトリのルートに `core.lock`（core のコミット、コピーしたファイルと hash）を書く。コピーした結果は対象リポジトリでコミットする
+- 対象リポジトリのルートに `core.lock`（雛形の種類、core のコミット、コピーしたファイルと hash）を書く。コピーした結果は対象リポジトリでコミットする
 - `core.lock` の `ref` は `--ref` の値。省略時は core の現在のブランチ名（detached HEAD ならコミット）
 - core で実行権限（100755）を持つファイル（`run-stage.sh`）は、`core.lock` に `executable: true` を記録し、対象が git リポジトリなら `git add --chmod=+x` で index に 100755 で載せる（Windows の `core.filemode=false` でも落とさない）
-- `--check` は書き込まずに、配布先のファイルと `core.lock` の hash・実行権限を照合し、`core.lock` に無いファイル（`.ccsdd/runs/` と `.claude/settings.local.json` を除く）と無くなったファイルを報告する。不一致なら終了コード 1
+- `--check` は書き込まずに、配布先のファイルと `core.lock` の hash・実行権限を照合する。不一致なら終了コード 1
+  - 報告するもの: `core.lock` に無いファイル（`.ccsdd/runs/`、`.ccsdd/inputs/`、`.claude/settings.local.json` を除く）、無くなったファイル、対象が git リポジトリなら git の index に無いファイル（コミットに入らないため。配った直後は `git add` してから照合する）
+  - 種類は `core.lock` の `type` で読む。`--type` を付けると、`core.lock` の `type` との一致も確かめる（違えば終了コード 2）
 - 再実行の挙動:
 
 | 対象リポジトリのファイル | 動作 |
@@ -87,6 +124,7 @@ scripts/sync-core.sh --target ../todo-spec --check             # 配布先と co
 ```bash
 bash .ccsdd/scripts/run-stage.sh <段階番号> <小項目 ID | skill 名> [プロンプト]
 bash .ccsdd/scripts/run-stage.sh 1 1-3
+bash .ccsdd/scripts/run-stage.sh 3 3-7 "#12"            # 実装ループは 1 回の起動で 1 つの Issue
 CCSDD_DRY_RUN=1 bash .ccsdd/scripts/run-stage.sh 1 1-3   # 起動せずにコマンドを表示
 ```
 
@@ -120,7 +158,7 @@ npm run check-spec-assets   # 機能と資材の対応表を検査する
 
 - `gate-checker/src/` を変えたら `npm run build` を実行し、`dist/` も一緒にコミットする（CI が src から作り直したものとの一致を検査する）
 - 完了条件（`gate-checker/rules/`）を変えたら、テンプレート（`templates/`）、[docs/gates.md](./docs/gates.md)、フィクスチャ（`gate-checker/test/fixtures/`）を合わせて直す。テンプレートと完了条件のずれは `gate-checker/test/templates.test.ts` が検出する
-- 段階を足すときは、`gate-checker/rules/stage-<n>.json`、`templates/<リポジトリ>/`、`docs/stages/stage-<n を 2 桁>.md`、`claude/skills/` をそろえる
+- 段階を足すときは、`gate-checker/rules/stage-<n>.json`、`templates/<リポジトリ>/`、`docs/stages/stage-<n を 2 桁>.md`、`claude/skills/` をそろえる。skill の `metadata.ccsdd-stage` と、`scripts/sync-core.ts` の `STAGE_TYPES`（段階と雛形の種類の対応）で、配る種類が決まる
 - 資材（`claude/`、`templates/`、`scripts/`、`gate-checker/`、`.github/workflows/` の下のファイル）を足す・消す・移したら、[docs/spec/assets.yaml](./docs/spec/assets.yaml) を合わせて直す。振る舞いを変える変更の進め方は [docs/spec/README.md](./docs/spec/README.md) の 2 節
 - コミットメッセージは「`<type>: <要約>`」（type は docs / feat / fix / chore / test / ci）
 - core で置いた暫定の決定は [docs/decisions-local.md](./docs/decisions-local.md)

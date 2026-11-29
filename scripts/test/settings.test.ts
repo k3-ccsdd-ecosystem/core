@@ -1,4 +1,4 @@
-// claude/settings.json の Bash の allow / deny の意図を確かめる。
+// 雛形の種類ごとの settings（claude/settings.json は spec、claude/settings.<種類>.json は fe・be）の allow / deny の意図を確かめる。
 // 一致の判定は公式ドキュメント（code.claude.com/docs/en/permissions の Wildcard patterns）の規則を写したもので、
 // Claude Code そのものの判定ではない。Claude Code での挙動は、配布先で claude -p を使って確かめる。
 
@@ -8,9 +8,40 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const CORE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const settings = JSON.parse(readFileSync(join(CORE_ROOT, "claude", "settings.json"), "utf8")) as {
+interface Settings {
   permissions: { allow: string[]; deny: string[] };
+}
+const load = (file: string) =>
+  JSON.parse(readFileSync(join(CORE_ROOT, "claude", file), "utf8")) as Settings;
+const SETTINGS = {
+  spec: load("settings.json"),
+  fe: load("settings.fe.json"),
+  be: load("settings.be.json"),
 };
+const settings = SETTINGS.spec;
+
+/** fe・be の settings が spec（共通の allow と deny）に足すもの（L95） */
+const ISSUE_ALLOW = ["Bash(gh label list *)", "Bash(gh label create *)", "Bash(gh issue reopen *)"];
+const EXTRA_ALLOW = {
+  fe: [
+    ...ISSUE_ALLOW,
+    "Bash(npm run build *)",
+    "Bash(npm run e2e *)",
+    "Bash(npm run generate:api *)",
+  ],
+  be: [...ISSUE_ALLOW, "Bash(npm run build *)", "Bash(npm run contract *)"],
+};
+const EXTRA_DENY = [
+  "Edit(CLAUDE.md)",
+  "Edit(package.json)",
+  "Edit(package-lock.json)",
+  "Edit(tsconfig*.json)",
+  "Edit(biome.json)",
+  "Edit(vite.config.*)",
+  "Edit(vitest.config.*)",
+  "Edit(playwright.config.*)",
+  "Edit(.ccsdd/inputs/**)",
+];
 
 /** Bash(<pattern>) の一致: * は任意の文字列。末尾の「 *」が唯一の * なら、引数なしのコマンドにも一致する */
 function bashMatcher(rule: string): ((cmd: string) => boolean) | undefined {
@@ -27,8 +58,11 @@ function bashMatcher(rule: string): ((cmd: string) => boolean) | undefined {
 
 const matchers = (rules: string[]) =>
   rules.map(bashMatcher).filter((f): f is (cmd: string) => boolean => f !== undefined);
-const denied = (cmd: string) => matchers(settings.permissions.deny).some((f) => f(cmd));
-const allowed = (cmd: string) => matchers(settings.permissions.allow).some((f) => f(cmd));
+const deniedIn = (s: Settings, cmd: string) => matchers(s.permissions.deny).some((f) => f(cmd));
+const allowedIn = (s: Settings, cmd: string) => matchers(s.permissions.allow).some((f) => f(cmd));
+const denied = (cmd: string) => deniedIn(settings, cmd);
+const allowed = (cmd: string) => allowedIn(settings, cmd);
+const sorted = (xs: string[]) => [...xs].sort();
 
 describe("settings.json の Bash の規則", () => {
   it.each([
@@ -118,4 +152,97 @@ describe("settings.json の Bash の規則", () => {
     // ディレクトリ全体の deny は否定（!）で部分的に戻せないため、.ccsdd/** を deny しない
     expect(deny).not.toContain("Edit(.ccsdd/**)");
   });
+});
+
+describe("雛形の種類ごとの settings（L95）", () => {
+  it.each(["fe", "be"] as const)(
+    "%s は spec の allow と deny に、その種類の分だけを足したもの",
+    (type) => {
+      const { allow, deny } = SETTINGS[type].permissions;
+      expect(sorted(allow)).toEqual(sorted([...settings.permissions.allow, ...EXTRA_ALLOW[type]]));
+      expect(sorted(deny)).toEqual(sorted([...settings.permissions.deny, ...EXTRA_DENY]));
+      expect(new Set(allow).size).toBe(allow.length);
+      expect(new Set(deny).size).toBe(deny.length);
+    },
+  );
+
+  it.each(["spec", "fe", "be"] as const)("%s: 共通の deny が allow の追加で崩れない", (type) => {
+    const s = SETTINGS[type];
+    for (const cmd of [
+      "gh pr merge 1",
+      "git push -f origin stage-3",
+      "git push origin --delete issue-7",
+      "gh api -X DELETE repos/a/b",
+    ]) {
+      expect(deniedIn(s, cmd)).toBe(true);
+    }
+  });
+
+  it.each([
+    ["fe", "gh label list --search stage-3"],
+    ["fe", "gh label create stage-3 --description 段階3"],
+    ["fe", "gh issue reopen 12 --comment 'US-1-AC2 の修正点'"],
+    ["fe", "npm run build"],
+    ["fe", "npm run e2e"],
+    ["fe", "npm run generate:api"],
+    ["be", "gh label list"],
+    ["be", "gh label create stage-5"],
+    ["be", "gh issue reopen 3"],
+    ["be", "npm run build"],
+    ["be", "npm run contract"],
+    // 固定先の読み方（docs/stages/stage-03.md の 3-2、L86）と作業ブランチの取り込み（L93）は共通の allow で足りる
+    [
+      "fe",
+      "git fetch https://github.com/k3-ccsdd-ecosystem/todo-spec.git 0123456789abcdef0123456789abcdef01234567",
+    ],
+    ["fe", "git show 0123456789abcdef0123456789abcdef01234567:docs/02-ux/mvp.md"],
+    [
+      "fe",
+      "git ls-tree -r --name-only 0123456789abcdef0123456789abcdef01234567 -- docs/02-ux/stories",
+    ],
+    [
+      "be",
+      "git fetch https://github.com/k3-ccsdd-ecosystem/todo-fe.git 0123456789abcdef0123456789abcdef01234567",
+    ],
+    ["be", "git pull --ff-only origin stage-5"],
+    ["be", "git push -u origin issue-7"],
+  ] as const)("%s の allow かつ deny でない: %s", (type, cmd) => {
+    expect(deniedIn(SETTINGS[type], cmd)).toBe(false);
+    expect(allowedIn(SETTINGS[type], cmd)).toBe(true);
+  });
+
+  it.each([
+    ["fe", "npm run contract"],
+    ["be", "npm run e2e"],
+    ["be", "npm run generate:api"],
+    ["spec", "gh label create stage-3"],
+    ["spec", "gh issue reopen 1"],
+    ["spec", "npm run build"],
+  ] as const)("%s の allow に無い: %s", (type, cmd) => {
+    expect(allowedIn(SETTINGS[type], cmd)).toBe(false);
+  });
+
+  it.each(["spec", "fe", "be"] as const)(
+    "%s: 依存の導入（npm ci、npm install）を許可しない",
+    (type) => {
+      for (const cmd of ["npm ci", "npm install", "npm install left-pad", "npm i left-pad"]) {
+        expect(allowedIn(SETTINGS[type], cmd)).toBe(false);
+      }
+    },
+  );
+
+  it.each(["fe", "be"] as const)(
+    "%s: Edit の deny に、構成規約・依存とビルド・試験の設定・入力の取り出し先と、共通の配布物の保護がある",
+    (type) => {
+      const { allow, deny } = SETTINGS[type].permissions;
+      for (const rule of EXTRA_DENY) expect(deny).toContain(rule);
+      for (const dir of ["gate-checker", "templates", "docs", "scripts"]) {
+        expect(deny).toContain(`Edit(.ccsdd/${dir}/**)`);
+      }
+      // --settings .claude/settings.json で渡すと、「/」始まりのパスは .claude/ を起点にする（公式ドキュメント）ため使わない
+      expect(deny.filter((r) => /^(Read|Edit)\(\/[^/]/.test(r))).toEqual([]);
+      expect(deny).not.toContain("Edit(.ccsdd/**)");
+      expect(allow).toContain("Edit(./**)");
+    },
+  );
 });
