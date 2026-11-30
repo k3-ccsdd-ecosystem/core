@@ -75,9 +75,9 @@ const SUCCESS = JSON.stringify({
 
 /** CCSDD_DRY_RUN=1 の表示の形（--append-system-prompt の本文は別の試験で確かめる） */
 function commandLine(prompt: string, maxTurns: number): RegExp {
-  const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(
-    `^${escape(`claude -p "${prompt}" --model opus --setting-sources project --settings .claude/settings.json --output-format json --max-turns ${maxTurns} --append-system-prompt "`)}[^"]+"$`,
+    `^${escapeRe(`claude -p "${prompt}" --model opus --setting-sources project --settings .claude/settings.json --output-format json --max-turns ${maxTurns} --append-system-prompt "`)}[^"]+"$`,
   );
 }
 
