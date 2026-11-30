@@ -60,7 +60,7 @@
 
 段階 4 は fe の GATE-3 の PR がマージされてから始める。
 
-4-1 は人が行う。手順とコマンドは template-be の README の「製品リポジトリの作り方」で、段階 3 の 3-1 と同じ流れ（テンプレートからの作成、ruleset とブランチの自動削除の適用、仕上げの作業ブランチ `init/<製品>-be`、`sync-core.sh --type be`、`npm ci`、PR のマージ）。
+4-1 は人が行う。手順とコマンドは template-be の main の README の 1 節「製品リポジトリの作り方」に従う。core に関わる点は段階 3 の 3-1 と同じ（[stage-03.md](./stage-03.md) の 2 節。種類は `core.lock` の `type`（be）を使う）。
 
 4-2〜4-7 は、be リポジトリのルートで `bash .ccsdd/scripts/run-stage.sh` で skill を起動する:
 

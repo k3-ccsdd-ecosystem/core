@@ -207,7 +207,7 @@ flowchart LR
 | skill | Claude Code の skill。中項目ごとの手順 |
 | subagent | Claude Code の subagent。工程担当と品質担当 |
 | rule | Claude Code がプロジェクトの指示として読み込む規約（`.claude/rules/`） |
-| settings | Claude Code の settings（`.claude/settings.json`）の permissions |
+| settings | Claude Code の settings（`.claude/settings.json`）の permissions と、読み込む指示ファイル・auto memory の設定 |
 | 機械チェック | gate-checker と、段階ごとの完了条件の宣言 |
 | CI | GitHub Actions の workflow |
 | ruleset | GitHub の ruleset |
