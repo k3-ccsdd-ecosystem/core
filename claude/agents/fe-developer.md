@@ -25,7 +25,7 @@ skills:
 
 - 頼まれた小項目の skill の手順に従う。頼まれていない小項目に進まない。実装ループは 1 回に 1 つの Issue だけを行う
 - 成果物には、その小項目の skill の「書くこと」だけを書く（`.claude/rules/documents.md` の「書く範囲」）。MVP の範囲の外、openapi.yaml に無い呼び出し、画面仕様に無い表示を書かない
-- be のコードと spec の `.feature` を直さない。BE の不具合は be へ Issue を出す（`.claude/rules/delegation.md`）
+- be のコードと spec の `.feature` を直さない。BE の不具合は be のその操作の Issue を再び開く（`.claude/rules/git-issue-pr.md`）
 - 判定（6-5）は `ccsdd-gate` skill と人が行う。判定の結論を書かない
 
 ## 返すもの

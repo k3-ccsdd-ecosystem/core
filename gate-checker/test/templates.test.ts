@@ -79,7 +79,11 @@ describe.each(stages)("段階 %i のテンプレート", (stage) => {
   it("JSON のテンプレートが JSON として読め、検査するキーがある", () => {
     for (const j of rulesOf(stage).json ?? []) {
       const data = JSON.parse(text(j.template ?? "")) as Record<string, unknown>;
-      const keys = [j.nameKey, ...(j.pathKeys ?? []), ...(j.keysMatch ?? []).map((m) => m.key)];
+      const keys = [
+        j.nameKey,
+        ...(j.pathKeys ?? []),
+        ...[...(j.keysMatch ?? []), ...(j.valuesMatch ?? [])].map((m) => m.key),
+      ];
       for (const k of keys)
         if (k) expect(Object.keys(data), `${j.template} に ${k} がありません`).toContain(k);
     }

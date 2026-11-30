@@ -26,6 +26,8 @@ metadata:
 
 ## 手順
 
+成果物が既にあっても、現在のインプットから作り直して上書きする（`.claude/rules/documents.md` の「作り直し」）。
+
 1. 作業ブランチを用意し、段階の開始を確かめる（`git-issue-pr.md` の「段階 3〜6 の作業ブランチ」）
 2. `gh issue list --label stage-6 --state open --json number,title` で開いている Issue を確かめ、あれば報告に書く（接続の済んでいない画面の E2E は不合格になる）
 3. MVP の受け入れ条件の `.feature` を、段階 3 の入力記録の固定先から `git show <コミット>:docs/02-ux/stories/US-<n>.feature` で読む。`.feature` を変えず、作業ツリーにコピーしない
@@ -33,16 +35,16 @@ metadata:
 5. ステップの定義だけを `git add` し、`test: 6-4 E2E のステップの定義` でコミットする
 6. `npm run e2e` を実行する（雛形のコマンドが、入力記録の固定先を `.ccsdd/inputs/` に取り出し、BE と FE を起動して試験を実行する）
 7. E2E 結果を書く
-   - 「実行」: コマンド、fe の対象コミット（`git rev-parse HEAD`）、be の対象コミット（段階 6 の入力記録の be のコミット）、実行日時（今日の日付と、試験の出力の開始時刻）
+   - 「実行」: コマンド、fe の対象コミット（`git rev-parse HEAD`）、be の対象コミット（段階 6 の入力記録の be のコミット）、実行日時（`YYYY-MM-DD HH:MM`。日付は今日、時刻は試験の出力の開始時刻。出力に時刻が無ければ日付だけ。日時を表示するコマンドは allow に無いため使わない）
    - 「結果」: MVP の受け入れ条件ごとに 1 行。`E2E-<n>` を採番し（既存の行の ID を変えない）、受け入れ条件、画面（その受け入れ条件を「出所」に持つ画面仕様の画面）、結果（合格 / 不合格）
 8. 不合格の受け入れ条件を振り分ける。原因は、試験の出力と E2E の記録から確かめられた事実だけで決める
    - ステップの定義の誤り: 直して 5 からやり直す
    - FE のコード: その画面の Issue（ラベル `stage-6`、題が `SCR-<n>:` で始まる）を `gh issue reopen <番号> --comment "<不合格の受け入れ条件と、確かめた事実>"` で再び開く
-   - BE: be へ Issue を出す。本文を `.ccsdd/templates/common/issue.md` の構成で `.ccsdd/runs/issue-body-be-<受け入れ条件>.md` に書き（参照に be のリポジトリとコミット、`Refs:` に `API-<n>`）、`gh issue create --repo <be のリポジトリ> --title "API-<n>: <要約>" --label stage-5 --body-file .ccsdd/runs/issue-body-be-<受け入れ条件>.md` を実行する
+   - BE: be のその操作の Issue を再び開く（新しい Issue を作らない。be は操作ごとに 1 件の Issue を持ち、同じ ID の Issue を作らない）。`gh issue list --repo <be のリポジトリ> --label stage-5 --state all --limit 500 --json number,title,state` で題が `API-<n>:` で始まる Issue を探し、`gh issue reopen --repo <be のリポジトリ> <番号> --comment "<不合格の受け入れ条件と、確かめた事実と、be のコミット>"` を実行する。開いていればコメントは付けずに報告に書く。見つからなければ Issue を作らずに報告する
    - 原因が分からない: Issue を出さずに、確かめた事実を報告する
 9. セルフレビューし、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage 6 --subitem 6-4` の終了コード 0 を確かめる。不合格なら指摘を直して再実行する
-10. `docs/06-integration/e2e-results.md` だけを `git add` し、`docs: 6-4 E2E 結果` でコミットして、`git push -u origin stage-6` を実行する
-11. 報告する: 受け入れ条件ごとの結果、再び開いた Issue と be へ出した Issue、原因が分からなかった不合格、gate-checker の結果、次に行うこと（FE は 6-3 で直す。BE の修正がマージされたら、6-1 に理由（Issue の URL）を渡して固定先を更新し、6-4 をやり直す）
+10. `git status --porcelain -- docs/06-integration/e2e-results.md` が空なら、コミットせずに 11 へ進む（「変更なし」）。差分があれば、`docs/06-integration/e2e-results.md` だけを `git add` し、`docs: 6-4 E2E 結果` でコミットして、`git push -u origin stage-6` を実行する
+11. 報告する: 受け入れ条件ごとの結果、再び開いた fe と be の Issue、原因が分からなかった不合格、gate-checker の結果、次に行うこと（FE は 6-3 で直す。be は再び開いた Issue で 5-4 を起動して main への PR で直す。BE の修正がマージされたら、6-1 に理由（Issue の URL）を渡して固定先を更新し、6-4 をやり直す）
 
 ## セルフレビューの観点
 

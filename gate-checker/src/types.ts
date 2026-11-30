@@ -204,6 +204,11 @@ export interface JsonRule {
   pathKeys?: string[];
   /** オブジェクトのキーの集合を、表の列の値の集合とそろえる。file の {id} はファイル名（拡張子を除く） */
   keysMatch?: { key: string; file: string; section: string; column: string }[];
+  /**
+   * オブジェクトの各値（例: 状態ごとの表示データ）のキーの集合を、表の列の値とそろえる。
+   * 列の値 `<名前>[].<項目>` は、値のキー `<名前>` が配列で、各要素のキーの集合が `<名前>` の項目の集合と同じこと
+   */
+  valuesMatch?: { key: string; file: string; section: string; column: string }[];
 }
 
 /** OpenAPI の YAML。操作の x-ccsdd-id を定義、x-ccsdd-refs を参照として読む */

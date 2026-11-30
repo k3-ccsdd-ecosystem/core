@@ -3,6 +3,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { valueShape } from "../src/json.ts";
 import { runGate } from "../src/run.ts";
 import { cleanup, edit, errorCodes, gate, RULES_DIR, read, write } from "./helpers.ts";
 import {
@@ -131,11 +132,12 @@ describe("段階 3 の成果物の不合格例", () => {
     [
       "MVP の画面に画面仕様が無い",
       (r) => rmSync(join(r, SCR2)),
-      // 他の成果物の参照元、モックデータの sources と states の照合先も無くなる。SCR-2 の受け入れ条件は出所に無くなる
+      // 他の成果物の参照元、モックデータの sources、states と各状態の値の照合先も無くなる。SCR-2 の受け入れ条件は出所に無くなる
       [
         "path.unresolved",
         "path.unresolved",
         "json.keys.source",
+        "json.values.source",
         "path.unresolved",
         "path.unresolved",
         "id.file",
@@ -154,6 +156,38 @@ describe("段階 3 の成果物の不合格例", () => {
       "モックデータの states が画面仕様の状態とそろわない",
       (r) => edit(r, MOCK1, '"失敗":', '"エラー":'),
       ["json.keys.mismatch", "json.keys.mismatch"],
+    ],
+    [
+      "モックデータの状態の値がオブジェクトではない（表示データの識別名のキーが無い）",
+      (r) => edit(r, MOCK1, '"入力前": { "errorMessage": "" }', '"入力前": ["メッセージ"]'),
+      ["json.values.type"],
+    ],
+    [
+      "モックデータの状態の値に表示データの識別名が無く、画面仕様に無いキーがある",
+      (r) => edit(r, MOCK1, '"入力前": { "errorMessage": "" }', '"入力前": { "message": "" }'),
+      ["json.values.mismatch", "json.values.mismatch"],
+    ],
+    [
+      "一覧の行の並び（todos[].title）が配列ではない",
+      (r) =>
+        edit(
+          r,
+          "docs/03-ui/mock-data/SCR-2.json",
+          '"空": { "todos": [] }',
+          '"空": { "todos": {} }',
+        ),
+      ["json.values.type"],
+    ],
+    [
+      "一覧の行のキーが表示データの項目とそろわない",
+      (r) =>
+        edit(
+          r,
+          "docs/03-ui/mock-data/SCR-2.json",
+          '{ "title": "牛乳を買う" }',
+          '{ "name": "牛乳を買う" }',
+        ),
+      ["json.values.mismatch", "json.values.mismatch"],
     ],
     [
       "モックデータの screen がファイル名と違う",
@@ -361,5 +395,19 @@ describe("MVP の範囲（docs/gates.md の 7 節）", () => {
       "source.input.unknown",
       ...Array(6).fill("scope.unresolved"),
     ]);
+  });
+});
+
+describe("モックデータの値の形（json[].valuesMatch。docs/gates.md の 8 節、L110）", () => {
+  it("表示データの識別名から、状態の値のキーと行の並びのキーを作る", () => {
+    const shape = valueShape(["errorMessage", "todos[].title", "todos[].done", "count"]);
+    expect(shape.keys.sort()).toEqual(["count", "errorMessage", "todos"]);
+    expect(Object.fromEntries(shape.rows)).toEqual({ todos: ["title", "done"] });
+  });
+
+  it("項目の無い行の並び（todos[]）は、キーだけを求め、行のキーを検査しない", () => {
+    const shape = valueShape(["todos[]"]);
+    expect(shape.keys).toEqual(["todos"]);
+    expect(shape.rows.size).toBe(0);
   });
 });

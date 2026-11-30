@@ -27,8 +27,11 @@ functions:
   # F1 工程の実行
   F1-1:
     core:
-      - scripts/run-stage.sh
-      - claude/skills/*/SKILL.md # metadata.ccsdd-subitems（担当する小項目の宣言）
+      - scripts/run-stage.sh # ヘッドレス実行の通知、上限のターン数
+      - claude/skills/*/SKILL.md # metadata.ccsdd-subitems（担当する小項目の宣言）、metadata.ccsdd-max-turns
+      - claude/settings.json # claudeMdExcludes、autoMemoryEnabled（L108）
+      - claude/settings.fe.json
+      - claude/settings.be.json
   F1-2:
     core:
       - claude/skills/ccsdd-planning/SKILL.md
@@ -314,9 +317,10 @@ functions:
       - claude/skills/ccsdd-backend/SKILL.md # 5-5
       - templates/be/05-backend/api-test-results.md
       - gate-checker/rules/stage-5.json # 全 API に試験の結果、全合格（gateOnly）
+      - claude/settings.be.json # gh issue reopen の allow、試験の基盤（test/contract.ts、test/fixtures/）の Edit の deny
   F9-4:
     core:
-      - claude/settings.fe.json # npm run e2e の allow
+      - claude/settings.fe.json # npm run e2e と gh issue reopen（be の Issue を含む）の allow
       - claude/skills/ccsdd-integration/SKILL.md
       - templates/fe/06-integration/e2e-results.md
       - gate-checker/rules/stage-6.json # 全 MVP 受け入れ条件に E2E、全合格（gateOnly）
