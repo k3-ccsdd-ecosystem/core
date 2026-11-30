@@ -312,6 +312,12 @@ describe("判定でだけ行う検査（gateOnly）", () => {
       "table.cell.invalid",
     ]);
   });
+
+  it("評価結果の「モックの状態」が空欄なら、小項目 3-8 も不合格（L120）", () => {
+    const root = fe();
+    edit(root, EVAL, "| SCR-2 | 一覧あり |", "| SCR-2 |  |");
+    expect(errorCodes(sub(root, "3-8"))).toEqual(["table.cell.empty"]);
+  });
 });
 
 describe("小項目の検査（--subitem）", () => {

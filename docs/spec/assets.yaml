@@ -283,7 +283,7 @@ functions:
   F4-4:
     core:
       - claude/settings.json # permissions.deny（Edit）
-      - claude/settings.fe.json # permissions.deny（Edit）。構成規約、依存とビルド・試験の設定、.ccsdd/inputs/ も
+      - claude/settings.fe.json # permissions.deny（Edit）。構成規約、依存とビルド・試験の設定、.ccsdd/inputs/、雛形の部品（src/mock/）も
       - claude/settings.be.json # permissions.deny（Edit）。構成規約、依存とビルド・試験の設定、.ccsdd/inputs/ も
       - claude/rules/security.md
 
@@ -397,11 +397,12 @@ functions:
   # F9 製品の確認
   F9-1:
     core:
-      - claude/settings.fe.json # gh issue reopen の allow
+      - claude/settings.fe.json # gh issue reopen の allow、src/mock/ の Edit の deny
       - claude/skills/ccsdd-ui-mock/SKILL.md # 3-8
+      - claude/agents/reviewer.md # 状態の名前と Given の語、モックの状態の照合
       - templates/fe/03-ui/evaluation.md
       - claude/rules/delegation.md # 人の評価を AI が決めない
-      - gate-checker/rules/stage-3.json # 全受け入れ条件の評価、充足と解消（gateOnly）
+      - gate-checker/rules/stage-3.json # 全受け入れ条件の評価、モックの状態の列、充足と解消（gateOnly）
     template-fe:
       - src/mock/useMockState.ts # モックデータの状態の選択
       - src/mock/MockStatePicker.tsx # 評価者が状態を選ぶ欄
