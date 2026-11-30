@@ -19,7 +19,7 @@ CCSDD エコシステム自体の設計文書の索引と、エコシステム�
 | 1 | 全体構成書 | どのリポジトリが何を担い、どう配布されるか。用語の定義 | [overview.md](./overview.md) |
 | 2 | 工程定義書 | 12 段階で何を作り、どこで人が判定するか | [stages/](../stages/)、[gates.md](../gates.md)、[ids.md](../ids.md)、[plan-path-criteria.md](../plan-path-criteria.md) |
 | 3 | 機能仕様書 | エコシステムが何を保証し、どの手段で実現するか | [functions.md](./functions.md) |
-| 4 | 決定記録 | なぜそうしたか | D: 管理リポジトリの `decisions.md`、L: [decisions-local.md](../decisions-local.md)、T: [template-spec の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-spec/blob/main/docs/decisions-local.md) |
+| 4 | 決定記録 | なぜそうしたか | D: 管理リポジトリの `decisions.md`、L: [decisions-local.md](../decisions-local.md)、T: [template-spec の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-spec/blob/main/docs/decisions-local.md)、TF: [template-fe の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-fe/blob/main/docs/decisions-local.md)、TB: [template-be の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-be/blob/main/docs/decisions-local.md) |
 | 5 | 機能と資材の対応表 | どの資材がどの機能に属するか | [assets.yaml](./assets.yaml) |
 
 - 文書 3 は資材のパスとコード上の識別子を書かない。資材のパスは文書 5 だけに書く
@@ -33,7 +33,7 @@ CCSDD エコシステム自体の設計文書の索引と、エコシステム�
 | 手順 | 置き場所 | 差分 | 確かめ方 |
 |---|---|---|---|
 | 1. 変更要求 | 管理リポジトリの Issue（D17） | — | — |
-| 2. 設計 PR | core（文書 4 の D は管理リポジトリ、T は雛形） | 文書 1〜4 | 人が承認してマージする |
+| 2. 設計 PR | core（文書 4 の D は管理リポジトリ、T・TF・TB は雛形） | 文書 1〜4 | 人が承認してマージする |
 | 3. 実装 PR | 資材のあるリポジトリ | 資材と文書 5 | CI が対応表を検査する（3 節） |
 
 - 振る舞いを変えない修正（文書 1〜4 の記述が変わらない修正）は、手順 3 だけを行う
