@@ -27,6 +27,8 @@ metadata:
 
 ## 手順
 
+成果物が既にあっても、現在のインプットから作り直して上書きする（`.claude/rules/documents.md` の「作り直し」）。
+
 1. 作業ブランチを用意する: `git branch --show-current` が `stage-1` ならそのまま進む。違えば `git switch stage-1` を実行し、ブランチが無くて失敗したら `git fetch origin main` と `git switch --no-track -c stage-1 origin/main` を順に実行する（リモートの main の最新から作る）
 2. 調査範囲を決め、「調査範囲と方法」に書く（調べないものも書く）
 3. リポジトリ構造と依存関係を解析する: ディレクトリ構成、パッケージの定義ファイル（`package.json`、`pom.xml`、`go.mod` など）、CI の設定、IaC、README。調査時のコミットを「参照元」に書く
@@ -35,7 +37,7 @@ metadata:
 6. 開発の実践（ブランチ運用、レビュー、テスト、CI / CD、リリース）を、設定ファイルから読める事実で書く。対話セッションなら利用者に聞き取って書き、出所を添える。ヘッドレス実行なら、聞き取りが要る事項を報告に列挙する
 7. 「制約に当たる事実」に、読めた事実のうち制約一覧の 7 観点（認証方式、データ所在、マルチテナント、リアルタイム性、予算上限、法規、外部連携先と試験環境の有無）に当たるものを書く
 8. セルフレビューし、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --subitem 1-5` の終了コード 0（合格）と、表示された指摘が無いことを確かめる
-9. `docs/01-planning/as-is.md` だけを `git add` し、`docs: 1-5 現状調査報告` でコミットする
+9. `git status --porcelain -- docs/01-planning/as-is.md` が空なら、コミットせずに 10 へ進む（「変更なし」）。差分があれば、`docs/01-planning/as-is.md` だけを `git add` し、`docs: 1-5 現状調査報告` でコミットする
 10. 報告する: 調査範囲、聞き取りが要る事項、暫定で決めたことと理由
 
 ## 守ること
