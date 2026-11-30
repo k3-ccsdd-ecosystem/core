@@ -27,12 +27,14 @@ metadata:
 
 ## 手順
 
+成果物が既にあっても、現在のインプットから作り直して上書きする（`.claude/rules/documents.md` の「作り直し」）。
+
 1. 作業ブランチを用意する: `git branch --show-current` が `stage-1` ならそのまま進む。違えば `git switch stage-1` を実行し、ブランチが無くて失敗したら `git fetch origin main` と `git switch --no-track -c stage-1 origin/main` を順に実行する（リモートの main の最新から作る）
 2. 「開発パターン」を書く: `docs/01-planning/as-is.md` があれば「既存」、無ければ「新規」
 3. 選択基準を読み、12 段階それぞれの「適用」を選ぶ。「理由」に、当てはめた基準（「常に実施」「既定」、または縮小の条件）と根拠を書く。根拠は、企画書と制約一覧の記述のうち、条件の文言に挙がる事項の記述だけにする（「〜が無い」条件なら、その事項の記述が無いこと）。制約の ID も、その事項の CST だけを挙げる（例: 外部連携の条件には「外部連携先と試験環境の有無」の CST）
 4. 「選択の基準」に、基準の出典と、基準から外れた選択（引数で人が指示したものだけ。無ければ「なし」）を書く
 5. セルフレビューし、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --subitem 1-7` の終了コード 0（合格）を確かめる
-6. `docs/01-planning/plan-path.md` だけを `git add` し、`docs: 1-7 計画パス` でコミットする
+6. `git status --porcelain -- docs/01-planning/plan-path.md` が空なら、コミットせずに 7 へ進む（「変更なし」）。差分があれば、`docs/01-planning/plan-path.md` だけを `git add` し、`docs: 1-7 計画パス` でコミットする
 7. 報告する: 縮小・省略した段階と理由、暫定で決めたことと理由
 
 ## セルフレビューの観点

@@ -96,7 +96,8 @@ scripts/sync-core.sh --target ../todo-spec --check             # 配布先と co
   - `type` の無い `core.lock`（種類で分ける前の版で配ったもの）は spec とみなす。配り直すと `type: "spec"` を書く
 - fe・be の settings は、spec の allow と deny に次を足したもの（L95）。依存の導入（`npm ci`、`npm install`）は許可しない
   - allow: `gh label list`、`gh label create`、`gh issue reopen`、`npm run build`。fe は `npm run e2e`、`npm run generate:api`、be は `npm run contract`
-  - Edit の deny: `CLAUDE.md`、`package.json`、`package-lock.json`、`tsconfig*.json`、`biome.json`、`vite.config.*`、`vitest.config.*`、`playwright.config.*`、`.ccsdd/inputs/**`
+  - Edit の deny: `CLAUDE.md`、`package.json`、`package-lock.json`、`tsconfig*.json`、`biome.json`、`vite.config.*`、`vitest.config.*`、`playwright.config.*`、`.ccsdd/inputs/**`。fe は `scripts/**`、`src/test/**`、`src/api/schema.d.ts`、be は `scripts/**`、`test/contract.ts`、`test/fixtures/**`（検査のコマンドと試験の基盤）
+- 全種類の settings は、利用者の `~/.claude/CLAUDE.md`（リポジトリがホームの下にあると、上位のディレクトリの `.claude/CLAUDE.md` として読まれる）と auto memory を読まない設定（`claudeMdExcludes: ["**/.claude/CLAUDE.md"]`、`autoMemoryEnabled: false`）を持つ（L108）
 - 配るのは core の git の ref の内容（作業ツリーの未コミットの変更は配らない）
 - 対象リポジトリのルートに `core.lock`（雛形の種類、core のコミット、コピーしたファイルと hash）を書く。コピーした結果は対象リポジトリでコミットする
 - `core.lock` の `ref` は `--ref` の値。省略時は core の現在のブランチ名（detached HEAD ならコミット）
@@ -128,7 +129,9 @@ bash .ccsdd/scripts/run-stage.sh 3 3-7 "#12"            # 実装ループは 1 �
 CCSDD_DRY_RUN=1 bash .ccsdd/scripts/run-stage.sh 1 1-3   # 起動せずにコマンドを表示
 ```
 
-- 実行するコマンド: `claude -p "/<skill> <小項目 ID> <プロンプト>" --model opus --setting-sources project --settings .claude/settings.json --output-format json --max-turns 50`（`CCSDD_MODEL`、`CCSDD_MAX_TURNS` で変更できる）
+- 実行するコマンド: `claude -p "/<skill> <小項目 ID> <プロンプト>" --model opus --setting-sources project --settings .claude/settings.json --output-format json --max-turns 50 --append-system-prompt "<ヘッドレス実行の通知>"`（`CCSDD_MODEL`、`CCSDD_MAX_TURNS` で変更できる）
+  - `--max-turns` の既定は、skill の SKILL.md に `metadata.ccsdd-max-turns` があればその値（実装ループの `ccsdd-implement` は 120）、無ければ 50（L30）
+  - ヘッドレス実行であること（人に質問できない、止まるときは理由を報告する）は、skill の引数に混ぜずにシステムプロンプトへの追記で伝える（L109）
 - 結果 JSON を `.ccsdd/runs/<日時>-<段階>-<小項目 ID>.json` に保存し、`permission_denials`（件数と内容）と `total_cost_usd`（参考値）を要約して表示する。`.ccsdd/runs/` はコミットしない（雛形の `.gitignore` に入れる）
 - claude が成功し、小項目が成果物の小項目なら、`gate-check --stage <n> --subitem <小項目 ID>` で小項目の機械チェックを行い、結果を表示する
 

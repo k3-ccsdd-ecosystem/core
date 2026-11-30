@@ -26,6 +26,8 @@ metadata:
 
 ## 手順
 
+成果物が既にあっても、現在のインプットから作り直して上書きする（`.claude/rules/documents.md` の「作り直し」）。
+
 1. 作業ブランチを用意する: `git branch --show-current` が `stage-1` ならそのまま進む。違えば `git switch stage-1` を実行し、ブランチが無くて失敗したら `git fetch origin main` と `git switch --no-track -c stage-1 origin/main` を順に実行する（リモートの main の最新から作る）
 2. 「参照元」に、外部条件を受け取った日（受領日）と、受け取った値を観点ごとに書く。値は語句・句読点を変えずに写す
 3. テンプレートの 7 観点（CST-1〜CST-7）を 1 行ずつ埋める
@@ -35,7 +37,7 @@ metadata:
 4. 与件に 7 観点の外の制約があるときだけ、CST-8 から行を足す
 5. 企画書のスコープと矛盾する与件があれば、成果物を直さずに報告に書く
 6. セルフレビューし、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --subitem 1-6` の終了コード 0（合格）を確かめる
-7. `docs/01-planning/constraints.md` だけを `git add` し、`docs: 1-6 制約一覧` でコミットする
+7. `git status --porcelain -- docs/01-planning/constraints.md` が空なら、コミットせずに 8 へ進む（「変更なし」）。差分があれば、`docs/01-planning/constraints.md` だけを `git add` し、`docs: 1-6 制約一覧` でコミットする
 8. 報告する: 与件が無かった観点、企画書と矛盾する与件、暫定で決めたことと理由
 
 ## セルフレビューの観点
