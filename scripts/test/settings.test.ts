@@ -9,6 +9,8 @@ import { describe, expect, it } from "vitest";
 
 const CORE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 interface Settings {
+  claudeMdExcludes?: string[];
+  autoMemoryEnabled?: boolean;
   permissions: { allow: string[]; deny: string[] };
 }
 const load = (file: string) =>
@@ -31,7 +33,8 @@ const EXTRA_ALLOW = {
   ],
   be: [...ISSUE_ALLOW, "Bash(npm run build *)", "Bash(npm run contract *)"],
 };
-const EXTRA_DENY = [
+/** fe・be に共通の Edit の deny: 構成規約、依存とビルド・試験の設定、入力の取り出し先 */
+const CONFIG_DENY = [
   "Edit(CLAUDE.md)",
   "Edit(package.json)",
   "Edit(package-lock.json)",
@@ -42,6 +45,11 @@ const EXTRA_DENY = [
   "Edit(playwright.config.*)",
   "Edit(.ccsdd/inputs/**)",
 ];
+/** 種類ごとの Edit の deny: 検査のコマンドと試験の基盤（雛形の構成規約の「雛形が持つファイル」） */
+const EXTRA_DENY = {
+  fe: [...CONFIG_DENY, "Edit(scripts/**)", "Edit(src/test/**)", "Edit(src/api/schema.d.ts)"],
+  be: [...CONFIG_DENY, "Edit(scripts/**)", "Edit(test/contract.ts)", "Edit(test/fixtures/**)"],
+};
 
 /** Bash(<pattern>) の一致: * は任意の文字列。末尾の「 *」が唯一の * なら、引数なしのコマンドにも一致する */
 function bashMatcher(rule: string): ((cmd: string) => boolean) | undefined {
@@ -63,6 +71,41 @@ const allowedIn = (s: Settings, cmd: string) => matchers(s.permissions.allow).so
 const denied = (cmd: string) => deniedIn(settings, cmd);
 const allowed = (cmd: string) => allowedIn(settings, cmd);
 const sorted = (xs: string[]) => [...xs].sort();
+
+/**
+ * deny の Edit(<pattern>) が、リポジトリのルートで起動したときのルートからの相対パスに一致するか。
+ * 公式ドキュメント（permissions の「How path patterns match」）の規則を写したもの:
+ * ファイル名だけのパターンはどの深さにも一致し、ディレクトリ名 1 つの `<名前>/**` は deny ではどの深さの同名のディレクトリにも一致し、
+ * それ以外の相対のパターンは起動したディレクトリからのパスに一致する。`//`・`~/` で始まるパターンはリポジトリの中のパスに当てない
+ */
+function editDenyMatcher(rule: string): ((path: string) => boolean) | undefined {
+  const m = /^Edit\((.*)\)$/.exec(rule);
+  if (!m) return undefined;
+  const pattern = (m[1] ?? "").replace(/^\.\//, "");
+  if (pattern.startsWith("//") || pattern.startsWith("~/")) return () => false;
+  const glob = (g: string) =>
+    new RegExp(
+      `^${g
+        .split("**")
+        .map((p) => p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*"))
+        .join(".*")}$`,
+    );
+  if (!pattern.includes("/")) {
+    const re = glob(pattern);
+    return (path) => re.test(path.split("/").pop() ?? "");
+  }
+  const dir = /^([^/*]+)\/\*\*$/.exec(pattern);
+  if (dir)
+    return (path) =>
+      path
+        .split("/")
+        .slice(0, -1)
+        .includes(dir[1] ?? "");
+  const re = glob(pattern);
+  return (path) => re.test(path);
+}
+const editDeniedIn = (s: Settings, path: string) =>
+  s.permissions.deny.map(editDenyMatcher).some((f) => f?.(path) === true);
 
 describe("settings.json の Bash の規則", () => {
   it.each([
@@ -160,7 +203,7 @@ describe("雛形の種類ごとの settings（L95）", () => {
     (type) => {
       const { allow, deny } = SETTINGS[type].permissions;
       expect(sorted(allow)).toEqual(sorted([...settings.permissions.allow, ...EXTRA_ALLOW[type]]));
-      expect(sorted(deny)).toEqual(sorted([...settings.permissions.deny, ...EXTRA_DENY]));
+      expect(sorted(deny)).toEqual(sorted([...settings.permissions.deny, ...EXTRA_DENY[type]]));
       expect(new Set(allow).size).toBe(allow.length);
       expect(new Set(deny).size).toBe(deny.length);
     },
@@ -235,7 +278,7 @@ describe("雛形の種類ごとの settings（L95）", () => {
     "%s: Edit の deny に、構成規約・依存とビルド・試験の設定・入力の取り出し先と、共通の配布物の保護がある",
     (type) => {
       const { allow, deny } = SETTINGS[type].permissions;
-      for (const rule of EXTRA_DENY) expect(deny).toContain(rule);
+      for (const rule of EXTRA_DENY[type]) expect(deny).toContain(rule);
       for (const dir of ["gate-checker", "templates", "docs", "scripts"]) {
         expect(deny).toContain(`Edit(.ccsdd/${dir}/**)`);
       }
@@ -243,6 +286,69 @@ describe("雛形の種類ごとの settings（L95）", () => {
       expect(deny.filter((r) => /^(Read|Edit)\(\/[^/]/.test(r))).toEqual([]);
       expect(deny).not.toContain("Edit(.ccsdd/**)");
       expect(allow).toContain("Edit(./**)");
+    },
+  );
+
+  it.each([
+    // 雛形が持つファイル（構成規約の「雛形と core が持つファイル」）は編集できない
+    ["fe", "scripts/e2e.ts", true],
+    ["fe", "scripts/generate-api.ts", true],
+    ["fe", "src/test/setup.ts", true],
+    ["fe", "src/api/schema.d.ts", true],
+    ["fe", "CLAUDE.md", true],
+    ["fe", "vite.config.ts", true],
+    ["be", "scripts/contract.ts", true],
+    ["be", "test/contract.ts", true],
+    ["be", "test/fixtures/openapi.yaml", true],
+    ["be", "tsconfig.build.json", true],
+    // 実装ループと試験の小項目が書くファイルは編集できる
+    ["fe", "src/screens/SCR-1.tsx", false],
+    ["fe", "src/screens/SCR-1.test.tsx", false],
+    ["fe", "src/components/TodoList.tsx", false],
+    ["fe", "src/api/client.ts", false],
+    ["fe", "src/App.tsx", false],
+    ["fe", "e2e/steps/US-1.ts", false],
+    ["be", "src/routes/tasks.ts", false],
+    ["be", "src/app.ts", false],
+    ["be", "test/api/API-1.test.ts", false],
+    ["be", "migrations/0001-tasks.sql", false],
+  ] as const)("%s: Edit(%s) の deny は %s", (type, path, expected) => {
+    expect(editDeniedIn(SETTINGS[type], path)).toBe(expected);
+  });
+});
+
+describe("指示ファイルの範囲（L108）", () => {
+  it.each(["spec", "fe", "be"] as const)(
+    "%s: 上位のディレクトリの .claude/CLAUDE.md（ホームの下のリポジトリでの ~/.claude/CLAUDE.md）を除き、auto memory を止める",
+    (type) => {
+      expect(SETTINGS[type].claudeMdExcludes).toEqual(["**/.claude/CLAUDE.md"]);
+      expect(SETTINGS[type].autoMemoryEnabled).toBe(false);
+    },
+  );
+
+  it("claudeMdExcludes はルートの CLAUDE.md と .claude/rules/ に一致しない（構成規約と rule は読まれ続ける）", () => {
+    const glob = settings.claudeMdExcludes?.[0] ?? "";
+    // 絶対パスの glob（** は 0 個以上のディレクトリ、* は 1 段の中）
+    const re = new RegExp(
+      `^${glob
+        .split("**/")
+        .map((p) => p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*"))
+        .join("(?:.*/)?")}$`,
+    );
+    expect(re.test("C:/Users/u/.claude/CLAUDE.md")).toBe(true);
+    expect(re.test("/home/u/.claude/CLAUDE.md")).toBe(true);
+    expect(re.test("C:/Users/u/repos/todo-fe/CLAUDE.md")).toBe(false);
+    expect(re.test("C:/Users/u/repos/todo-fe/.claude/rules/commands.md")).toBe(false);
+  });
+
+  it.each(["spec", "fe", "be"] as const)(
+    "%s: 自リポジトリの名前を gh repo view --json で読める（ほかの gh repo の操作は許可しない）",
+    (type) => {
+      const s = SETTINGS[type];
+      expect(allowedIn(s, "gh repo view --json nameWithOwner")).toBe(true);
+      expect(allowedIn(s, "gh repo view --web")).toBe(false);
+      expect(allowedIn(s, "gh repo edit --visibility private")).toBe(false);
+      expect(deniedIn(s, "gh repo delete k3-ccsdd-ecosystem/todo-fe")).toBe(true);
     },
   );
 });
