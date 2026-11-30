@@ -93,6 +93,31 @@ functions:
       - claude/agents/reviewer.md # コードのレビュー
       - templates/common/pr.md
       - claude/rules/git-issue-pr.md
+    template-fe:
+      - CLAUDE.md # 構成規約
+      - package.json # 依存と、lint・typecheck・test・build・generate:api のコマンド
+      - package-lock.json
+      - tsconfig.json
+      - biome.json
+      - vite.config.ts # ビルドと単体試験の設定
+      - src/test/setup.ts # 単体試験の設定
+      - scripts/generate-api.ts # npm run generate:api（API クライアントの生成）
+      - scripts/inputs.ts # 入力記録と取り出し先の読み方
+      - scripts/run-bin.ts # --export-inputs の実行
+      - .github/workflows/ci.yml # job code-check
+      - .github/workflows/pr-body.yml # PR 本文の検査
+      - .github/workflows/close-issues.yml # マージの後の Issue のクローズ
+    template-be:
+      - CLAUDE.md # 構成規約
+      - package.json # 依存と、lint・typecheck・test・build のコマンド
+      - package-lock.json
+      - tsconfig.json
+      - tsconfig.build.json
+      - biome.json
+      - vitest.config.ts # 単体試験と API の試験の設定
+      - .github/workflows/ci.yml # job code-check
+      - .github/workflows/pr-body.yml # PR 本文の検査
+      - .github/workflows/close-issues.yml # マージの後の Issue のクローズ
 
   # F2 成果物の統制
   F2-1:
@@ -145,6 +170,10 @@ functions:
       - gate-checker/src/inputs.ts # 入力記録の検査、固定先の取得、更新の検知、取り出し
       - gate-checker/src/git.ts
       - gate-checker/rules/stage-*.json # inputs、definitions[].from
+    template-fe:
+      - .gitignore # .ccsdd/inputs/
+    template-be:
+      - .gitignore # .ccsdd/inputs/
   F2-5:
     core:
       - claude/rules/git-issue-pr.md
@@ -154,6 +183,10 @@ functions:
       - templates/common/issue.md
       - templates/common/pr.md
       - gate-checker/src/pr-body.ts # --pr-body、--issue
+    template-fe:
+      - .github/workflows/pr-body.yml
+    template-be:
+      - .github/workflows/pr-body.yml
 
   # F3 判定
   F3-1:
@@ -198,6 +231,12 @@ functions:
     template-spec:
       - .github/workflows/ci.yml # job gate-check
       - .github/rulesets/main.json # required_status_checks
+    template-fe:
+      - .github/workflows/ci.yml # job gate-check、stage-issues
+      - .github/rulesets/main.json # required_status_checks
+    template-be:
+      - .github/workflows/ci.yml # job gate-check、stage-issues
+      - .github/rulesets/main.json # required_status_checks
   F3-6:
     core:
       - gate-checker/src/run.ts # decisionsRequiringPass
@@ -222,6 +261,12 @@ functions:
     template-spec:
       - .github/rulesets/main.json
       - .github/rulesets/stage.json
+    template-fe:
+      - .github/rulesets/main.json
+      - .github/rulesets/stage.json
+    template-be:
+      - .github/rulesets/main.json
+      - .github/rulesets/stage.json
   F4-3:
     core:
       - claude/settings.json # permissions.deny（Read）
@@ -230,6 +275,10 @@ functions:
       - claude/rules/security.md
     template-spec:
       - .gitignore
+    template-fe:
+      - .gitignore # .env 系、.claude/settings.local.json
+    template-be:
+      - .gitignore # .env 系、.claude/settings.local.json
   F4-4:
     core:
       - claude/settings.json # permissions.deny（Edit）
@@ -248,11 +297,23 @@ functions:
     template-spec:
       - core.lock
       - .gitattributes
+    template-fe:
+      - core.lock
+      - .gitattributes
+    template-be:
+      - core.lock
+      - .gitattributes
   F5-3:
     core:
       - scripts/sync-core.ts # --check
     template-spec:
       - .github/workflows/ci.yml # job core-lock
+      - .github/rulesets/main.json # required_status_checks
+    template-fe:
+      - .github/workflows/ci.yml # job core-lock（--type fe）
+      - .github/rulesets/main.json # required_status_checks
+    template-be:
+      - .github/workflows/ci.yml # job core-lock（--type be）
       - .github/rulesets/main.json # required_status_checks
   F5-4:
     core:
@@ -267,15 +328,44 @@ functions:
       - gates/.gitkeep
       - .github/workflows/ci.yml
       - .github/rulesets/
+    template-fe:
+      - README.md # 1 節「製品リポジトリの作り方」
+      - docs/03-ui/screens/.gitkeep
+      - docs/03-ui/mock-data/.gitkeep
+      - docs/06-integration/.gitkeep
+      - gates/.gitkeep
+      - .github/workflows/
+      - .github/rulesets/
+    template-be:
+      - README.md # 1 節「製品リポジトリの作り方」
+      - docs/04-api/.gitkeep
+      - docs/05-backend/.gitkeep
+      - gates/.gitkeep
+      - .github/workflows/
+      - .github/rulesets/
   F6-2:
     template-spec:
       - .github/rulesets/main.json
       - .github/rulesets/stage.json
       - README.md # 1 節の ruleset の適用
+    template-fe:
+      - .github/rulesets/main.json
+      - .github/rulesets/stage.json # stage-* と issue-*
+      - README.md # 1 節の ruleset の適用
+    template-be:
+      - .github/rulesets/main.json
+      - .github/rulesets/stage.json # stage-* と issue-*
+      - README.md # 1 節の ruleset の適用
   F6-3:
     core:
       - claude/rules/git-issue-pr.md
     template-spec:
+      - README.md # 1 節の delete_branch_on_merge の適用
+      - .github/rulesets/stage.json
+    template-fe:
+      - README.md # 1 節の delete_branch_on_merge の適用
+      - .github/rulesets/stage.json
+    template-be:
       - README.md # 1 節の delete_branch_on_merge の適用
       - .github/rulesets/stage.json
 
@@ -284,6 +374,10 @@ functions:
     core:
       - scripts/run-stage.sh
     template-spec:
+      - .gitignore # .ccsdd/runs/
+    template-fe:
+      - .gitignore # .ccsdd/runs/
+    template-be:
       - .gitignore # .ccsdd/runs/
 
   # F8 エコシステムの変更の検証
@@ -304,6 +398,9 @@ functions:
       - templates/fe/03-ui/evaluation.md
       - claude/rules/delegation.md # 人の評価を AI が決めない
       - gate-checker/rules/stage-3.json # 全受け入れ条件の評価、充足と解消（gateOnly）
+    template-fe:
+      - src/mock/useMockState.ts # モックデータの状態の選択
+      - src/mock/MockStatePicker.tsx # 評価者が状態を選ぶ欄
   F9-2:
     core:
       - claude/settings.be.json # npm run contract の allow
@@ -312,12 +409,23 @@ functions:
       - templates/be/04-api/openapi.yaml
       - gate-checker/rules/stage-4.json # 全データ要求に API、対応表と openapi.yaml の一致
       - gate-checker/src/openapi.ts
+    template-be:
+      - .github/workflows/ci.yml # job contract
+      - package.json # contract・mock のコマンドと、@redocly/cli、@scalar/mock-server
+      - scripts/contract.ts # npm run contract
+      - scripts/mock.ts # モックサーバの起動
+      - scripts/mock-server.ts # npm run mock（BE と同じポート）
+      - scripts/run-bin.ts # redocly の実行
   F9-3:
     core:
       - claude/skills/ccsdd-backend/SKILL.md # 5-5
       - templates/be/05-backend/api-test-results.md
       - gate-checker/rules/stage-5.json # 全 API に試験の結果、全合格（gateOnly）
       - claude/settings.be.json # gh issue reopen の allow、試験の基盤（test/contract.ts、test/fixtures/）の Edit の deny
+    template-be:
+      - .github/workflows/ci.yml # job code-check（npm test が API の試験を含む）
+      - test/contract.ts # contractErrors（応答と契約の照合）
+      - vitest.config.ts # test/ の試験を含む
   F9-4:
     core:
       - claude/settings.fe.json # npm run e2e と gh issue reopen（be の Issue を含む）の allow
@@ -325,3 +433,22 @@ functions:
       - templates/fe/06-integration/e2e-results.md
       - gate-checker/rules/stage-6.json # 全 MVP 受け入れ条件に E2E、全合格（gateOnly）
       - gate-checker/src/inputs.ts # --export-inputs
+    template-fe:
+      - .github/workflows/ci.yml # job e2e
+      - package.json # e2e のコマンドと、@playwright/test、playwright-bdd
+      - playwright.config.ts # BE と FE の起動、1 ワーカー
+      - scripts/e2e.ts # npm run e2e
+      - scripts/inputs.ts # 取り出した .feature と be の場所
+      - scripts/run-bin.ts # --export-inputs、bddgen、playwright の実行
+      - vite.config.ts # 開発サーバのポート（strictPort）
+      - src/config.ts # VITE_API_BASE_URL
+      - src/env.d.ts
+      - README.md # 1 節のブラウザの導入
+    template-be:
+      - .github/workflows/ci.yml # job be-start
+      - package.json # start のコマンド
+      - src/server.ts # 起動
+      - src/config.ts # PORT、CORS_ORIGIN、DATABASE_PATH
+      - src/app.ts # CORS
+      - src/routes/health.ts # GET /health
+      - src/db.ts # node:sqlite（ミドルウェアを要らない）
