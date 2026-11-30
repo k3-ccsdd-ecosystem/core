@@ -47,7 +47,7 @@
 | 3-5 | `common/issue.md` | `ccsdd-issues` | ui-designer | —（判定の PR の CI が段階の Issue の完了を検査する） |
 | 3-6 | `fe/03-ui/mock-data/SCR-n.json` | `ccsdd-ui-mock` | ui-designer | JSON の構文、ファイル名と画面、全状態の値、全 MVP 画面にモックデータ |
 | 3-7 | `common/pr.md` | `ccsdd-implement` | ui-designer | —（実装の PR ごとに CI がコードと PR の本文を検査する） |
-| 3-8 | `fe/03-ui/evaluation.md` | `ccsdd-ui-mock` | ui-designer | 必須節、評価者・日付・対象コミット、全 MVP 受け入れ条件に結果、モックの状態の名前、結果と修正点の状態の値 |
+| 3-8 | `fe/03-ui/evaluation.md` | `ccsdd-ui-mock` | ui-designer | 必須節、評価者・日付・対象コミット、全 MVP 受け入れ条件に結果、モックの状態の列、結果と修正点の状態の値 |
 | 3-9 | `fe/03-ui/data-requirements.md` | `ccsdd-ui-mock` | ui-designer | 必須節、表、種別の値、出所、全 MVP 画面にデータ要求、`DRQ` の形式・重複・参照 |
 | 3-10 | `common/gate.md` | `ccsdd-gate` | reviewer | 段階 3 の完了条件のすべて（MVP の全受け入れ条件の充足、修正点の解消を含む）。CI では判定記録、コードの検査、段階の Issue の完了も |
 
