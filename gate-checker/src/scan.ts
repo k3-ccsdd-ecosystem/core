@@ -71,7 +71,7 @@ export interface IdScan {
   definitions: Definition[];
   /** 入力記録の固定先の定義 */
   fixedDefinitions: Definition[];
-  /** 固定先の文書で参照されている ID（解決したとみなす。docs/gates.md の 7 節） */
+  /** 固定先の文書で参照されている ID（解決したとみなす。docs/gates.md の「他リポジトリの ID」） */
   fixedReferences: Set<string>;
   /** 読んだ Markdown（ファイル、または固定先のラベル） */
   docs: Map<string, MarkdownDoc>;

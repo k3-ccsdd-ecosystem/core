@@ -25,7 +25,7 @@ import type {
   TableRule,
 } from "./types.js";
 
-/** 参照元に他リポジトリの成果物を書く形「（入力）<入力の名前>」（docs/gates.md の 7 節） */
+/** 参照元に他リポジトリの成果物を書く形「（入力）<入力の名前>」（docs/gates.md の「入力記録」） */
 export const INPUT_SOURCE = "（入力）";
 
 /** 成果物の検査の前提 */

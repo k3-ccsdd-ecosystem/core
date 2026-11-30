@@ -23,7 +23,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - name: 機能と資材の対応表が機能仕様書と core のファイルに一致する
-        # 検査の内容は docs/spec/README.md の 3 節
+        # 検査の内容は docs/spec/functions.md の F8-2（機能と資材の対応の検査）
         run: npm run check-spec-assets
       - name: dist が src から作り直したものと一致する
         run: |

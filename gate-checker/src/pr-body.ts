@@ -1,4 +1,4 @@
-// 実装の PR の本文の検査（docs/gates.md の 4 節）: Refs: の行、ID の形式と解決、Issue の Refs: の継承、Closes #<番号>。
+// 実装の PR の本文の検査（docs/gates.md の「実装の PR の本文の検査」）: Refs: の行、ID の形式と解決、Issue の Refs: の継承、Closes #<番号>。
 
 import { finalize } from "./artifacts.js";
 import type { IdClassifier } from "./ids.js";

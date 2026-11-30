@@ -1,4 +1,4 @@
-// 実装の PR の本文の検査（--pr-body、--issue。docs/gates.md の 4 節、docs/ids.md の 4 節）。
+// 実装の PR の本文の検査（--pr-body、--issue。docs/gates.md の「実装の PR の本文の検査」、docs/ids.md の「Issue・PR・コミットでの書き方」）。
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { main } from "../src/cli.ts";

@@ -12,9 +12,9 @@ metadata:
 ## 入力
 
 - 引数: `$ARGUMENTS`。最初の語は小項目 ID（`6-4`）、残りが補足
-- 対応表と書く範囲: `.ccsdd/docs/stages/stage-06.md`。完了条件: `.ccsdd/docs/gates.md` の 7・11 節
+- 対応表と書く範囲: `.ccsdd/docs/stages/stage-06.md`。完了条件: `.ccsdd/docs/gates.md` の「段階 3〜6 に共通の検査」と「段階 6 の完了条件」
 - インプット: 接続済み FE（作業ブランチ）、段階 6 の入力記録 `docs/06-integration/inputs.md`（be の 5-4 実装済みコードと 4-5 openapi.yaml）、段階 3 の入力記録 `docs/03-ui/inputs.md` の 2-2 ストーリー群（`.feature`。固定し直さない）、`docs/03-ui/screens/`
-- MVP の範囲: 段階 3 と同じ（`gates.md` の 7 節）。範囲の外の受け入れ条件を試験しない
+- MVP の範囲: 段階 3 と同じ（`gates.md` の「MVP の範囲」）。範囲の外の受け入れ条件を試験しない
 - 構成規約: ルートの `CLAUDE.md`（ステップの定義の置き場と書き方）
 - テンプレート: `.ccsdd/templates/fe/06-integration/e2e-results.md` → 出力: `docs/06-integration/e2e-results.md` と、E2E のステップの定義（置き場は構成規約）
 - 守る規約: `.claude/rules/`（特に documents.md、commands.md、ids.md、git-issue-pr.md）。書く範囲の共通の原則は documents.md の「書く範囲」

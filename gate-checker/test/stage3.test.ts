@@ -1,4 +1,4 @@
-// 段階 3（GATE-3 モック承認）の完了条件（docs/gates.md の 7・8 節）。固定先は試験の中で作るローカルの git リポジトリ。
+// 段階 3（GATE-3 モック承認）の完了条件（docs/gates.md の「段階 3〜6 に共通の検査」と「段階 3 の完了条件」）。固定先は試験の中で作るローカルの git リポジトリ。
 
 import { rmSync } from "node:fs";
 import { join } from "node:path";
@@ -360,7 +360,7 @@ describe("小項目の検査（--subitem）", () => {
   });
 });
 
-describe("MVP の範囲（docs/gates.md の 7 節）", () => {
+describe("MVP の範囲（docs/gates.md の「MVP の範囲」）", () => {
   it("MVP に含まないストーリーの画面と受け入れ条件は、網羅の検査の対象外", () => {
     // spec の MVP スライスで US-2、US-3 を「含まない」にしたコミットを固定する（SCR-2 は MVP の画面でなくなる）
     const commit = variantCommit(remotes, REPOS.spec, {
@@ -398,7 +398,7 @@ describe("MVP の範囲（docs/gates.md の 7 節）", () => {
   });
 });
 
-describe("モックデータの値の形（json[].valuesMatch。docs/gates.md の 8 節、L110）", () => {
+describe("モックデータの値の形（json[].valuesMatch。docs/gates.md の「段階 3 の完了条件」、L110）", () => {
   it("表示データの識別名から、状態の値のキーと行の並びのキーを作る", () => {
     const shape = valueShape(["errorMessage", "todos[].title", "todos[].done", "count"]);
     expect(shape.keys.sort()).toEqual(["count", "errorMessage", "todos"]);

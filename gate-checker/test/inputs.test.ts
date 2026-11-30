@@ -1,4 +1,4 @@
-// 入力記録の検査、固定先の取得と更新の検知、取り出し（docs/gates.md の 4・7 節）。
+// 入力記録の検査、固定先の取得と更新の検知、取り出し（docs/gates.md の「入力記録」、docs/gate-checker.md の「固定先の取得と取り出し」）。
 
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";

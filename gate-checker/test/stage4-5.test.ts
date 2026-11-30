@@ -1,4 +1,4 @@
-// 段階 4（GATE-4 契約承認）と段階 5（GATE-5 BE 完了）の完了条件（docs/gates.md の 9・10 節）。
+// 段階 4（GATE-4 契約承認）と段階 5（GATE-5 BE 完了）の完了条件（docs/gates.md の「段階 4 の完了条件」と「段階 5 の完了条件」）。
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { runGate } from "../src/run.ts";
