@@ -45,9 +45,15 @@ const CONFIG_DENY = [
   "Edit(playwright.config.*)",
   "Edit(.ccsdd/inputs/**)",
 ];
-/** 種類ごとの Edit の deny: 検査のコマンドと試験の基盤（雛形の構成規約の「雛形が持つファイル」） */
+/** 種類ごとの Edit の deny: 検査のコマンド、試験の基盤、雛形の部品（雛形の構成規約の「雛形が持つファイル」） */
 const EXTRA_DENY = {
-  fe: [...CONFIG_DENY, "Edit(scripts/**)", "Edit(src/test/**)", "Edit(src/api/schema.d.ts)"],
+  fe: [
+    ...CONFIG_DENY,
+    "Edit(scripts/**)",
+    "Edit(src/test/**)",
+    "Edit(src/api/schema.d.ts)",
+    "Edit(src/mock/**)",
+  ],
   be: [...CONFIG_DENY, "Edit(scripts/**)", "Edit(test/contract.ts)", "Edit(test/fixtures/**)"],
 };
 
@@ -295,6 +301,8 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["fe", "scripts/generate-api.ts", true],
     ["fe", "src/test/setup.ts", true],
     ["fe", "src/api/schema.d.ts", true],
+    ["fe", "src/mock/useMockState.ts", true],
+    ["fe", "src/mock/MockStatePicker.tsx", true],
     ["fe", "CLAUDE.md", true],
     ["fe", "vite.config.ts", true],
     ["be", "scripts/contract.ts", true],

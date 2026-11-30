@@ -128,7 +128,8 @@
       "Edit(.ccsdd/inputs/**)",
       "Edit(scripts/**)",
       "Edit(src/test/**)",
-      "Edit(src/api/schema.d.ts)"
+      "Edit(src/api/schema.d.ts)",
+      "Edit(src/mock/**)"
     ]
   }
 }
