@@ -73,6 +73,14 @@ const SUCCESS = JSON.stringify({
   permission_denials: [],
 });
 
+/** CCSDD_DRY_RUN=1 の表示の形（--append-system-prompt の本文は別の試験で確かめる） */
+function commandLine(prompt: string, maxTurns: number): RegExp {
+  const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(
+    `^${escape(`claude -p "${prompt}" --model opus --setting-sources project --settings .claude/settings.json --output-format json --max-turns ${maxTurns} --append-system-prompt "`)}[^"]+"$`,
+  );
+}
+
 function runStage(args: string[], env: Record<string, string> = {}) {
   const r = spawnSync("bash", [".ccsdd/scripts/run-stage.sh", ...args], {
     cwd: repo,
@@ -93,8 +101,34 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
   ])("小項目 %s は %s で起動する", (subitem, skill) => {
     const r = runStage(["1", subitem]);
     expect(r.status).toBe(0);
-    expect(r.out).toBe(
-      `claude -p "/${skill} ${subitem}" --model opus --setting-sources project --settings .claude/settings.json --output-format json --max-turns 50`,
+    expect(r.out).toMatch(commandLine(`/${skill} ${subitem}`, 50));
+  });
+
+  it("ヘッドレス実行であることを、skill の引数に混ぜずにシステムプロンプトへの追記で伝える（L109）", () => {
+    const r = runStage(["3", "3-4"]);
+    expect(r.out).toMatch(commandLine("/ccsdd-ui-mock 3-4", 50));
+    const appended = /--append-system-prompt "(.*)"$/.exec(r.out)?.[1] ?? "";
+    expect(appended).toContain("ヘッドレス実行");
+    expect(appended).toContain("人に質問できず");
+    expect(appended).toContain("止めた理由");
+  });
+
+  it.each([
+    ["3", "3-7"],
+    ["5", "5-4"],
+    ["6", "6-3"],
+  ])(
+    "実装ループ（段階 %s の %s）の上限のターン数は ccsdd-implement の metadata の 120（L30）",
+    (stage, subitem) => {
+      expect(runStage([stage, subitem]).out).toMatch(
+        commandLine(`/ccsdd-implement ${subitem}`, 120),
+      );
+    },
+  );
+
+  it("CCSDD_MAX_TURNS は skill の metadata の上限より優先する", () => {
+    expect(runStage(["3", "3-7"], { CCSDD_MAX_TURNS: "30" }).out).toMatch(
+      commandLine("/ccsdd-implement 3-7", 30),
     );
   });
 
@@ -205,6 +239,12 @@ describe.skipIf(!hasBash)("run-stage.sh の段階 3〜6（L94 の skill の担�
         `---\nname: ${name}\nmetadata:\n  ccsdd-subitems: "${subitems}"\n---\n`,
       );
     }
+    // 上限のターン数の宣言が正の整数でない skill（誤りの試験に使う）
+    mkdirSync(join(fe, ".claude", "skills", "ccsdd-bad-turns"), { recursive: true });
+    writeFileSync(
+      join(fe, ".claude", "skills", "ccsdd-bad-turns", "SKILL.md"),
+      `---\nname: ccsdd-bad-turns\nmetadata:\n  ccsdd-subitems: "4-9"\n  ccsdd-max-turns: "many"\n---\n`,
+    );
     writeFileSync(join(fe, ".claude", "settings.json"), "{}\n");
     cpSync(
       join(CORE_ROOT, "scripts", "run-stage.sh"),
@@ -240,15 +280,15 @@ describe.skipIf(!hasBash)("run-stage.sh の段階 3〜6（L94 の skill の担�
   ])("%j は「%s」で起動する（実装ループは 1 起動 = 1 Issue 番号）", (args, prompt) => {
     const r = dryRun(args);
     expect(r.status).toBe(0);
-    expect(r.out).toBe(
-      `claude -p "${prompt}" --model opus --setting-sources project --settings .claude/settings.json --output-format json --max-turns 50`,
-    );
+    // 上限のターン数の宣言が無い skill は既定の 50
+    expect(r.out).toMatch(commandLine(prompt, 50));
   });
 
   it.each([
     [["3", "3-1"], "人が行う小項目（3-10 の宣言に一致しない）"],
     [["4", "4-1"], "人が行う小項目"],
     [["4", "3-7"], "別の段階の小項目"],
+    [["4", "4-9"], "skill の上限のターン数の宣言が正の整数でない"],
   ])("誤りは終了コード 2: %j（%s）", (args) => {
     expect(dryRun(args).status).toBe(2);
   });
