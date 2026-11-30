@@ -99,7 +99,7 @@ export interface DefinitionRule {
   from?: "inputs";
 }
 
-/** 段階が使う入力記録（docs/gates.md の 7 節） */
+/** 段階が使う入力記録（docs/gates.md の「入力記録」） */
 export interface InputsRule {
   /** 入力記録のパス（例: docs/03-ui/inputs.md） */
   path: string;

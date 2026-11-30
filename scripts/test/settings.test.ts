@@ -233,7 +233,7 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["be", "gh issue reopen 3"],
     ["be", "npm run build"],
     ["be", "npm run contract"],
-    // 固定先の読み方（docs/stages/stage-03.md の 3-2、L86）と作業ブランチの取り込み（L93）は共通の allow で足りる
+    // 固定先の読み方（docs/stages/README.md の「入力の固定」、L86）と作業ブランチの取り込み（L93）は共通の allow で足りる
     [
       "fe",
       "git fetch https://github.com/k3-ccsdd-ecosystem/todo-spec.git 0123456789abcdef0123456789abcdef01234567",

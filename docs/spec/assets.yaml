@@ -17,6 +17,7 @@ coverage:
     - scripts/
     - gate-checker/
     - .github/workflows/
+    - .claude/skills/
   exclude:
     - path: gate-checker/test/
       reason: gate-checker の試験とフィクスチャ。機能を確かめる側で、実現する資材ではない
@@ -389,6 +390,9 @@ functions:
     core:
       - scripts/check-spec-assets.ts
       - .github/workflows/ci.yml
+  F8-3:
+    core:
+      - .claude/skills/review-design-docs/SKILL.md # core の作業用。配布しない（L118）
 
   # F9 製品の確認
   F9-1:

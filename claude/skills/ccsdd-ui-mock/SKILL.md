@@ -12,7 +12,7 @@ metadata:
 ## 入力
 
 - 引数: `$ARGUMENTS`。最初の語が小項目 ID、残りが補足。小項目 ID が無ければ、3-3 → 3-4 → 3-6 → 3-8 → 3-9 のうち成果物がまだ無い最初の小項目だけを行う
-- 対応表と書く範囲: `.ccsdd/docs/stages/stage-03.md`。完了条件: `.ccsdd/docs/gates.md` の 7・8 節
+- 対応表と書く範囲: `.ccsdd/docs/stages/stage-03.md`。完了条件: `.ccsdd/docs/gates.md` の「段階 3〜6 に共通の検査」と「段階 3 の完了条件」
 - spec の入力: 入力記録 `docs/03-ui/inputs.md` の固定先。`git show <コミット>:<パス>` で読み、作業ツリーにコピーしない（`commands.md`）
 - MVP の範囲: MVP スライスの「スライス」で MVP が「含む」のストーリー、その `.feature` の受け入れ条件、画面遷移の「画面一覧」でそれらのストーリーを参照する画面。範囲の外を書かない
 - 構成規約: ルートの `CLAUDE.md`（コードの置き場、命名、モックの起動のコマンド）

@@ -1,4 +1,4 @@
-// OpenAPI の YAML（openapi.yaml）: 操作の x-ccsdd-id を定義、x-ccsdd-refs を参照として読む（docs/ids.md の 3 節）。
+// OpenAPI の YAML（openapi.yaml）: 操作の x-ccsdd-id を定義、x-ccsdd-refs を参照として読む（docs/ids.md の「定義と参照の書き方」）。
 
 import { isMap, isScalar, isSeq, LineCounter, type Node, parseDocument } from "yaml";
 import { finalize } from "./artifacts.js";

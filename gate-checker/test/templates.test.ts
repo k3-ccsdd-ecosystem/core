@@ -57,7 +57,7 @@ describe.each(stages)("段階 %i のテンプレート", (stage) => {
       }
       for (const f of a.fields ?? []) expect(text(a.template ?? "")).toContain(`- ${f.key}:`);
       for (const b of a.blocks ?? []) {
-        // 図の欄は、記入欄をコードブロックの外の 1 行にする（docs/gates.md の 7 節）
+        // 図の欄は、記入欄をコードブロックの外の 1 行にする（docs/gates.md の「成果物に共通の検査」）
         expect(
           findSection(doc, b.section),
           `${a.template} に節「${b.section}」がありません`,

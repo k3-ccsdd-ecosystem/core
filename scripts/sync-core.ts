@@ -26,6 +26,7 @@ export const MAPPINGS: { from: string; to: string }[] = [
   { from: "gate-checker/rules/", to: ".ccsdd/gate-checker/rules/" },
   { from: "docs/ids.md", to: ".ccsdd/docs/ids.md" },
   { from: "docs/gates.md", to: ".ccsdd/docs/gates.md" },
+  { from: "docs/gate-checker.md", to: ".ccsdd/docs/gate-checker.md" },
   { from: "docs/plan-path-criteria.md", to: ".ccsdd/docs/plan-path-criteria.md" },
   { from: "docs/stages/", to: ".ccsdd/docs/stages/" },
   { from: "scripts/run-stage.sh", to: ".ccsdd/scripts/run-stage.sh" },
@@ -572,7 +573,7 @@ export function checkTarget(targetDir: string, expectedType?: string): CheckResu
 const USAGE = `使い方: sync-core.sh --target <リポジトリ> [--type spec|fe|be] [--ref <コミット|タグ>] [--force] [--dry-run | --check]
 
 core の配布物を、雛形の種類（--type）に応じて対象リポジトリへコピーし、core.lock（種類、core のコミット、コピーしたファイルと hash）を書く。
-  全種類: claude/rules/、reviewer、ccsdd-gate、templates/common/、gate-checker の dist/ と rules/、docs の工程定義書、run-stage.sh
+  全種類: claude/rules/、reviewer、ccsdd-gate、templates/common/、gate-checker の dist/ と rules/、docs の工程定義書と gate-checker リファレンス、run-stage.sh
   種類ごと: その種類の段階の skill（SKILL.md の metadata.ccsdd-stage）と subagent、templates/<種類>/、
             settings（spec は claude/settings.json、fe・be は claude/settings.<種類>.json を .claude/settings.json に）
 --type は初回（core.lock が無いとき）に必須。2 回目からは省略でき、core.lock の type を使う（type の無い core.lock は spec）。

@@ -24,8 +24,9 @@ v0.1 の対象は段階 1〜6。段階 1（企画）と段階 2（UX 設計）�
 | パス | 目的 | 配布先（製品リポジトリ） |
 |---|---|---|
 | `docs/ids.md` | ID 規約（形式、採番、参照の書き方、Issue / PR での書き方） | `.ccsdd/docs/ids.md` |
-| `docs/gates.md` | 判定記録の形式と、段階ごとの完了条件 | `.ccsdd/docs/gates.md` |
-| `docs/stages/` | 段階ごとの中項目・小項目の対応表（インプット、アウトプット、skill、機械チェック） | `.ccsdd/docs/stages/` |
+| `docs/gates.md` | 判定の流れ、判定記録の形式と、段階ごとの完了条件（完了条件の設計の正） | `.ccsdd/docs/gates.md` |
+| `docs/gate-checker.md` | gate-checker の使い方、結果の形式、規則の書き方（リファレンス） | `.ccsdd/docs/gate-checker.md` |
+| `docs/stages/` | 段階に共通の進め方（`README.md`）と、段階ごとの小項目の対応表と書く範囲 | `.ccsdd/docs/stages/` |
 | `docs/plan-path-criteria.md` | 計画パス（1-7）の選択基準 | `.ccsdd/docs/plan-path-criteria.md` |
 | `docs/decisions-local.md` | core で置いた暫定決定の一覧 | 配布しない |
 | `docs/spec/` | エコシステム自体の設計文書（全体構成書、機能仕様書、機能と資材の対応表）の索引と、変更の進め方 | 配布しない |
@@ -40,6 +41,7 @@ v0.1 の対象は段階 1〜6。段階 1（企画）と段階 2（UX 設計）�
 | `scripts/sync-core.sh`（本体は `sync-core.ts`） | core の配布物を雛形の種類ごとに対象リポジトリへコピーし `core.lock` を書く | 配布しない（core から実行） |
 | `scripts/check-spec-assets.ts` | 機能と資材の対応表（`docs/spec/assets.yaml`）の検査 | 配布しない |
 | `.github/workflows/ci.yml` | lint / typecheck / test / build と、対応表の検査 | 配布しない |
+| `.claude/skills/review-design-docs/` | core の作業用の skill（設計文書のレビュー。機能仕様書の F8-3） | 配布しない |
 
 雛形の種類ごとに配るものは「配布」の節の表。
 
@@ -71,16 +73,16 @@ v0.1 の対象は段階 1〜6。段階 1（企画）と段階 2（UX 設計）�
 ```bash
 scripts/sync-core.sh --target ../template-fe --type fe         # 初回は雛形の種類を指定して、HEAD の内容を配布
 scripts/sync-core.sh --target ../template-spec                 # 2 回目からは core.lock の種類で配布
-scripts/sync-core.sh --target ../todo-spec --ref <コミット|タグ>  # 版を指定
-scripts/sync-core.sh --target ../todo-spec --dry-run           # 変わるファイルの確認だけ
-scripts/sync-core.sh --target ../todo-spec --check             # 配布先と core.lock の照合だけ
+scripts/sync-core.sh --target ../<製品>-spec --ref <コミット|タグ>  # 版を指定
+scripts/sync-core.sh --target ../<製品>-spec --dry-run           # 変わるファイルの確認だけ
+scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先と core.lock の照合だけ
 ```
 
 雛形の種類（`--type`）ごとの配布物:
 
 | 配布物 | spec | fe | be |
 |---|---|---|---|
-| `claude/rules/`、`claude/agents/reviewer.md`、`claude/skills/ccsdd-gate/`、`templates/common/`、`gate-checker/` の `dist/` と `rules/`、`docs/` の工程定義書（`ids.md`、`gates.md`、`plan-path-criteria.md`、`stages/`）、`scripts/run-stage.sh` | ○ | ○ | ○ |
+| `claude/rules/`、`claude/agents/reviewer.md`、`claude/skills/ccsdd-gate/`、`templates/common/`、`gate-checker/` の `dist/` と `rules/`、`docs/` の工程定義書（`ids.md`、`gates.md`、`plan-path-criteria.md`、`stages/`）と `gate-checker.md`、`scripts/run-stage.sh` | ○ | ○ | ○ |
 | `claude/skills/` の段階の skill | 段階 1・2 | 段階 3・6 | 段階 4・5 |
 | `claude/agents/` の工程担当の subagent | 段階 1・2 | 段階 3・6 | 段階 4・5 |
 | 成果物のテンプレート | `templates/spec/` | `templates/fe/` | `templates/be/` |
@@ -144,7 +146,7 @@ CCSDD_DRY_RUN=1 bash .ccsdd/scripts/run-stage.sh 1 1-3   # 起動せずにコマ
 
 - `permission_denials` は終了コードに含めない。拒否があっても成果物ができたかは機械チェックで分かる。Read / Edit の deny で止めた操作は `permission_denials` に載らない
 - trust dialog を承認していないディレクトリでは、起動のたびに `Ignoring <件数> permissions.allow entries from .claude/settings.json: this workspace has not been trusted.` で始まる警告が出る。警告が出ても、`--settings .claude/settings.json` で渡した allow は効く（skill の commit、push、PR の作成は拒否されない）
-- 段階ごとの小項目と skill は [docs/stages/](./docs/stages/)、判定の流れと完了条件は [docs/gates.md](./docs/gates.md)、ID は [docs/ids.md](./docs/ids.md)
+- 段階ごとの小項目と skill は [docs/stages/](./docs/stages/)、判定の流れと完了条件は [docs/gates.md](./docs/gates.md)、gate-checker の使い方は [docs/gate-checker.md](./docs/gate-checker.md)、ID は [docs/ids.md](./docs/ids.md)
 
 ## 開発方法
 
@@ -160,8 +162,8 @@ npm run check-spec-assets   # 機能と資材の対応表を検査する
 ```
 
 - `gate-checker/src/` を変えたら `npm run build` を実行し、`dist/` も一緒にコミットする（CI が src から作り直したものとの一致を検査する）
-- 完了条件（`gate-checker/rules/`）を変えたら、テンプレート（`templates/`）、[docs/gates.md](./docs/gates.md)、フィクスチャ（`gate-checker/test/fixtures/`）を合わせて直す。テンプレートと完了条件のずれは `gate-checker/test/templates.test.ts` が検出する
+- 完了条件を変えるときは、先に設計 PR で [docs/gates.md](./docs/gates.md) を直し、実装 PR で規則（`gate-checker/rules/`）、テンプレート（`templates/`）、フィクスチャ（`gate-checker/test/fixtures/`）を合わせて直す。規則のキーを足したら [docs/gate-checker.md](./docs/gate-checker.md) も直す。テンプレートと完了条件のずれは `gate-checker/test/templates.test.ts` が検出する
 - 段階を足すときは、`gate-checker/rules/stage-<n>.json`、`templates/<リポジトリ>/`、`docs/stages/stage-<n を 2 桁>.md`、`claude/skills/` をそろえる。skill の `metadata.ccsdd-stage` と、`scripts/sync-core.ts` の `STAGE_TYPES`（段階と雛形の種類の対応）で、配る種類が決まる
-- 資材（`claude/`、`templates/`、`scripts/`、`gate-checker/`、`.github/workflows/` の下のファイル）を足す・消す・移したら、[docs/spec/assets.yaml](./docs/spec/assets.yaml) を合わせて直す。振る舞いを変える変更の進め方は [docs/spec/README.md](./docs/spec/README.md) の 2 節
+- 資材（`claude/`、`templates/`、`scripts/`、`gate-checker/`、`.github/workflows/`、`.claude/skills/` の下のファイル）を足す・消す・移したら、[docs/spec/assets.yaml](./docs/spec/assets.yaml) を合わせて直す。振る舞いを変える変更の進め方は [docs/spec/README.md](./docs/spec/README.md) の「変更の進め方」
 - コミットメッセージは「`<type>: <要約>`」（type は docs / feat / fix / chore / test / ci）
 - core で置いた暫定の決定は [docs/decisions-local.md](./docs/decisions-local.md)

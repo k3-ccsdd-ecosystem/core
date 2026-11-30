@@ -62,7 +62,7 @@ function readJson<T>(path: string): T {
   }
 }
 
-/** 段階 3〜6 のキー（docs/gates.md の 12 節）の形を確かめる */
+/** 段階 3〜6 のキー（docs/gate-checker.md の「規則の書き方」）の形を確かめる */
 function validateStageKeys(rules: StageRules, problems: string[]): string[] {
   const kinds: string[] = [];
   const scopes = rules.scopes ?? {};
@@ -554,7 +554,7 @@ export function runGate(options: RunOptions): RunOutput {
     const record = checkRecord(root, rules, artifactsPassed);
     checks.push(record.check);
     decision = record.decision;
-    // 保留・No-Go は成果物の合格を前提にしない（docs/gates.md の 1 節）
+    // 保留・No-Go は成果物の合格を前提にしない（docs/gates.md の「判定の値」と「判定記録」）
     const requiresPass =
       decision === null || rules.record.decisionsRequiringPass.includes(decision);
     passed = record.check.status !== "fail" && (artifactsPassed || !requiresPass);

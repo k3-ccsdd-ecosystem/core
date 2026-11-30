@@ -85,6 +85,9 @@ describe("syncCore", () => {
     expect(lock.files.some((f) => f.source.startsWith("gate-checker/src/"))).toBe(false);
     expect(lock.files.some((f) => f.source === "docs/decisions-local.md")).toBe(false);
     expect(lock.files.some((f) => f.source.startsWith("docs/spec/"))).toBe(false);
+    // 工程定義書の共通の進め方と、gate-checker リファレンスは配布する（L112、L113）
+    expect(lock.files.some((f) => f.source === "docs/stages/README.md")).toBe(true);
+    expect(lock.files.some((f) => f.source === "docs/gate-checker.md")).toBe(true);
   });
 
   it("再実行: 変更されていないファイルは更新し、ローカルの変更は残して報告する", () => {
@@ -296,7 +299,9 @@ function fakeCore(): string {
     "gate-checker/src/run.ts": "// src\n",
     "docs/ids.md": "ids\n",
     "docs/gates.md": "gates\n",
+    "docs/gate-checker.md": "reference\n",
     "docs/plan-path-criteria.md": "criteria\n",
+    "docs/stages/README.md": "common\n",
     "docs/stages/stage-03.md": "stage 3\n",
     "docs/decisions-local.md": "decisions\n",
     "docs/spec/overview.md": "overview\n",
@@ -327,9 +332,11 @@ function fakeCore(): string {
 
 /** 全種類に配る配布物（L90） */
 const COMMON = [
+  ".ccsdd/docs/gate-checker.md",
   ".ccsdd/docs/gates.md",
   ".ccsdd/docs/ids.md",
   ".ccsdd/docs/plan-path-criteria.md",
+  ".ccsdd/docs/stages/README.md",
   ".ccsdd/docs/stages/stage-03.md",
   ".ccsdd/gate-checker/dist/gate-check.mjs",
   ".ccsdd/gate-checker/rules/stage-3.json",

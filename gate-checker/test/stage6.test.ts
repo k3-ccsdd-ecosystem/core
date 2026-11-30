@@ -1,4 +1,4 @@
-// 段階 6（GATE-6 結合完了）の完了条件（docs/gates.md の 11 節）。段階 3 と段階 6 の入力記録の固定先を使う。
+// 段階 6（GATE-6 結合完了）の完了条件（docs/gates.md の「段階 6 の完了条件」）。段階 3 と段階 6 の入力記録の固定先を使う。
 
 import { rmSync } from "node:fs";
 import { join } from "node:path";

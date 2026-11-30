@@ -1,5 +1,5 @@
 // 入力記録（docs/<段階>/inputs.md）: 固定先（他リポジトリのコミット）の取得と読み出し、入力記録の検査、取り出し。
-// 検査の内容は docs/gates.md の 7 節。固定先は対象リポジトリの git に取得して読む（作業ツリーには書かない）。
+// 検査の内容は docs/gates.md の「段階 3〜6 に共通の検査」の「入力記録」。固定先は対象リポジトリの git に取得して読む（作業ツリーには書かない）。
 
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
@@ -330,7 +330,7 @@ function fixedDoc(
   return { repo, commit, path, label: `${repo}@${commit.slice(0, 7)}:${path}`, text, inRows };
 }
 
-/** 入力記録の検査（7 節）。参照する ID は固定先で解決できること、更新の検知は警告 */
+/** 入力記録の検査（docs/gates.md の「入力記録」）。参照する ID は固定先で解決できること、更新の検知は警告 */
 export function checkInputs(
   root: string,
   record: RecordState,

@@ -1,4 +1,4 @@
-// 名前付きの ID の集合（scopes）: 表の行の値・行の参照による絞り込みと、子の ID（docs/gates.md の 7 節「MVP の範囲」）。
+// 名前付きの ID の集合（scopes）: 表の行の値・行の参照による絞り込みと、子の ID（docs/gates.md の「MVP の範囲」）。
 
 import type { IdClassifier } from "./ids.js";
 import { findSection, type MarkdownDoc, parseTables, unquoteCell } from "./markdown.js";
