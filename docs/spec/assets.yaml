@@ -248,7 +248,7 @@ functions:
   F4-1:
     core:
       - claude/settings.json # permissions.allow
-      - claude/settings.fe.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、e2e、generate:api）
+      - claude/settings.fe.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、e2e、generate:api、認証済みの GitHub アカウントの参照）
       - claude/settings.be.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、contract）
       - claude/rules/commands.md
       - scripts/run-stage.sh # --setting-sources project --settings
@@ -397,8 +397,8 @@ functions:
   # F9 製品の確認
   F9-1:
     core:
-      - claude/settings.fe.json # gh issue reopen の allow、src/mock/ の Edit の deny
-      - claude/skills/ccsdd-ui-mock/SKILL.md # 3-8（作り直しと値の引き継ぎ、対話での聞き取りと転記の前の確認、代行の転記、構成の違う評価結果への転記の停止）
+      - claude/settings.fe.json # gh issue reopen と gh api user --jq .login（評価者の既定）の allow、src/mock/ の Edit の deny
+      - claude/skills/ccsdd-ui-mock/SKILL.md # 3-8（作り直しと値の引き継ぎ、対話の作業ディレクトリの確かめ、評価者の既定、対話での聞き取りと転記の前の確認、代行の転記、構成の違う評価結果への転記の停止）
       - claude/agents/reviewer.md # 状態の名前と Given の語、モックの状態と前提の照合、評価結果だけで評価できるか
       - templates/fe/03-ui/evaluation.md # 評価の前提、評価の手順、評価のしかた、対話での結果の渡し方
       - claude/rules/delegation.md # 人の評価を AI が決めない

@@ -97,8 +97,8 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
   - `core.lock` の `type` と違う `--type`、未知の種類は終了コード 2。種類を変えるときは、`core.lock` の `type` を書き換えてから配り直す（他の種類の配布物は、変更が無ければ削除される）
   - `type` の無い `core.lock`（種類で分ける前の版で配ったもの）は spec とみなす。配り直すと `type: "spec"` を書く
 - fe・be の settings は、spec の allow と deny に次を足したもの（L95）。依存の導入（`npm ci`、`npm install`）は許可しない
-  - allow: `gh label list`、`gh label create`、`gh issue reopen`、`npm run build`。fe は `npm run e2e`、`npm run generate:api`、be は `npm run contract`
-  - Edit の deny: `CLAUDE.md`、`package.json`、`package-lock.json`、`tsconfig*.json`、`biome.json`、`vite.config.*`、`vitest.config.*`、`playwright.config.*`、`.ccsdd/inputs/**`。fe は `scripts/**`、`src/test/**`、`src/api/schema.d.ts`、be は `scripts/**`、`test/contract.ts`、`test/fixtures/**`（検査のコマンドと試験の基盤）
+  - allow: `gh label list`、`gh label create`、`gh issue reopen`、`npm run build`。fe は `npm run e2e`、`npm run generate:api`、`gh api user --jq .login`（評価者の既定。完全一致だけ。L130）、be は `npm run contract`
+  - Edit の deny: `CLAUDE.md`、`package.json`、`package-lock.json`、`tsconfig*.json`、`biome.json`、`vite.config.*`、`vitest.config.*`、`playwright.config.*`、`.ccsdd/inputs/**`。fe は `scripts/**`、`src/test/**`、`src/api/schema.d.ts`、be は `scripts/**`、`test/contract.ts`、`test/fixtures/**`（検査のコマンドと試験の基盤）。fe は、加えて `src/mock/**`（雛形の部品）
 - 全種類の settings は、利用者の `~/.claude/CLAUDE.md`（リポジトリがホームの下にあると、上位のディレクトリの `.claude/CLAUDE.md` として読まれる）と auto memory を読まない設定（`claudeMdExcludes: ["**/.claude/CLAUDE.md"]`、`autoMemoryEnabled: false`）を持つ（L108）
 - 配るのは core の git の ref の内容（作業ツリーの未コミットの変更は配らない）
 - 対象リポジトリのルートに `core.lock`（雛形の種類、core のコミット、コピーしたファイルと hash）を書く。コピーした結果は対象リポジトリでコミットする
