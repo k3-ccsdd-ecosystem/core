@@ -325,7 +325,7 @@ describe("判定でだけ行う検査（gateOnly）", () => {
     expect(errorCodes(sub(root, "3-8"))).toEqual(["table.cell.empty"]);
   });
 
-  it("評価の手順のコマンド、開く URL、モックの状態の選び方、結果を渡すコマンドが無ければ、小項目 3-8 も不合格（L124）", () => {
+  it("評価の手順のコマンド、開く URL、モックの状態の選び方、対話を始めるコマンドが無ければ、小項目 3-8 も不合格（L124）", () => {
     const root = fe();
     edit(root, EVAL, "| 依存を導入する | `npm ci` |", "| 依存を導入する | |");
     edit(root, EVAL, /- 開く URL: .*\n/, "");
@@ -337,6 +337,17 @@ describe("判定でだけ行う検査（gateOnly）", () => {
       "field.missing",
       "block.missing",
     ]);
+  });
+
+  it("「結果の渡し方」のコードブロックが Claude Code の起動でない（引数で結果を渡す変更の前の形）なら、小項目 3-8 で不合格（L124）", () => {
+    const root = fe();
+    edit(
+      root,
+      EVAL,
+      "```bash\nclaude\n```",
+      '```bash\nbash .ccsdd/scripts/run-stage.sh 3 3-8 "評価者: <GitHub アカウント>"\n```',
+    );
+    expect(errorCodes(sub(root, "3-8"))).toEqual(["block.missing"]);
   });
 
   it("前提の列、評価の手順、結果の渡し方の無い構成（テンプレートの変更の前）は、小項目 3-8 で不合格（L125）", () => {
