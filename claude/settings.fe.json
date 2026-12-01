@@ -36,6 +36,7 @@
       "Bash(gh issue reopen *)",
       "Bash(gh label list *)",
       "Bash(gh label create *)",
+      "Bash(gh api user --jq .login)",
       "Bash(npm run lint *)",
       "Bash(npm run format *)",
       "Bash(npm run typecheck *)",
