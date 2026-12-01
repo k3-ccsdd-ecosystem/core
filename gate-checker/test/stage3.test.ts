@@ -315,8 +315,44 @@ describe("判定でだけ行う検査（gateOnly）", () => {
 
   it("評価結果の「モックの状態」が空欄なら、小項目 3-8 も不合格（L120）", () => {
     const root = fe();
-    edit(root, EVAL, "| SCR-2 | 一覧あり |", "| SCR-2 |  |");
+    edit(root, EVAL, "開いている | 一覧あり |", "開いている |  |");
     expect(errorCodes(sub(root, "3-8"))).toEqual(["table.cell.empty"]);
+  });
+
+  it("評価結果の「前提」が空欄なら、小項目 3-8 も不合格（L122）", () => {
+    const root = fe();
+    edit(root, EVAL, "| SCR-2 | 一覧に「牛乳を買う」がある |", "| SCR-2 |  |");
+    expect(errorCodes(sub(root, "3-8"))).toEqual(["table.cell.empty"]);
+  });
+
+  it("評価の手順のコマンド、開く URL、モックの状態の選び方、結果を渡すコマンドが無ければ、小項目 3-8 も不合格（L124）", () => {
+    const root = fe();
+    edit(root, EVAL, "| 依存を導入する | `npm ci` |", "| 依存を導入する | |");
+    edit(root, EVAL, /- 開く URL: .*\n/, "");
+    edit(root, EVAL, /- モックの状態の選び方: .*\n/, "");
+    edit(root, EVAL, /```bash\n[\s\S]*?```\n/, "");
+    expect(errorCodes(sub(root, "3-8"))).toEqual([
+      "table.cell.empty",
+      "field.missing",
+      "field.missing",
+      "block.missing",
+    ]);
+  });
+
+  it("前提の列、評価の手順、結果の渡し方の無い構成（テンプレートの変更の前）は、小項目 3-8 で不合格（L125）", () => {
+    const root = fe();
+    edit(root, EVAL, /\| 手順 \| コマンド \|[\s\S]*?\| モックを起動する \|.*\n/, "");
+    edit(root, EVAL, /- 開く URL: .*\n/, "");
+    edit(root, EVAL, /- モックの状態の選び方: .*\n/, "");
+    edit(root, EVAL, "| 画面 | 前提 | モックの状態 |", "| 画面 | モックの状態 |");
+    edit(root, EVAL, /## 結果の渡し方\n[\s\S]*?(?=## 修正点)/, "");
+    expect(errorCodes(sub(root, "3-8"))).toEqual([
+      "section.missing",
+      "table.missing",
+      "table.missing",
+      "field.missing",
+      "field.missing",
+    ]);
   });
 });
 
