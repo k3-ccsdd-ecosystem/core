@@ -18,7 +18,17 @@ import {
 } from "../src/markdown.ts";
 import { inputsArtifacts, loadRules } from "../src/run.ts";
 import type { ArtifactRule, TableRule } from "../src/types.ts";
-import { cleanup, errorCodes, gate, RULES_DIR, TEMPLATES_DIR, tempDir, write } from "./helpers.ts";
+import {
+  CORE_ROOT,
+  cleanup,
+  errorCodes,
+  gate,
+  RULES_DIR,
+  TEMPLATES_DIR,
+  tempDir,
+  write,
+} from "./helpers.ts";
+import { commitAll, gitIn, gitInit } from "./remotes.ts";
 
 afterEach(cleanup);
 
@@ -152,5 +162,79 @@ describe("記入前のテンプレート", () => {
         id,
       ).toContain("placeholder.remaining");
     }
+  });
+});
+
+describe("評価結果（3-8）の評価の対象（除くパスの指定）", () => {
+  // core の配布物、雛形の CI、README と構成規約、判定記録、評価の前提にならない成果物（docs/decisions-local.md の L131）
+  const EXCLUDED = [
+    ".ccsdd",
+    ".claude",
+    "core.lock",
+    ".github",
+    "gates",
+    "README.md",
+    "CLAUDE.md",
+    "docs/03-ui/evaluation.md",
+    "docs/03-ui/components.md",
+    "docs/03-ui/data-requirements.md",
+    "docs/06-integration",
+  ];
+  const SPEC = EXCLUDED.map((p) => `':(exclude)${p}'`).join(" ");
+  const SPEC_RE = /':\(exclude\)[^']+'(?: ':\(exclude\)[^']+')*/g;
+  const TEMPLATE = "templates/fe/03-ui/evaluation.md";
+  const SKILL = "claude/skills/ccsdd-ui-mock/SKILL.md";
+  const coreText = (file: string) => readFileSync(join(CORE_ROOT, file), "utf8");
+
+  it.each([TEMPLATE, SKILL, "gate-checker/test/fixtures/todo-fe-pass/docs/03-ui/evaluation.md"])(
+    "%s の除くパスの指定が、すべて決定と同じ並び",
+    (file) => {
+      const found = coreText(file).match(SPEC_RE) ?? [];
+      expect(found.length).toBeGreaterThan(0);
+      for (const s of found) expect(s).toBe(SPEC);
+    },
+  );
+
+  it("テンプレートの一致の確かめ方と、skill の対象コミットの求め方が、除くパスの指定を使う", () => {
+    expect(coreText(TEMPLATE)).toContain(`\`git diff --name-only <対象コミット> -- . ${SPEC}\``);
+    expect(coreText(SKILL)).toContain("`git log -1 --format=%H -- . <除くパスの指定>`");
+  });
+
+  it("対象コミットは評価の対象の最後の変更で、除くパスだけの変更では変わらず、一致の確かめ方に出ない", () => {
+    const dir = tempDir();
+    gitInit(dir);
+    const pathspec = ["--", ".", ...EXCLUDED.map((p) => `:(exclude)${p}`)];
+    const target = () => gitIn(dir, ["log", "-1", "--format=%H", ...pathspec]);
+    const changed = (commit: string) => gitIn(dir, ["diff", "--name-only", commit, ...pathspec]);
+    const outside = [
+      ".ccsdd/templates/fe/03-ui/evaluation.md",
+      ".claude/settings.json",
+      "core.lock",
+      ".github/workflows/ci.yml",
+      "gates/gate-3.md",
+      "README.md",
+      "CLAUDE.md",
+      "docs/03-ui/evaluation.md",
+      "docs/03-ui/components.md",
+      "docs/03-ui/data-requirements.md",
+      "docs/06-integration/e2e-results.md",
+    ];
+    write(dir, "src/App.tsx", "v1\n");
+    write(dir, "docs/03-ui/screens/SCR-1.md", "v1\n");
+    const mock = commitAll(dir, "mock");
+    for (const f of outside) write(dir, f, "v1\n");
+    commitAll(dir, "outside");
+    expect(target()).toBe(mock);
+    expect(changed(mock)).toBe("");
+
+    // docs/03-ui/ の入力記録は評価の対象に含む
+    write(dir, "docs/03-ui/inputs.md", "v1\n");
+    const inputs = commitAll(dir, "inputs");
+    expect(target()).toBe(inputs);
+
+    // 作業ツリーの差も、評価の対象のファイルだけが出る
+    write(dir, "src/App.tsx", "v2\n");
+    write(dir, "core.lock", "v2\n");
+    expect(changed(inputs)).toBe("src/App.tsx");
   });
 });

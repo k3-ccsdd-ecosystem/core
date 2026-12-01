@@ -7,7 +7,7 @@
 
 ## 評価の方法
 
-評価の前提: このリポジトリのクローンがあり、段階を進める環境（git、Node.js、Claude Code）が用意してあること。
+評価の前提: このリポジトリのクローンがあり、段階を進める環境（git、Node.js、Claude Code）が用意してあること。コマンドは bash（Git Bash など。`run-stage.sh` を実行する端末と同じ）で実行する。
 
 - 評価者: evaluator
 - 日付: 2026-11-30
@@ -20,11 +20,11 @@
 | 作業ブランチを取得する | `git fetch origin` |
 | 作業ブランチに切り替える | `git switch stage-3` |
 | 作業ブランチを最新にする | `git pull --ff-only origin stage-3` |
-| 対象コミットとの一致を確かめる | `git diff --name-only 0123456789abcdef0123456789abcdef01234567` |
+| 対象コミットとの一致を確かめる | `git diff --name-only 0123456789abcdef0123456789abcdef01234567 -- . ':(exclude).ccsdd' ':(exclude).claude' ':(exclude)core.lock' ':(exclude).github' ':(exclude)gates' ':(exclude)README.md' ':(exclude)CLAUDE.md' ':(exclude)docs/03-ui/evaluation.md' ':(exclude)docs/03-ui/components.md' ':(exclude)docs/03-ui/data-requirements.md' ':(exclude)docs/06-integration'` |
 | 依存を導入する | `npm ci` |
 | モックを起動する | `npm run dev` |
 
-- 一致の確かめ方: 出力が `docs/03-ui/evaluation.md` だけなら一致する。ほかのファイルが出たら評価せず、3-8 を結果なしで起動し直す
+- 一致の確かめ方: 何も出なければ一致する（core の配布物、評価結果、構成規約などの評価の対象の外のファイルの差は出ない）。ファイルが出たら評価せず、3-8 を結果なしで起動し直す
 - 開く URL: http://localhost:5173
 - モックの状態の選び方: 画面の上部の「モックの状態」の欄で選ぶ。状態の初期の表示に戻すときは、ページを再読み込みしてから状態を選ぶ
 

@@ -252,6 +252,15 @@ describe("雛形の種類ごとの settings（L95）", () => {
       "fe",
       "git ls-tree -r --name-only 0123456789abcdef0123456789abcdef01234567 -- docs/02-ux/stories",
     ],
+    // 3-8 の対象コミットの求め方と一致の確かめ方（L131）は共通の allow で足りる
+    [
+      "fe",
+      "git log -1 --format=%H -- . ':(exclude).ccsdd' ':(exclude).claude' ':(exclude)core.lock' ':(exclude).github' ':(exclude)gates' ':(exclude)README.md' ':(exclude)CLAUDE.md' ':(exclude)docs/03-ui/evaluation.md' ':(exclude)docs/03-ui/components.md' ':(exclude)docs/03-ui/data-requirements.md' ':(exclude)docs/06-integration'",
+    ],
+    [
+      "fe",
+      "git diff --name-only 0123456789abcdef0123456789abcdef01234567 -- . ':(exclude).ccsdd' ':(exclude).claude' ':(exclude)core.lock' ':(exclude).github' ':(exclude)gates' ':(exclude)README.md' ':(exclude)CLAUDE.md' ':(exclude)docs/03-ui/evaluation.md' ':(exclude)docs/03-ui/components.md' ':(exclude)docs/03-ui/data-requirements.md' ':(exclude)docs/06-integration'",
+    ],
     [
       "be",
       "git fetch https://github.com/k3-ccsdd-ecosystem/todo-fe.git 0123456789abcdef0123456789abcdef01234567",
