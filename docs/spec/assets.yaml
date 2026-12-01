@@ -398,12 +398,14 @@ functions:
   F9-1:
     core:
       - claude/settings.fe.json # gh issue reopen の allow、src/mock/ の Edit の deny
-      - claude/skills/ccsdd-ui-mock/SKILL.md # 3-8
-      - claude/agents/reviewer.md # 状態の名前と Given の語、モックの状態の照合
-      - templates/fe/03-ui/evaluation.md
+      - claude/skills/ccsdd-ui-mock/SKILL.md # 3-8（作り直しと値の引き継ぎ、構成の違う評価結果への転記の停止）
+      - claude/agents/reviewer.md # 状態の名前と Given の語、モックの状態と前提の照合、評価結果だけで評価できるか
+      - templates/fe/03-ui/evaluation.md # 評価の前提、評価の手順、評価のしかた、結果の渡し方
       - claude/rules/delegation.md # 人の評価を AI が決めない
-      - gate-checker/rules/stage-3.json # 全受け入れ条件の評価、モックの状態の列、充足と解消（gateOnly）
+      - claude/rules/documents.md # 人の作業の手順を、その成果物だけで行えるように書く（L121）
+      - gate-checker/rules/stage-3.json # 全受け入れ条件の評価、手順の表・開く URL・モックの状態の選び方、前提とモックの状態の列、結果を渡すコマンド、充足と解消（gateOnly）
     template-fe:
+      - CLAUDE.md # 評価結果に写す依存の導入とモックの起動のコマンド、開く URL、状態を選ぶ欄と初期の表示に戻す方法
       - src/mock/useMockState.ts # モックデータの状態の選択
       - src/mock/MockStatePicker.tsx # 評価者が状態を選ぶ欄
   F9-2:
