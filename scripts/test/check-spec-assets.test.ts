@@ -1,4 +1,4 @@
-// 機能と資材の対応表の検査（check-spec-assets.ts）。core 自身の対応表が合格することと、(a)〜(d) の不合格の例。
+// 機能と資材の対応表の検査（check-spec-assets.ts）。core 自身の対応表が合格することと、(a)〜(d) の不合格の例、雛形（--repo）の検査。
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -16,6 +16,7 @@ import {
   main,
   type ProblemCode,
   parseAssets,
+  parseRepoOptions,
   SpecFormatError,
 } from "../check-spec-assets.ts";
 
@@ -40,14 +41,21 @@ const FUNCTIONS_MD = `# 機能仕様書
 ### F1-1 起動
 `;
 
-const ASSETS_YAML = `schemaVersion: 1
+const ASSETS_YAML = `schemaVersion: 2
 coverage:
-  include:
-    - scripts/
-    - claude/
-  exclude:
-    - path: scripts/test/
-      reason: 試験
+  core:
+    include:
+      - scripts/
+      - claude/
+    exclude:
+      - path: scripts/test/
+        reason: 試験
+  template-spec:
+    include:
+      - "**"
+    exclude:
+      - path: .claude/
+        reason: 配布物の写し
 functions:
   F1-1:
     core:
@@ -67,6 +75,9 @@ const FILES = [
   "scripts/test/run-stage.test.ts",
 ];
 
+/** template-spec の追跡中のファイル */
+const SPEC_FILES = [".claude/settings.json", ".github/workflows/ci.yml"];
+
 const codes = (input: Partial<Parameters<typeof checkSpecAssets>[0]>) =>
   checkSpecAssets({
     functionsMarkdown: FUNCTIONS_MD,
@@ -81,9 +92,12 @@ describe("core の対応表", () => {
     expect(result.problems).toEqual([]);
     expect(result.listed.length).toBeGreaterThan(0);
     // 対象のディレクトリの資材が検査に入っている
-    expect(result.covered).toContain("scripts/check-spec-assets.ts");
-    expect(result.covered).toContain("claude/settings.json");
-    expect(result.covered.some((f) => f.startsWith("gate-checker/test/"))).toBe(false);
+    const covered = result.covered.get("core") ?? [];
+    expect(covered).toContain("scripts/check-spec-assets.ts");
+    expect(covered).toContain("claude/settings.json");
+    expect(covered.some((f) => f.startsWith("gate-checker/test/"))).toBe(false);
+    // 雛形は --repo で渡していないので検査しない（CI は渡す）
+    expect(result.skipped).toEqual(["template-be", "template-fe", "template-spec"]);
   });
 
   it("資材を 1 つ外すと、どの機能にも属さない資材として不合格になる", () => {
@@ -102,8 +116,15 @@ describe("core の対応表", () => {
 });
 
 describe("checkSpecAssets", () => {
-  it("一覧・対応表・ファイルが一致すれば合格（core 以外のパスは存在を問わない）", () => {
+  it("一覧・対応表・ファイルが一致すれば合格（渡さない雛形は検査しない）", () => {
     expect(codes({})).toEqual([]);
+    const result = checkSpecAssets({
+      functionsMarkdown: FUNCTIONS_MD,
+      assetsYaml: ASSETS_YAML,
+      coreFiles: FILES,
+    });
+    expect([...result.covered.keys()]).toEqual(["core"]);
+    expect(result.skipped).toEqual(["template-spec"]);
   });
 
   it("(a) 対応表の機能 ID が機能一覧に無い", () => {
@@ -158,6 +179,67 @@ describe("checkSpecAssets", () => {
   });
 });
 
+describe("雛形（repoFiles）", () => {
+  const withSpec = (files: string[], assetsYaml = ASSETS_YAML) =>
+    codes({ assetsYaml, repoFiles: new Map([["template-spec", files]]) });
+
+  it("渡した雛形のファイルが対応表と一致すれば合格。配布物の写しは除外で問わない", () => {
+    const result = checkSpecAssets({
+      functionsMarkdown: FUNCTIONS_MD,
+      assetsYaml: ASSETS_YAML,
+      coreFiles: FILES,
+      repoFiles: new Map([["template-spec", SPEC_FILES]]),
+    });
+    expect(result.problems).toEqual([]);
+    expect(result.covered.get("template-spec")).toEqual([".github/workflows/ci.yml"]);
+    expect(result.skipped).toEqual([]);
+  });
+
+  it("(c) 対応表の雛形のパスと、coverage の雛形のパスが無い", () => {
+    expect(withSpec([".claude/settings.json"])).toEqual([
+      ["path.missing", "template-spec:.github/workflows/ci.yml"],
+    ]);
+    expect(withSpec([".github/workflows/ci.yml"])).toEqual([
+      ["path.missing", "template-spec:.claude/"],
+    ]);
+  });
+
+  it("(d) 雛形の対応表に無いファイルは不合格。core の coverage は雛形に効かない", () => {
+    const files = [...SPEC_FILES, "LICENSE", "scripts/test/x.test.ts", ".claude/rules/a.md"];
+    expect(withSpec(files)).toEqual([
+      ["asset.orphan", "template-spec:LICENSE"],
+      ["asset.orphan", "template-spec:scripts/test/x.test.ts"],
+    ]);
+  });
+
+  it("core を渡す、coverage の無い雛形を渡すのは SpecFormatError", () => {
+    expect(() => codes({ repoFiles: new Map([["core", FILES]]) })).toThrow(SpecFormatError);
+    expect(() => codes({ repoFiles: new Map([["template-fe", SPEC_FILES]]) })).toThrow(
+      /template-fe の coverage がありません/,
+    );
+  });
+});
+
+describe("parseRepoOptions", () => {
+  it("<リポジトリ名>=<パス> を読み、パスを絶対パスにする", () => {
+    const repos = parseRepoOptions(["template-spec=../template-spec", "template-fe=x=y"]);
+    expect([...repos.keys()]).toEqual(["template-spec", "template-fe"]);
+    expect(repos.get("template-spec")).toBe(resolve("../template-spec"));
+    expect(repos.get("template-fe")).toBe(resolve("x=y"));
+  });
+
+  it.each([
+    ["= が無い", ["template-spec"]],
+    ["パスが空", ["template-spec="]],
+    ["名前が空", ["=../x"]],
+    ["名前の形式", ["Template=../x"]],
+    ["core", ["core=."]],
+    ["重複", ["template-fe=a", "template-fe=b"]],
+  ])("%s は SpecFormatError", (_name, values) => {
+    expect(() => parseRepoOptions(values)).toThrow(SpecFormatError);
+  });
+});
+
 describe("形式の誤り", () => {
   it("機能一覧の表が無い、または機能 ID の形式が違う", () => {
     expect(() => listedFunctions("# 機能仕様書\n")).toThrow(SpecFormatError);
@@ -169,15 +251,28 @@ describe("形式の誤り", () => {
 
   it.each([
     ["YAML の構文", "functions: [\n"],
-    ["schemaVersion", ASSETS_YAML.replace("schemaVersion: 1", "schemaVersion: 2")],
-    ["除外の理由", ASSETS_YAML.replace("      reason: 試験\n", "")],
+    ["schemaVersion", ASSETS_YAML.replace("schemaVersion: 2", "schemaVersion: 1")],
+    ["除外の理由", ASSETS_YAML.replace("        reason: 試験\n", "")],
+    ["雛形の除外の理由", ASSETS_YAML.replace("        reason: 配布物の写し\n", "")],
+    ["coverage の core", ASSETS_YAML.replace("  core:\n    include:", "  other:\n    include:")],
+    [
+      "リポジトリごとでない coverage（schemaVersion 1 の形）",
+      ASSETS_YAML.replace(
+        /coverage:\n[\s\S]*?functions:/,
+        "coverage:\n  include:\n    - scripts/\n  exclude: []\nfunctions:",
+      ),
+    ],
     ["絶対パス", ASSETS_YAML.replace("- scripts/run-stage.sh", "- /scripts/run-stage.sh")],
     ["親ディレクトリ", ASSETS_YAML.replace("- scripts/run-stage.sh", "- ../core/x.sh")],
     [
       "パスの配列でない",
       ASSETS_YAML.replace("    core:\n      - scripts/run-stage.sh", "    core: x"),
     ],
-    ["リポジトリ名", ASSETS_YAML.replace("template-spec:", "Template Spec:")],
+    ["coverage のリポジトリ名", ASSETS_YAML.replace("template-spec:", "Template Spec:")],
+    [
+      "functions のリポジトリ名",
+      ASSETS_YAML.replace("    template-spec:\n", "    Template Spec:\n"),
+    ],
   ])("%s の誤りは SpecFormatError", (_name, yaml) => {
     expect(() => parseAssets(yaml)).toThrow(SpecFormatError);
   });
@@ -228,5 +323,31 @@ describe("main", () => {
   it("git の無視するファイルは対象にしない", () => {
     const dir = repo({ ...base, ".gitignore": "scripts/tmp/\n", "scripts/tmp/x.ts": "x\n" });
     expect(silent(() => main(["--root", dir]))).toBe(0);
+  });
+
+  /** 雛形のクローン: tracked のファイルを git add し、untracked のファイルは置くだけ */
+  function template(tracked: Record<string, string>, untracked: Record<string, string> = {}) {
+    const dir = repo({ ...tracked, ...untracked });
+    execFileSync("git", ["-C", dir, "add", "--", ...Object.keys(tracked)]);
+    return dir;
+  }
+  const spec = { ".claude/settings.json": "{}\n", ".github/workflows/ci.yml": "name: ci\n" };
+
+  it("--repo で渡した雛形の追跡中のファイルを検査する。未追跡のファイルは問わない", () => {
+    const root = repo(base);
+    const ok = template(spec, { "notes.md": "x\n" });
+    expect(silent(() => main(["--root", root, "--repo", `template-spec=${ok}`]))).toBe(0);
+    const orphan = template({ ...spec, "notes.md": "x\n" });
+    expect(silent(() => main(["--root", root, "--repo", `template-spec=${orphan}`]))).toBe(1);
+  });
+
+  it("--repo のパスが無い、クローンのルートでない、coverage の無い雛形は 2", () => {
+    const root = repo(base);
+    const dir = template(spec);
+    const run = (value: string) => silent(() => main(["--root", root, "--repo", value]));
+    expect(run(`template-spec=${join(dir, "no-such")}`)).toBe(2);
+    expect(run(`template-spec=${join(dir, ".github")}`)).toBe(2);
+    expect(run(`template-fe=${dir}`)).toBe(2);
+    expect(run("template-spec")).toBe(2);
   });
 });

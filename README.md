@@ -39,8 +39,8 @@ v0.1 の対象は段階 1〜6。段階 1（企画）と段階 2（UX 設計）�
 | `claude/settings.json`、`claude/settings.fe.json`、`claude/settings.be.json` | 雛形の種類（spec / fe / be）ごとの settings（permissions） | `.claude/settings.json` |
 | `scripts/run-stage.sh` | 製品リポジトリで段階の skill をヘッドレス起動する | `.ccsdd/scripts/run-stage.sh` |
 | `scripts/sync-core.sh`（本体は `sync-core.ts`） | core の配布物を雛形の種類ごとに対象リポジトリへコピーし `core.lock` を書く | 配布しない（core から実行） |
-| `scripts/check-spec-assets.ts` | 機能と資材の対応表（`docs/spec/assets.yaml`）の検査 | 配布しない |
-| `.github/workflows/ci.yml` | lint / typecheck / test / build と、対応表の検査 | 配布しない |
+| `scripts/check-spec-assets.ts` | 機能と資材の対応表（`docs/spec/assets.yaml`）の検査（core と、`--repo` で渡した雛形） | 配布しない |
+| `.github/workflows/ci.yml` | lint / typecheck / test / build と、対応表の検査（3 つの雛形の main を取得して渡す） | 配布しない |
 | `.claude/skills/review-design-docs/` | core の作業用の skill（設計文書のレビュー。機能仕様書の F8-3） | 配布しない |
 
 雛形の種類ごとに配るものは「配布」の節の表。
@@ -158,12 +158,13 @@ npm run typecheck   # tsc
 npm test            # Vitest（gate-checker と scripts）
 npm run build       # gate-checker/dist/gate-check.mjs を作り直す
 npm run gate-check -- --stage 2 --root gate-checker/test/fixtures/todo-pass --no-write
-npm run check-spec-assets   # 機能と資材の対応表を検査する
+npm run check-spec-assets   # 機能と資材の対応表を検査する（core だけ）
+npm run check-spec-assets -- --repo template-spec=../template-spec --repo template-fe=../template-fe --repo template-be=../template-be   # 雛形のクローンも照らす（CI と同じ）
 ```
 
 - `gate-checker/src/` を変えたら `npm run build` を実行し、`dist/` も一緒にコミットする（CI が src から作り直したものとの一致を検査する）
 - 完了条件を変えるときは、先に設計 PR で [docs/gates.md](./docs/gates.md) を直し、実装 PR で規則（`gate-checker/rules/`）、テンプレート（`templates/`）、フィクスチャ（`gate-checker/test/fixtures/`）を合わせて直す。規則のキーを足したら [docs/gate-checker.md](./docs/gate-checker.md) も直す。テンプレートと完了条件のずれは `gate-checker/test/templates.test.ts` が検出する
 - 段階を足すときは、`gate-checker/rules/stage-<n>.json`、`templates/<リポジトリ>/`、`docs/stages/stage-<n を 2 桁>.md`、`claude/skills/` をそろえる。skill の `metadata.ccsdd-stage` と、`scripts/sync-core.ts` の `STAGE_TYPES`（段階と雛形の種類の対応）で、配る種類が決まる
-- 資材（`claude/`、`templates/`、`scripts/`、`gate-checker/`、`.github/workflows/`、`.claude/skills/` の下のファイル）を足す・消す・移したら、[docs/spec/assets.yaml](./docs/spec/assets.yaml) を合わせて直す。振る舞いを変える変更の進め方は [docs/spec/README.md](./docs/spec/README.md) の「変更の進め方」
+- 資材（`claude/`、`templates/`、`scripts/`、`gate-checker/`、`.github/workflows/`、`.claude/skills/` の下のファイル）を足す・消す・移したら、[docs/spec/assets.yaml](./docs/spec/assets.yaml) を合わせて直す。雛形の資材は、雛形の実装 PR をマージしてから core で直す（CI が雛形の main と照らす）。振る舞いを変える変更の進め方は [docs/spec/README.md](./docs/spec/README.md) の「変更の進め方」
 - コミットメッセージは「`<type>: <要約>`」（type は docs / feat / fix / chore / test / ci）
 - core で置いた暫定の決定は [docs/decisions-local.md](./docs/decisions-local.md)
