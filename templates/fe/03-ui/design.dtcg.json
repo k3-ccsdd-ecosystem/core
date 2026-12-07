@@ -1,0 +1,86 @@
+{
+  "$description": "デザイントークン（小項目 3-3）。Design Tokens Community Group の Format Module 2025.10 の形式。名前と型は core のテンプレート（.ccsdd/templates/fe/03-ui/design.dtcg.json）のまま変えず、名前を足さずに、値だけを書く",
+  "color": {
+    "$type": "color",
+    "$description": "色。値は colorSpace を srgb、components を 0〜1 の 3 つの数（赤、緑、青）、hex を 6 桁の # 形式にしたオブジェクト。alpha は書かない（コントラスト比を計算できない）",
+    "background": {
+      "$description": "画面の背景",
+      "$value": "{{画面の背景の色}}"
+    },
+    "text": {
+      "$description": "本文の文字",
+      "$value": "{{本文の文字の色}}"
+    },
+    "text-subtle": {
+      "$description": "補足の文字",
+      "$value": "{{補足の文字の色}}"
+    },
+    "primary": {
+      "$description": "主な操作の色",
+      "$value": "{{主な操作の色}}"
+    },
+    "on-primary": {
+      "$description": "主な操作の色の上の文字",
+      "$value": "{{主な操作の色の上の文字の色}}"
+    },
+    "danger": {
+      "$description": "注意の色（注意を要する操作の背景と、違反時の表示の文字）",
+      "$value": "{{注意の色}}"
+    },
+    "on-danger": {
+      "$description": "注意の色の上の文字",
+      "$value": "{{注意の色の上の文字の色}}"
+    },
+    "border": {
+      "$description": "境界（入力と一覧の行などの部品の境界）",
+      "$value": "{{境界の色}}"
+    },
+    "focus": {
+      "$description": "フォーカスの枠",
+      "$value": "{{フォーカスの枠の色}}"
+    }
+  },
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "$description": "書体。値は書体の名前の配列（優先する順。最後に総称の名前）",
+      "$value": "{{書体の名前の配列}}"
+    },
+    "size": {
+      "$type": "dimension",
+      "$description": "文字の大きさ。値は value（数）と unit（px か rem）のオブジェクト",
+      "body": {
+        "$description": "本文の文字の大きさ",
+        "$value": "{{本文の文字の大きさ}}"
+      },
+      "heading": {
+        "$description": "見出しの文字の大きさ",
+        "$value": "{{見出しの文字の大きさ}}"
+      }
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "$description": "余白の段階（xs が最も小さく、xl が最も大きい）。値は value（数）と unit（px か rem）のオブジェクト",
+    "xs": {
+      "$value": "{{余白 xs}}"
+    },
+    "sm": {
+      "$value": "{{余白 sm}}"
+    },
+    "md": {
+      "$value": "{{余白 md}}"
+    },
+    "lg": {
+      "$value": "{{余白 lg}}"
+    },
+    "xl": {
+      "$value": "{{余白 xl}}"
+    }
+  },
+  "radius": {
+    "$type": "dimension",
+    "$description": "角丸。値は value（数）と unit（px か rem）のオブジェクト",
+    "$value": "{{角丸の大きさ}}"
+  }
+}

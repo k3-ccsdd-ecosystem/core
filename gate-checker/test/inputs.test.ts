@@ -56,14 +56,15 @@ describe("入力記録の検査（段階 3 の 3-2）", () => {
     [
       "必須の入力が無い",
       (r) => edit(r, INPUTS, /\| 1-6 制約一覧 \|.*\n/, ""),
-      ["inputs.required.missing"],
+      // デザイン指示書の参照元の（入力）1-6 制約一覧も入力記録に無くなる
+      ["inputs.required.missing", "source.input.unknown"],
     ],
     ["表の列が空欄", (r) => row16(r, (s) => s.replace("| CST-1 |", "|  |")), ["table.cell.empty"]],
     [
       "コミットが 40 桁の 16 進数でない",
       (r) => row16(r, (s) => s.replace(remotes.spec, "abc1234")),
-      // その行の判定記録 gates/gate-1.md を読めないため、判定記録の ID GATE-1 も解決しない
-      ["inputs.commit.format", "id.unresolved"],
+      // その行の判定記録 gates/gate-1.md は読めないが、判定記録の ID GATE-1 は 1-4 企画書の行の固定先で解決する
+      ["inputs.commit.format"],
     ],
     [
       "同じリポジトリの行でコミットが違う",
@@ -78,7 +79,7 @@ describe("入力記録の検査（段階 3 の 3-2）", () => {
     [
       "リポジトリが「組織/リポジトリ」の形ではない",
       (r) => row16(r, (s) => s.replace(REPOS.spec, "todo-spec")),
-      ["inputs.repo.format", "id.unresolved"],
+      ["inputs.repo.format"],
     ],
     [
       "パスがそのコミットに無い",
@@ -153,7 +154,8 @@ describe("入力記録の検査（段階 3 の 3-2）", () => {
       s.replace(REPOS.spec, "example-org/todo-missing").replace(remotes.spec, other),
     );
     const { result } = gate(root, 3);
-    expect(errorCodes(result)).toEqual(["inputs.fetch.failed", "id.unresolved"]);
+    // 判定記録の ID GATE-1 は、1-4 企画書の行の固定先で解決する
+    expect(errorCodes(result)).toEqual(["inputs.fetch.failed"]);
     const f = result.checks
       .flatMap((c) => c.findings)
       .find((x) => x.code === "inputs.fetch.failed");
@@ -185,8 +187,8 @@ describe("入力記録の検査（段階 3 の 3-2）", () => {
     });
     const root = fe();
     edit(root, INPUTS, new RegExp(remotes.spec, "g"), pending);
-    // GATE-2 を判定記録にした 2-2、2-3、2-4 の行
-    expect(errorCodes(gate(root, 3).result)).toEqual(Array(3).fill("inputs.record.decision"));
+    // GATE-2 を判定記録にした 2-2、2-3、2-4、2-1 の行
+    expect(errorCodes(gate(root, 3).result)).toEqual(Array(4).fill("inputs.record.decision"));
   });
 
   it("入力記録が無い", () => {
@@ -221,7 +223,7 @@ describe("固定先の取得", () => {
     const c = result.checks.find((x) => x.id === "inputs:3-2");
     expect(c?.findings.map((f) => f.code)).toEqual([
       "table.rows.min",
-      ...Array(4).fill("inputs.required.missing"),
+      ...Array(6).fill("inputs.required.missing"),
     ]);
     expect(errorCodes(result)).toContain("scope.unresolved");
   });
@@ -264,13 +266,13 @@ describe("固定先の更新の検知（警告）", () => {
     expect(run(root).summary.warnings).toBe(0);
     const mvp = readFileSync(join(FIXTURES_DIR, "todo-pass/docs/02-ux/mvp.md"), "utf8");
     advanceRemote(own, REPOS.spec, "docs/02-ux/mvp.md", `${mvp}\n追記\n`);
-    advanceRemote(own, REPOS.spec, "docs/01-planning/concept.md", "# 企画書\n");
+    advanceRemote(own, REPOS.spec, "docs/01-planning/research.md", "# 調査メモ\n");
     const result = run(root);
     expect(result.passed).toBe(true);
     const warnings = result.checks.flatMap((c) =>
       c.findings.filter((f) => f.severity === "warning"),
     );
-    // 固定していない concept.md の変更は警告しない
+    // 固定していない research.md の変更は警告しない
     expect(warnings.map((w) => w.code)).toEqual(["inputs.updated"]);
     expect(warnings[0]?.message).toContain("2-4 MVP スライス");
     expect(warnings[0]?.message).toContain("1 件");
@@ -321,7 +323,7 @@ describe("固定先の取り出し（--export-inputs）", () => {
     expect(existsSync(join(spec, "docs/02-ux/mvp.md"))).toBe(true);
     expect(existsSync(join(spec, "docs/01-planning/constraints.md"))).toBe(true);
     // 固定していないファイルは取り出さない
-    expect(existsSync(join(spec, "docs/01-planning/concept.md"))).toBe(false);
+    expect(existsSync(join(spec, "docs/01-planning/research.md"))).toBe(false);
     // 5-4 実装済みコード（パス "."）はリポジトリ全体
     expect(read(be, "src/server.js")).toBe(read(FIXTURES_DIR, "todo-be-pass/src/server.js"));
     expect(existsSync(join(be, "docs/04-api/openapi.yaml"))).toBe(true);

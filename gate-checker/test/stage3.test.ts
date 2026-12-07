@@ -55,7 +55,10 @@ describe("段階 3 の合格例（todo-fe-pass）", () => {
     const { result } = gate(fe(), 3);
     expect(result.checks.map((c) => c.id)).toEqual([
       "inputs:3-2",
+      "artifact:design-brief",
       "artifact:screens",
+      "artifact:design",
+      "tokens:design-tokens",
       "artifact:components",
       "json:mock-data",
       "artifact:evaluation",
@@ -82,8 +85,8 @@ describe("段階 3 の成果物の不合格例", () => {
         edit(
           r,
           SCR1,
-          "| 表示 | ログインできなかったこと | US-1-AC2 |",
-          "| 表示 | ログインできなかったこと | 評価で追加 |",
+          "| 表示 | 違反時の表示 | ログインできなかったこと | US-1-AC2 |",
+          "| 表示 | 違反時の表示 | ログインできなかったこと | 評価で追加 |",
         ),
       ["table.cell.kind"],
     ],
@@ -124,8 +127,8 @@ describe("段階 3 の成果物の不合格例", () => {
         edit(
           r,
           SCR1,
-          "| エラー表示 | 表示 | ログインできなかったこと | US-1-AC2 |",
-          "| エラー表示 | 表示 | ログインできなかったこと | US-1-AC2, US-1-AC9 |",
+          "| エラー表示 | 表示 | 違反時の表示 | ログインできなかったこと | US-1-AC2 |",
+          "| エラー表示 | 表示 | 違反時の表示 | ログインできなかったこと | US-1-AC2, US-1-AC9 |",
         ),
       ["id.unresolved"],
     ],
@@ -368,7 +371,7 @@ describe("判定でだけ行う検査（gateOnly）", () => {
 });
 
 describe("小項目の検査（--subitem）", () => {
-  it("3-3 は画面仕様だけで決め、後の小項目の成果物が無くても合格", () => {
+  it("3-3 は画面仕様とデザインの成果物だけで決め、後の小項目の成果物が無くても合格", () => {
     const root = fe();
     for (const f of ["components.md", "evaluation.md", "data-requirements.md", "mock-data"]) {
       rmSync(join(root, "docs/03-ui", f), { recursive: true });
@@ -377,7 +380,10 @@ describe("小項目の検査（--subitem）", () => {
     const s = sub(root, "3-3");
     expect(s.passed).toBe(true);
     expect(s.checks.map((c) => c.id)).toEqual([
+      "artifact:design-brief",
       "artifact:screens",
+      "artifact:design",
+      "tokens:design-tokens",
       "ids:format",
       "ids:duplicate",
       "ids:unresolved",
@@ -389,8 +395,8 @@ describe("小項目の検査（--subitem）", () => {
     edit(
       root,
       SCR1,
-      "| エラー表示 | 表示 | ログインできなかったこと | US-1-AC2 |",
-      "| エラー表示 | 表示 | ログインできなかったこと | US-1-AC02 |",
+      "| エラー表示 | 表示 | 違反時の表示 | ログインできなかったこと | US-1-AC2 |",
+      "| エラー表示 | 表示 | 違反時の表示 | ログインできなかったこと | US-1-AC02 |",
     );
     edit(root, DRQ, "| DRQ-4 |", "| DRQ-04 |");
     // 形式の誤った ID は「出所」の受け入れ条件にも数えない

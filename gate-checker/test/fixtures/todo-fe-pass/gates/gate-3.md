@@ -5,7 +5,10 @@
 | 成果物 | パス | コミット |
 |---|---|---|
 | 入力記録 | `docs/03-ui/inputs.md` | 0123456789abcdef0123456789abcdef01234567 |
+| デザイン指示書 | `docs/03-ui/design-brief.md` | 0123456789abcdef0123456789abcdef01234567 |
 | 画面仕様 | `docs/03-ui/screens/` | 0123456789abcdef0123456789abcdef01234567 |
+| デザイン方針 | `docs/03-ui/design.md` | 0123456789abcdef0123456789abcdef01234567 |
+| デザイントークン | `docs/03-ui/design.dtcg.json` | 0123456789abcdef0123456789abcdef01234567 |
 | コンポーネント一覧 | `docs/03-ui/components.md` | 0123456789abcdef0123456789abcdef01234567 |
 | モックデータ | `docs/03-ui/mock-data/` | 0123456789abcdef0123456789abcdef01234567 |
 | 評価結果 | `docs/03-ui/evaluation.md` | 0123456789abcdef0123456789abcdef01234567 |

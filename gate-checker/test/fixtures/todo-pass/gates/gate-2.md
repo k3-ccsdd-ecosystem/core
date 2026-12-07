@@ -42,3 +42,4 @@
 | 画面遷移 | `docs/02-ux/screens.md` | 3-2 |
 | MVP スライス | `docs/02-ux/mvp.md` | 3-2 |
 | 制約一覧 | `docs/01-planning/constraints.md` | 3-2 |
+| ペルソナ、ジャーニー | `docs/02-ux/personas.md` | 3-2 |
