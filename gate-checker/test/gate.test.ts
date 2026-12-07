@@ -403,6 +403,56 @@ describe("判定記録（--record）", () => {
     expect(result.checks.at(-1)?.findings[0]?.message).toContain("docs/02-ux/personas.md");
   });
 
+  it("所見の地の文の記入欄の記法は、「人の判定」の節の外の行で placeholder.remaining になり、インラインコードに入れると消える（L211、L212）", () => {
+    const root = copyFixture("todo-pass");
+    const file = "gates/gate-2.md";
+    // 判定の PR を作る前の形: 「人の判定」はテンプレートの記入欄のまま
+    edit(
+      root,
+      file,
+      /## 人の判定\n\n[\s\S]*?\n\n## 引き渡し物/,
+      [
+        "## 人の判定",
+        "",
+        "- 判定: {{Go / 条件付き Go / 保留 / No-Go}}",
+        "- 判定者: {{GitHub アカウント}}",
+        "- 日付: {{YYYY-MM-DD}}",
+        "- 条件: {{条件付き Go の条件、なければ「なし」}}",
+        "- 理由: {{判定の理由}}",
+        "",
+        "## 引き渡し物",
+      ].join("\n"),
+    );
+    const quote = "見出しが「# ペルソナ、ジャーニー: {{プロダクト名}}」のまま";
+    edit(
+      root,
+      file,
+      /(### AI レビューの所見\n\n)/,
+      `$1- 低: ${quote}（\`docs/02-ux/personas.md:1\`）\n`,
+    );
+    const lines = read(root, file).split("\n");
+    // 「人の判定」の節: 見出しの行から次の ## の見出しの前まで（行番号は 1 始まり）
+    const start = lines.indexOf("## 人の判定") + 1;
+    const end = lines.findIndex((l, i) => i >= start && l.startsWith("## ")) + 1;
+    const placeholders = () =>
+      gate(root, 2, true)
+        .result.checks.flatMap((c) => c.findings)
+        .filter((f) => f.code === "placeholder.remaining" && f.file === file)
+        .map((f) => ({ inside: (f.line ?? 0) > start && (f.line ?? 0) < end, line: f.line }));
+
+    const before = placeholders();
+    expect(before.filter((p) => !p.inside)).toEqual([
+      { inside: false, line: lines.findIndex((l) => l.includes(quote)) + 1 },
+    ]);
+    expect(before.filter((p) => p.inside)).toHaveLength(5);
+
+    // 引用をインラインコードに入れて書き直すと、「人の判定」の節の中の記入欄だけが残る
+    edit(root, file, quote, "見出しが `# ペルソナ、ジャーニー: {{プロダクト名}}` のまま");
+    const after = placeholders();
+    expect(after.filter((p) => !p.inside)).toEqual([]);
+    expect(after).toHaveLength(5);
+  });
+
   it("成果物が不合格なのに Go は矛盾、No-Go は記録できる", () => {
     const root = copyFixture("todo-pass");
     edit(root, "docs/01-planning/concept.md", "## スコープ外", "## 範囲外");

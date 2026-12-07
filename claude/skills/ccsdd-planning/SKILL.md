@@ -5,6 +5,7 @@ argument-hint: "<小項目 ID: 1-2 | 1-3 | 1-4> [補足（1-2: 「着想を伝�
 metadata:
   ccsdd-stage: "1"
   ccsdd-subitems: "1-2 1-3 1-4"
+  ccsdd-dialog-entries: "1-2:着想を伝える"
 ---
 
 # 企画（小項目 1-2〜1-4）

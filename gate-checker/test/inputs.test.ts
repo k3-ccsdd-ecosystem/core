@@ -15,6 +15,7 @@ import {
   FIXTURES_DIR,
   gate,
   RULES_DIR,
+  read,
   tempDir,
   write,
 } from "./helpers.ts";
@@ -142,6 +143,19 @@ describe("入力記録の検査（段階 3 の 3-2）", () => {
     const { result } = gate(root, 3);
     expect(result.passed).toBe(false);
     expect(errorCodes(result)).toEqual(expected);
+  });
+
+  it("更新履歴の旧コミットの「追加」（更新で増えた入力）と、理由の PR の URL を受け取る（L209）", () => {
+    const root = fe();
+    edit(
+      root,
+      INPUTS,
+      /(\| 初回 \|\n)/,
+      `$1| 2026-12-08 | 1-4、2-1 | 追加 | ${remotes.spec} | core への追従の後の再判定 https://github.com/k3-ccsdd-ecosystem/todo-spec/pull/10 |\n`,
+    );
+    expect(read(root, INPUTS)).toContain("| 追加 |");
+    const { result } = gate(root, 3);
+    expect(errorCodes(result)).toEqual([]);
   });
 
   it("手元に無いコミットを取得できなければ、理由を書いて不合格", () => {
