@@ -18763,7 +18763,7 @@ function checkHandoff(doc, rule) {
 }
 var stageDocsPathspec = (stage) => `:(glob)docs/${String(stage).padStart(2, "0")}-*/**`;
 function checkTarget(root, doc, rules) {
-  if (gitTop(root) === null || git(root, ["rev-parse", "--verify", "--quiet", "HEAD"]) === null)
+  if (git(root, ["rev-parse", "--show-prefix"]) !== "" || git(root, ["rev-parse", "--verify", "--quiet", "HEAD"]) === null)
     return [];
   const findings = [];
   const file = rules.record.path;

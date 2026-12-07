@@ -110,6 +110,15 @@ describe("判定記録の対象のコミット（L191）", () => {
     const root = copyFixture("todo-pass");
     expect(errorCodes(runGateRecord(root, 1).result)).toEqual([]);
   });
+
+  it("作業ツリーのトップでないルート（別のリポジトリの中の試験の資材）では検査しない", () => {
+    const top = tempDir();
+    sh(top, ["init", "-q", "-b", "main"]);
+    const root = join(top, "fixture");
+    cpSync(copyFixture("todo-pass"), root, { recursive: true });
+    commitAll(top, "fixture");
+    expect(errorCodes(runGateRecord(root, 1).result)).toEqual([]);
+  });
 });
 
 describe("PR ごとの成果物と判定記録の検査（--pr-check。L188）", () => {

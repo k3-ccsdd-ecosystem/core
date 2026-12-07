@@ -6,7 +6,7 @@ import { type ArtifactContext, checkArtifact, finalize } from "./artifacts.js";
 import { checkTokens } from "./dtcg.js";
 import { exists, globFiles, matchesAny, readText, stemOf } from "./files.js";
 import { checkFeature } from "./gherkin.js";
-import { git, gitTop, runGit } from "./git.js";
+import { git, runGit } from "./git.js";
 import { IdClassifier, type IdToken, isDefinitionToken } from "./ids.js";
 import {
   checkInputs,
@@ -532,10 +532,14 @@ export const stageDocsPathspec = (stage: number) =>
 
 /**
  * 「対象」のコミットが HEAD の履歴にあり、そのコミットと作業ツリーの間で段階の成果物の置き場に差が無い（L191）。
- * git 管理外のルートと、コミットが 1 つも無いリポジトリ（判定記録がまだコミットされていない）では検査しない。
+ * ルートが git の作業ツリーのトップでないとき（git 管理外、別のリポジトリの中の試験の資材など）と、
+ * コミットが 1 つも無いリポジトリ（判定記録がまだコミットされていない）では検査しない。
  */
 function checkTarget(root: string, doc: MarkdownDoc, rules: StageRules): Finding[] {
-  if (gitTop(root) === null || git(root, ["rev-parse", "--verify", "--quiet", "HEAD"]) === null)
+  if (
+    git(root, ["rev-parse", "--show-prefix"]) !== "" ||
+    git(root, ["rev-parse", "--verify", "--quiet", "HEAD"]) === null
+  )
     return [];
   const findings: Finding[] = [];
   const file = rules.record.path;
