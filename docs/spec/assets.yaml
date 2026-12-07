@@ -169,6 +169,18 @@ functions:
       - .github/workflows/ci.yml # job code-check
       - .github/workflows/pr-body.yml # PR 本文の検査
       - .github/workflows/close-issues.yml # マージの後の Issue のクローズ
+  F1-7:
+    core:
+      - claude/skills/ccsdd-planning/SKILL.md # 1-2 の「着想を伝える」（L198）
+      - claude/skills/ccsdd-constraints/SKILL.md # 1-6 の「外部条件を伝える」（L198）
+      - claude/skills/ccsdd-ui-mock/SKILL.md # 3-3 の「要件を伝える」「デザインを選ぶ」、3-8 の「結果を伝える」
+      - claude/skills/ccsdd-gate/SKILL.md # 判定の小項目の「判定を伝える」（L194）
+      - templates/fe/03-ui/evaluation.md # 結果の渡し方（対話の始め方）
+      - templates/fe/03-ui/design.md # 案の見方と選び方（対話の始め方）
+      - claude/rules/delegation.md # 人が伝える事項を AI が決めない
+      - claude/settings.json # claudeMdExcludes、autoMemoryEnabled（対話にも効く。L128）
+      - claude/settings.fe.json # 人の GitHub アカウントの参照の許可（L130）
+      - claude/settings.be.json
 
   # F2 成果物の統制
   F2-1:
