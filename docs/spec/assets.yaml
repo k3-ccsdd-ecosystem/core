@@ -285,6 +285,7 @@ functions:
       - claude/rules/delegation.md
       - claude/rules/git-issue-pr.md # 手元にだけ残った作業ブランチ（再判定。L185）
       - claude/settings.fe.json # gh api user（判定者の既定。L194）
+      - gate-checker/src/record-state.ts # --record-state（判定記録の状態。L220）
   F3-5:
     core:
       - claude/skills/ccsdd-gate/SKILL.md

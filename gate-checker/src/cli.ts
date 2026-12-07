@@ -3,6 +3,7 @@
 // gate-check --stage <n> --root <repo-path> --export-inputs <dir>
 // gate-check --stage <n> --root <repo-path> --pr-body <file> --issue <file> [--json]
 // gate-check --pr-check --base <rev> [--branch <name>] [--main] [--github] --root <repo-path> [--json]
+// gate-check --stage <n> --root <repo-path> --record-state
 
 import { appendFileSync, existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -10,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { parseIssueJson } from "./pr-body.js";
 import { formatPrCheck, runPrCheck, summaryMarkdown } from "./pr-check.js";
+import { recordState } from "./record-state.js";
 import { formatText } from "./report.js";
 import { runExportInputs, runGate, runPrBody } from "./run.js";
 import { ConfigError } from "./types.js";
@@ -17,6 +19,7 @@ import { TOOL_VERSION } from "./version.js";
 
 export const USAGE = `使い方: gate-check --stage <n> [--root <repo-path>] [オプション]
        gate-check --pr-check --base <rev> [--branch <name>] [--main] [--github] [--root <repo-path>]
+       gate-check --stage <n> --record-state [--root <repo-path>]
 
 段階 <n> の完了条件を対象リポジトリで検査し、gates/gate-<n>.result.json を書く。
 不合格なら終了コード 1、引数・完了条件の誤りは 2。
@@ -26,12 +29,16 @@ export const USAGE = `使い方: gate-check --stage <n> [--root <repo-path>] [�
 --branch の段階の不合格だけを失敗（終了コード 1）にする。ほかの段階の不合格は「再判定が要る段階」の警告にする。
 --main では、判定記録が --base にある段階の成果物（docs/<段階番号 2 桁>-<英名>/）を変えて
 判定記録を変えていなければ失敗にする。
+--record-state は、origin/main と HEAD の gates/gate-<n>.md を比べて判定記録の状態を 1 語で出す
+（none: どちらにも無い、merged: origin/main にあり HEAD と同じ、changed: HEAD にあり origin/main に無いか違う、
+removed: origin/main にあり HEAD に無い）。取得はしない。出せれば 0、git のリポジトリでない・origin/main が無いなどは 2。
 
 オプション:
   --stage <n>              段階番号（必須）
   --root <path>            対象リポジトリのルート（既定: カレントディレクトリ）
   --rules-dir <dir>        完了条件のディレクトリ（既定: この CLI の ../rules）
   --record                 判定記録 gates/gate-<n>.md も検査する（人の判定の記入後、CI で使う）
+  --record-state           判定記録の状態（none、merged、changed、removed）を出す（--stage と --root とだけ使う。検査はしない）
   --subitem <ID>           合否を小項目 <ID> の成果物の検査と、その成果物の中の ID の指摘だけで決める（結果 JSON は書かない）
   --no-write               結果 JSON を書かない
   --json                   標準出力に結果 JSON を出す
@@ -88,6 +95,7 @@ export function main(argv: string[], io: Io = { out: console.log, err: console.e
     io.err(`--stage に 1〜12 の整数を指定してください\n\n${USAGE}`);
     return 2;
   }
+  if (values["record-state"]) return mainRecordState(values, stage, io);
   const prMode = values["pr-body"] !== undefined || values.issue !== undefined;
   const exportMode = values["export-inputs"] !== undefined;
   const exclusive = [prMode, exportMode, values.record === true, values.subitem !== undefined];
@@ -158,7 +166,16 @@ function mainPrCheck(values: Values, io: Io): number {
     );
     return 2;
   }
-  const others = ["stage", "record", "subitem", "no-write", "export-inputs", "pr-body", "issue"];
+  const others = [
+    "stage",
+    "record",
+    "record-state",
+    "subitem",
+    "no-write",
+    "export-inputs",
+    "pr-body",
+    "issue",
+  ];
   if (others.some((k) => values[k as keyof Values] !== undefined)) {
     io.err(
       `--pr-check は ${others.map((k) => `--${k}`).join("、")} と同時に指定できません\n\n${USAGE}`,
@@ -187,6 +204,30 @@ function mainPrCheck(values: Values, io: Io): number {
   }
 }
 
+/** --record-state（判定記録の状態。L220） */
+function mainRecordState(values: Values, stage: number, io: Io): number {
+  const allowed = new Set(["stage", "root", "record-state"]);
+  const extra = Object.keys(values).filter(
+    (k) => !allowed.has(k) && values[k as keyof Values] !== undefined,
+  );
+  if (extra.length > 0) {
+    io.err(
+      `--record-state は --stage と --root とだけ使います（${extra.map((k) => `--${k}`).join("、")}）\n\n${USAGE}`,
+    );
+    return 2;
+  }
+  try {
+    io.out(recordState(resolve(values.root ?? "."), stage));
+    return 0;
+  } catch (e) {
+    if (e instanceof ConfigError) {
+      io.err(e.message);
+      return 2;
+    }
+    throw e;
+  }
+}
+
 function parse(argv: string[]) {
   return parseArgs({
     args: argv,
@@ -197,6 +238,7 @@ function parse(argv: string[]) {
       root: { type: "string" },
       "rules-dir": { type: "string" },
       record: { type: "boolean" },
+      "record-state": { type: "boolean" },
       subitem: { type: "string" },
       "no-write": { type: "boolean" },
       json: { type: "boolean" },
