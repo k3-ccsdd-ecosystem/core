@@ -141,13 +141,15 @@ functions:
       - claude/rules/git-issue-pr.md # 変更を依頼する Issue（L155）
       - claude/rules/commands.md # 変更を依頼する Issue（--repo）
     template-fe:
-      - CLAUDE.md # 構成規約
-      - package.json # 依存と、lint・typecheck・test・build・generate:api のコマンド
+      - CLAUDE.md # 構成規約（モックと API の切り替え（L160）、通信のエラー（L158）を含む）
+      - package.json # 依存と、lint・typecheck・test・build・generate:api・dev:api のコマンド
       - package-lock.json
       - tsconfig.json
       - biome.json
-      - vite.config.ts # ビルドと単体試験の設定
+      - vite.config.ts # ビルドと単体試験の設定（環境変数の置き換えを試験ごとに戻す）
       - src/test/setup.ts # 単体試験の設定
+      - src/mock/data-source.ts # モックと API の切り替え（isMock。L160）
+      - src/mock/request.ts # API の呼び出しの結果と通信のエラーの文（L158）
       - scripts/generate-api.ts # npm run generate:api（API クライアントの生成）
       - scripts/inputs.ts # 入力記録と取り出し先の読み方
       - scripts/run-bin.ts # --export-inputs の実行
@@ -457,10 +459,12 @@ functions:
       - claude/rules/documents.md # 人の作業の手順を、その成果物だけで行えるように書く（L121）
       - gate-checker/rules/stage-3.json # 全受け入れ条件の評価、手順の表・開く URL・モックの状態の選び方、前提とモックの状態の列、対話を始める claude のコードブロック、充足と解消（gateOnly）
     template-fe:
-      - CLAUDE.md # 評価結果に写す依存の導入とモックの起動のコマンド、開く URL、状態を選ぶ欄と初期の表示に戻す方法
+      - CLAUDE.md # 評価結果に写す依存の導入とモックの起動のコマンド、開く URL、状態を選ぶ欄と初期の表示に戻す方法、配色を切り替える欄の名前（L170）
       - src/mock/useMockState.ts # モックデータの状態の選択
-      - src/mock/MockStatePicker.tsx # 評価者が状態を選ぶ欄と、初期の表示に戻す操作
-      - src/mock/fixed-style.ts # 状態の選択と初期の表示に戻す操作の、製品のトークンを使わない決まった見た目
+      - src/mock/MockStatePicker.tsx # 評価者が状態を選ぶ欄と、初期の表示に戻す操作、配色を切り替える欄（L170）
+      - src/mock/fixed-style.ts # 状態の選択、初期の表示に戻す操作、配色の切り替えの、製品のトークンを使わない決まった見た目
+      - src/mock/design/scheme.ts # 動くモックの配色の切り替え（L170）
+      - src/mock/data-source.ts # 接続の後もモックの起動はモックデータ（L160）
   F9-2:
     core:
       - claude/settings.be.json # npm run contract の allow
@@ -473,7 +477,8 @@ functions:
     template-be:
       - .github/workflows/ci.yml # job contract
       - package.json # contract・mock のコマンドと、@redocly/cli、@scalar/mock-server
-      - scripts/contract.ts # npm run contract
+      - scripts/contract.ts # npm run contract、出力の行（lint の指摘と lint の警告の要約。L153）
+      - scripts/lint-report.ts # lint の JSON の出力から、指摘の行と警告の要約の行を作る
       - scripts/mock.ts # モックサーバの起動
       - scripts/mock-server.ts # npm run mock（BE と同じポート）
       - scripts/run-bin.ts # redocly の実行
@@ -490,6 +495,9 @@ functions:
       - test/contract.ts # contractErrors（応答と契約の照合）
       - test/fixtures/ # 試験の基盤（L95）。contractErrors の試験が読む契約の見本
       - vitest.config.ts # test/ の試験を含む
+      - src/app.ts # 未定義の経路の 404 と想定外のエラーの 500（L163）。5-4 の単体試験が確かめる
+      - src/errors.ts # エラー応答の本文（エラー規約の形式に 5-4 が合わせる）
+      - CLAUDE.md # 単体試験と API の試験の分担、未定義の経路と想定外のエラーの処理と単体試験の置き場
   F9-4:
     core:
       - claude/settings.fe.json # npm run e2e と gh issue reopen（be の Issue を含む）の allow
@@ -499,10 +507,14 @@ functions:
       - gate-checker/src/inputs.ts # --export-inputs
     template-fe:
       - .github/workflows/ci.yml # job e2e
-      - package.json # e2e のコマンドと、@playwright/test、playwright-bdd
-      - playwright.config.ts # BE と FE の起動、1 ワーカー
+      - package.json # e2e・dev:api のコマンドと、@playwright/test、playwright-bdd
+      - playwright.config.ts # FE の起動（npm run dev:api）、ステップの定義とシナリオの前の処理、1 ワーカー
       - e2e/steps/.gitkeep # E2E のステップ定義の置き場。job e2e が動く条件
-      - scripts/e2e.ts # npm run e2e
+      - scripts/e2e.ts # npm run e2e、be の依存の導入
+      - scripts/e2e-backend.ts # BE の起動・停止・起動し直し（データを空にする。L161）
+      - scripts/e2e-hooks.ts # シナリオの前の BE の起動し直し（L161）
+      - scripts/e2e-data.ts # 前提のデータの値（モックデータの状態。L161）
+      - CLAUDE.md # 前提のデータの作り方とステップの定義の置き場（L161）
       - scripts/inputs.ts # 取り出した .feature と be の場所
       - scripts/run-bin.ts # --export-inputs、bddgen、playwright の実行
       - vite.config.ts # 開発サーバのポート（strictPort）
@@ -545,8 +557,9 @@ functions:
       - src/mock/design/sources.ts # 製品のデザイントークン、デザイン指示書、デザイン方針の読み込み
       - src/mock/design/default.dtcg.json # 雛形の既定の値（トークンのファイルが無いときと読めない名前）
       - src/mock/design/default.dark.dtcg.json # 雛形の既定の暗い配色
-      - src/mock/design/vars.ts # CSS のカスタムプロパティ
-      - src/mock/design/parts.ts # 部品の型のクラス（part）と、採用したトークンの適用
+      - src/mock/design/vars.ts # CSS のカスタムプロパティと、暗い配色の当て方（prefers-color-scheme と、動くモックで選んだ配色）
+      - src/mock/design/app.ts # 製品の画面に当てる見た目（採用したトークン）の適用
+      - src/mock/design/parts.ts # 部品の型のクラス（part）
       - src/mock/design/parts.css # 部品の型ごとのスタイル（フォーカス・無効・違反時の見た目）
       - src/mock/design/Samples.tsx # 見本と、案と配色の切り替え
       - src/mock/design/samples-main.tsx # 見本のエントリ
