@@ -10,9 +10,9 @@
 
 共通の進め方とパスの書き方は [段階に共通の進め方](./README.md) にある。
 
-## 1. 小項目の対応表
+## 1. 小項目の対応表と書く範囲
 
-小項目ごとに、何を入力に何を作るかと、作る手段と機械チェックを示す。段階 5 は、新規開発と既存システムの更改のどちらでも全小項目を行う。
+小項目ごとに、何を入力に何を作るかと、作る手段と機械チェック、書く範囲を示す。段階 5 は、新規開発と既存システムの更改のどちらでも全小項目を行う。
 
 ### 入力と成果物
 
@@ -38,14 +38,14 @@
 
 | ID | テンプレート | skill | subagent | 機械チェック |
 |---|---|---|---|---|
-| 5-1 | `be/05-backend/sequences.md` | `ccsdd-backend` | be-developer | 必須節、全 API にシーケンス、全シーケンスが API を参照、`SEQ` の形式・重複・参照 |
+| 5-1 | `be/05-backend/sequences.md` | `ccsdd-backend` | be-developer | 必須節、シーケンス図とデータフローの表、操作の値、全 API にシーケンス、全シーケンスが API を参照、全エンティティを読み書き（警告）、`SEQ` の形式・重複・参照 |
 | 5-2 | `be/05-backend/persistence.md` | `ccsdd-backend` | be-developer | 必須節、表、全エンティティにスキーマ |
 | 5-3 | `common/issue.md` | `ccsdd-issues` | be-developer | —（判定の PR の CI が段階の Issue の完了を検査する） |
 | 5-4 | `common/pr.md` | `ccsdd-implement` | be-developer | —（実装の PR ごとに CI がコードと PR の本文を検査する） |
 | 5-5 | `be/05-backend/api-test-results.md` | `ccsdd-backend` | be-developer | 必須節、コマンド・対象コミット・実行日時、全 API に結果、結果の値 |
 | 5-6 | `be/05-backend/local-run.md` | `ccsdd-backend` | be-developer | 必須節、表、秘密情報の値 |
 | 5-7 | `be/05-backend/runtime-requirements.md` | `ccsdd-backend` | be-developer | 必須節、4 項目の網羅、表の全列 |
-| 5-8 | `common/gate.md` | `ccsdd-gate` | reviewer | 段階 5 の完了条件のすべて（全 API の試験の合格を含む）。CI では判定記録、コードの検査（API の試験を含む）、BE の起動、段階の Issue の完了も |
+| 5-8 | `common/gate.md` | `ccsdd-gate` | reviewer | 段階 5 の完了条件のすべて（全 API の試験の合格を含む）。CI では判定記録、コードの検査（API の試験を含む）、契約の検証、BE の起動、段階の Issue の完了も |
 
 ### 書く範囲
 

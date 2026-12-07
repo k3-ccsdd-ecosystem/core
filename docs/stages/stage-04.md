@@ -10,9 +10,9 @@
 
 共通の進め方とパスの書き方は [段階に共通の進め方](./README.md) にある。
 
-## 1. 小項目の対応表
+## 1. 小項目の対応表と書く範囲
 
-小項目ごとに、何を入力に何を作るかと、作る手段と機械チェックを示す。段階 4 は、新規開発と既存システムの更改のどちらでも全小項目を行う。
+小項目ごとに、何を入力に何を作るかと、作る手段と機械チェック、書く範囲を示す。段階 4 は、新規開発と既存システムの更改のどちらでも全小項目を行う。
 
 ### 入力と成果物
 
@@ -41,7 +41,7 @@
 | 4-4 | `be/04-api/auth-errors.md` | `ccsdd-api-contract` | api-designer | 必須節、方式の値、根拠の制約、表 |
 | 4-5 | `be/04-api/openapi.yaml` | `ccsdd-api-contract` | api-designer | YAML の構文、全操作に API ID、全操作がデータ要求を参照、全データ要求に API、`API` の形式・重複・参照 |
 | 4-6 | `be/04-api/contract-check.md` | `ccsdd-api-contract` | api-designer | 必須節、結果の値、対象コミット、対応表と openapi.yaml の参照の一致、全データ要求が対応表にある |
-| 4-7 | `common/gate.md` | `ccsdd-gate` | reviewer | 段階 4 の完了条件のすべて（lint とモックサーバの合格を含む）。CI では判定記録、コードの検査、契約の検証も |
+| 4-7 | `common/gate.md` | `ccsdd-gate` | reviewer | 段階 4 の完了条件のすべて（lint とモックサーバの合格を含む）。CI では判定記録、コードの検査、契約の検証、BE の起動も |
 
 ### 書く範囲
 
