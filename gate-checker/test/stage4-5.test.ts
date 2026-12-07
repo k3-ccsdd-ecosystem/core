@@ -323,6 +323,21 @@ describe("段階 5 の不合格例", () => {
       ["table.cell.invalid"],
     ],
     [
+      "ローカル実行手順に API の呼び出しの例が無い操作がある",
+      (r) => edit(r, "docs/05-backend/local-run.md", /\| API-3 \| POST \/todos .*\n/, ""),
+      ["id.coverage"],
+    ],
+    [
+      "ローカル実行手順に実行する場所が無い",
+      (r) => edit(r, "docs/05-backend/local-run.md", /- 実行する場所: .*\n/, ""),
+      ["field.missing"],
+    ],
+    [
+      "ローカル実行手順に設定値の変え方が無い",
+      (r) => edit(r, "docs/05-backend/local-run.md", /- 変え方: .*\n/, ""),
+      ["field.missing"],
+    ],
+    [
       "依存ミドルウェアの表も「該当なし」も無い",
       (r) =>
         edit(
