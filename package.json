@@ -18,7 +18,8 @@
     "test": "vitest run",
     "build": "node gate-checker/build.ts",
     "gate-check": "node gate-checker/dist/gate-check.mjs",
-    "check-spec-assets": "node scripts/check-spec-assets.ts"
+    "check-spec-assets": "node scripts/check-spec-assets.ts",
+    "check-vendored": "node scripts/import-vendored.ts --check"
   },
   "dependencies": {
     "@cucumber/gherkin": "42.0.1",

@@ -29,6 +29,9 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - name: 輸入物が輸入の記録と一致する
+        # 検査の内容は docs/spec/functions.md の F5-5（輸入物の取り込み）。vendored/ の下の hash と過不足を照合する（L176）
+        run: npm run check-vendored
       # 対応表の検査に使う雛形の main（L144）。公開リポジトリのため認証情報を残さない
       - name: template-spec の main を取得する
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
