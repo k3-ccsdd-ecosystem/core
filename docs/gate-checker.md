@@ -149,7 +149,7 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
   - `pathKeys`（値のパスの存在を検査するキー）
   - `keysMatch`（オブジェクトのキーの集合を、表の列の値とそろえる。`key`、`file`（`{id}` はファイル名の ID）、`section`、`column`）
   - `valuesMatch`（オブジェクトの各値のキーの集合を、表の列の値（`<名前>[].<項目>` は `<名前>`）とそろえる。`<名前>[].<項目>` を持つ名前の値は、各要素のキーの集合がその項目の集合と同じ配列であること。`key`、`file`、`section`、`column` は `keysMatch` と同じ）
-- `openapi[]` の項目: `path`、`idKind`（操作の `x-ccsdd-id` の ID の種類。全操作にちょうど 1 つ）、`refKinds`（`x-ccsdd-refs` に 1 つ以上要る ID の種類）。`x-ccsdd-id` を定義、`x-ccsdd-refs` を参照として読み、操作が定義の範囲になる（`consistency[]` で使う）
+- `openapi[]` の項目: `path`、`idKind`（操作の `x-ccsdd-id` の ID の種類。全操作にちょうど 1 つ）、`refKinds`（`x-ccsdd-refs` に 1 つ以上要る ID の種類）、`requiredResponses`（全操作の `responses` に要るステータス。例: `"500"`）。`x-ccsdd-id` を定義、`x-ccsdd-refs` を参照として読み、操作が定義の範囲になる（`consistency[]` で使う）
 - `gateOnly` を付けられるのは、`artifacts[]`、`tables[]`、`fields[]`、`coverage[]`、`consistency[]`
 
 ### 規則を変えるとき

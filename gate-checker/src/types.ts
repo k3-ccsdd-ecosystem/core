@@ -222,6 +222,8 @@ export interface OpenApiRule {
   idKind: string;
   /** x-ccsdd-refs に 1 つ以上要る ID の種類 */
   refKinds: string[];
+  /** 全操作の responses に要るステータス（例: "500"） */
+  requiredResponses?: string[];
 }
 
 export interface RecordRule extends ArtifactRule {

@@ -19,6 +19,8 @@ export interface Operation {
   ids: IdToken[] | null;
   /** x-ccsdd-refs の ID（キーが無ければ null） */
   refs: IdToken[] | null;
+  /** responses のキー（ステータス。例: "200"） */
+  responses: string[];
 }
 
 export interface OpenApiDoc {
@@ -74,12 +76,17 @@ export function parseOpenApi(file: string, text: string, ids: IdClassifier): Ope
         const opRefs = op.has(REFS_KEY) ? idsIn(refsNode) : null;
         tokens.push(...(opIds ?? []), ...(opRefs ?? []));
         const pathName = isScalar(pathPair.key) ? String(pathPair.key.value) : "?";
+        const responsesNode = op.get("responses", true);
+        const responses = isMap(responsesNode)
+          ? responsesNode.items.flatMap((p) => (isScalar(p.key) ? [String(p.key.value)] : []))
+          : [];
         operations.push({
           label: `${method.toUpperCase()} ${pathName}`,
           line: start,
           endLine: end,
           ids: opIds,
           refs: opRefs,
+          responses,
         });
       }
     }
@@ -104,7 +111,7 @@ export function openApiDefinitions(
   return defs;
 }
 
-/** openapi[] の検査: YAML の構文、全操作に x-ccsdd-id がちょうど 1 つ、x-ccsdd-refs に refKinds が 1 つ以上 */
+/** openapi[] の検査: YAML の構文、全操作に x-ccsdd-id がちょうど 1 つ、x-ccsdd-refs に refKinds が 1 つ以上、responses に requiredResponses */
 export function checkOpenApi(
   rule: OpenApiRule,
   text: string | undefined,
@@ -149,6 +156,15 @@ export function checkOpenApi(
         `操作 ${op.label} の ${REFS_KEY} に ${rule.refKinds.join(" / ")} の ID が 1 つ以上必要です`,
         op.refs?.[0]?.line ?? op.line,
       );
+    }
+    for (const status of rule.requiredResponses ?? []) {
+      if (!op.responses.includes(status)) {
+        err(
+          "openapi.response.missing",
+          `操作 ${op.label} の responses に ${status} がありません`,
+          op.line,
+        );
+      }
     }
   }
   return finalize(result);
