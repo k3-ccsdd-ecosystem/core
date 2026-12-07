@@ -30,8 +30,6 @@ const EXTRA_ALLOW = {
     "Bash(npm run build *)",
     "Bash(npm run e2e *)",
     "Bash(npm run generate:api *)",
-    // 評価者の既定（認証済みの GitHub アカウント）。完全一致だけを許す（L130）
-    "Bash(gh api user --jq .login)",
   ],
   be: [...ISSUE_ALLOW, "Bash(npm run build *)", "Bash(npm run contract *)"],
 };
@@ -236,7 +234,10 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["fe", "npm run build"],
     ["fe", "npm run e2e"],
     ["fe", "npm run generate:api"],
+    // 評価者と判定者の既定（認証済みの GitHub アカウント）は全種類で許す（L130、L194）
+    ["spec", "gh api user --jq .login"],
     ["fe", "gh api user --jq .login"],
+    ["be", "gh api user --jq .login"],
     ["be", "gh label list"],
     ["be", "gh label create stage-5"],
     ["be", "gh issue reopen 3"],
@@ -279,13 +280,14 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["spec", "gh label create stage-3"],
     ["spec", "gh issue reopen 1"],
     ["spec", "npm run build"],
-    // 評価者の既定の参照は完全一致だけ。gh api のほかの呼び出しと、ほかの種類には許さない（L130）
+    // 評価者と判定者の既定の参照は完全一致だけ。gh api のほかの呼び出しには許さない（L130、L194）
     ["fe", "gh api user"],
     ["fe", "gh api user --jq .email"],
     ["fe", "gh api user --jq .login -X PATCH"],
     ["fe", "gh api repos/a/b"],
-    ["be", "gh api user --jq .login"],
-    ["spec", "gh api user --jq .login"],
+    ["spec", "gh api user"],
+    ["spec", "gh api repos/a/b"],
+    ["be", "gh api user --jq .email"],
   ] as const)("%s の allow に無い: %s", (type, cmd) => {
     expect(allowedIn(SETTINGS[type], cmd)).toBe(false);
   });
