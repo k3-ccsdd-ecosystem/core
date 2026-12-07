@@ -129,6 +129,7 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
 | `artifacts[].files` | ID ごとに分けた Markdown の成果物（glob）。各ファイルに同じ検査を行い、ファイル名の ID が定義されていることを検査する |
 | `artifacts[].blocks` | 節ごとに要るコードブロック |
 | `tables[].kinds` | 列ごとに、値に含まれるべき ID の種類（例: 「出所」に `US` か `US-AC`） |
+| `tables[].kindsOrValues` | 列ごとに、`kinds` の ID の代わりに書いてよい値（セル全体が一致すること。例: 「core の既定」） |
 | `tables[].none` | 表を置かず、節の本文をこれらの語のどれかで始めてよい（[gates.md](./gates.md) の「表を置かない節」） |
 | `tables[].perSubsection`、`blocks[].perSubsection` | `section` の直下の各節に、それぞれ表・コードブロックがあること |
 | `json[]` | JSON の成果物 |

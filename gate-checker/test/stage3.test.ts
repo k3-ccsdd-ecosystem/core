@@ -101,6 +101,28 @@ describe("段階 3 の成果物の不合格例", () => {
       ["table.missing"],
     ],
     [
+      "画面仕様に「通信のエラー」の節が無い",
+      (r) => edit(r, SCR2, /## 通信のエラー\n[\s\S]*?(?=## 表示データ)/, ""),
+      ["section.missing"],
+    ],
+    [
+      "通信のエラーの表も「該当なし」も無い",
+      (r) => edit(r, SCR2, /(## 通信のエラー\n)[\s\S]*?(?=## 表示データ)/, "$1\n後で書く\n\n"),
+      ["table.missing"],
+    ],
+    [
+      "通信のエラーの出所が ID でも「core の既定」でもない",
+      (r) =>
+        edit(r, SCR2, "完了ボタンの近くに出す | core の既定 |", "完了ボタンの近くに出す | 既定 |"),
+      ["table.cell.kind"],
+    ],
+    [
+      "「core の既定」は通信のエラーの節でだけ出所に書ける",
+      (r) => edit(r, SCR2, "| 一覧を変えない | US-2-AC2 |", "| 一覧を変えない | core の既定 |"),
+      // MVP の受け入れ条件 US-2-AC2 も、どの画面仕様の出所にも無くなる
+      ["table.cell.kind", "id.coverage"],
+    ],
+    [
       "画面仕様の表の出所が空欄",
       (r) => edit(r, SCR2, "| 一覧を変えない | US-2-AC2 |", "| 一覧を変えない |  |"),
       // MVP の受け入れ条件 US-2-AC2 も、どの画面仕様の出所にも無くなる
@@ -283,6 +305,22 @@ describe("段階 3 の成果物の不合格例", () => {
     const root = fe();
     edit(root, EVAL, /## 修正点\n[\s\S]*$/, "## 修正点\n\nなし\n");
     expect(errorCodes(gate(root, 3).result)).toEqual([]);
+  });
+
+  it("読み書きの無い画面は、通信のエラーの表を置かずに「該当なし（理由）」と書ける", () => {
+    const root = fe();
+    edit(
+      root,
+      SCR2,
+      /(## 通信のエラー\n)[\s\S]*?(?=## 表示データ)/,
+      "$1\n該当なし（表示データを読まず、データを作る・変える・消す操作も無い）\n\n",
+    );
+    expect(errorCodes(gate(root, 3).result)).toEqual([]);
+  });
+
+  it("通信のエラーの出所は、受け入れ条件でも「core の既定」でもよい", () => {
+    const { result } = gate(fe(), 3);
+    expect(errorCodes(result)).toEqual([]);
   });
 });
 

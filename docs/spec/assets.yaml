@@ -132,13 +132,13 @@ functions:
     core:
       - claude/settings.fe.json # npm run build の allow、依存とビルド・試験の設定の Edit の deny
       - claude/settings.be.json # npm run build の allow、依存とビルド・試験の設定の Edit の deny
-      - claude/skills/ccsdd-implement/SKILL.md # 入力に無い決定と変更を依頼する Issue（L155）、5-4 の単体試験（L157）
+      - claude/skills/ccsdd-implement/SKILL.md # 入力に無い決定と変更を依頼する Issue（L155）、5-4 の単体試験（L157）、6-3 の契約の不足（L159）とモックを残すこと（L160）、画面の見た目の範囲（L164）
       - claude/agents/ui-designer.md
       - claude/agents/be-developer.md
       - claude/agents/fe-developer.md
-      - claude/agents/reviewer.md # コードのレビュー（構成規約が求める処理、入力に無い決定）
+      - claude/agents/reviewer.md # コードのレビュー（構成規約が求める処理、入力に無い決定、画面の見た目の範囲、通信のエラー、モックを残すこと、契約の不足）
       - templates/common/pr.md # 入力に無く決めた事項
-      - claude/rules/git-issue-pr.md
+      - claude/rules/git-issue-pr.md # 変更を依頼する Issue（L155）
       - claude/rules/commands.md # 変更を依頼する Issue（--repo）
     template-fe:
       - CLAUDE.md # 構成規約
@@ -173,7 +173,7 @@ functions:
       - templates/fe/
       - templates/be/
       - claude/rules/documents.md
-      - gate-checker/src/artifacts.ts
+      - gate-checker/src/artifacts.ts # 表の出所の ID の代わりの値（kindsOrValues）
       - gate-checker/src/markdown.ts
       - gate-checker/src/json.ts # JSON の成果物（モックデータ）
       - gate-checker/src/openapi.ts # OpenAPI の成果物
@@ -493,8 +493,8 @@ functions:
   F9-4:
     core:
       - claude/settings.fe.json # npm run e2e と gh issue reopen（be の Issue を含む）の allow
-      - claude/skills/ccsdd-integration/SKILL.md
-      - templates/fe/06-integration/e2e-results.md
+      - claude/skills/ccsdd-integration/SKILL.md # 前提のデータ（L161）
+      - templates/fe/06-integration/e2e-results.md # 前提のデータの値
       - gate-checker/rules/stage-6.json # 全 MVP 受け入れ条件に E2E、全合格（gateOnly）
       - gate-checker/src/inputs.ts # --export-inputs
     template-fe:
@@ -527,8 +527,8 @@ functions:
       - templates/fe/03-ui/design.md # 案の見方と選び方（見本の開き方、対話での選び方）
       - templates/fe/03-ui/design.dtcg.json # 必須の名前と型
       - templates/fe/03-ui/design.dark.dtcg.json # 暗い配色の必須の名前と型
-      - templates/fe/03-ui/screens/SCR-n.md # 要素の見た目（部品の型）
-      - gate-checker/rules/stage-3.json # デザイン指示書、画面仕様の見た目、デザイン方針、デザイントークン（tokens）
+      - templates/fe/03-ui/screens/SCR-n.md # 要素の見た目（部品の型）、通信のエラー（L158）
+      - gate-checker/rules/stage-3.json # デザイン指示書、画面仕様の見た目と通信のエラー、デザイン方針、デザイントークン（tokens）
       - gate-checker/src/dtcg.ts # トークンの構文・型と値・参照・必須の名前・配色の組のコントラスト比・暗い配色のファイル
       - gate-checker/src/artifacts.ts # 表の行の値（rowValues）、行の数（rowsFrom）、パスの列（paths）、表の列の値のフィールド（fields[].inColumn）
       - claude/settings.fe.json # gh api user --jq .login（人のアカウントの既定）の allow、雛形の部品（src/mock/）の Edit の deny

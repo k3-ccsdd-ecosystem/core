@@ -180,11 +180,14 @@ function checkTableIn(
     for (const row of table.rows) {
       const v = row.cells[i] ?? "";
       if (v === "") continue; // 空欄は nonEmpty の検査で報告する
+      const instead = t.kindsOrValues?.[column] ?? [];
+      if (instead.includes(v)) continue;
       const found = ctx.ids.tokens(file, [v]).some((tk) => tk.kind && kinds.includes(tk.kind));
       if (!found) {
+        const or = instead.length > 0 ? `（または「${instead.join("」か「")}」）` : "";
         err(
           "table.cell.kind",
-          `節「${name}」の表の列「${column}」に ${kinds.join(" / ")} の ID がありません`,
+          `節「${name}」の表の列「${column}」に ${kinds.join(" / ")} の ID がありません${or}`,
           row.line,
         );
       }
