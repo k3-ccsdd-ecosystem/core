@@ -12,19 +12,53 @@ jobs:
   check:
     name: lint / typecheck / test / build
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        # 雛形を core の作業ツリーの外（隣）に取得するため、core は core/ に取得する
+        working-directory: core
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: core
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: core/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - name: 機能と資材の対応表が機能仕様書と core のファイルに一致する
-        # 検査の内容は docs/spec/functions.md の F8-2（機能と資材の対応の検査）
-        run: npm run check-spec-assets
+      # 対応表の検査に使う雛形の main（L144）。公開リポジトリのため認証情報を残さない
+      - name: template-spec の main を取得する
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: k3-ccsdd-ecosystem/template-spec
+          ref: main
+          path: template-spec
+          persist-credentials: false
+      - name: template-fe の main を取得する
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: k3-ccsdd-ecosystem/template-fe
+          ref: main
+          path: template-fe
+          persist-credentials: false
+      - name: template-be の main を取得する
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: k3-ccsdd-ecosystem/template-be
+          ref: main
+          path: template-be
+          persist-credentials: false
+      - name: 機能と資材の対応表が機能仕様書と core・雛形のファイルに一致する
+        # 検査の内容は docs/spec/functions.md の F8-2（機能と資材の対応の検査）。
+        # 雛形の main に対応表に無いファイルがあれば不合格。雛形の実装 PR の後で、対応表を core に PR で直す
+        run: >-
+          npm run check-spec-assets --
+          --repo template-spec=../template-spec
+          --repo template-fe=../template-fe
+          --repo template-be=../template-be
       - name: dist が src から作り直したものと一致する
         run: |
           npm run build

@@ -42,14 +42,12 @@ description: エコシステムの設計文書（docs/spec/、docs/stages/、doc
 
 ### 資材との照合（V8）
 
-1. core のクローンで `npm run check-spec-assets` を実行し、合格を確かめる
-2. 雛形（template-spec、template-fe、template-be）ごとに、`git ls-tree -r --name-only origin/main` でファイルを一覧する
-3. 一覧から、core の配布物（`core.lock` に載るファイル）を除く
-4. 残りのファイルのうち、対応表（`docs/spec/assets.yaml`）のそのリポジトリのパスに当たらないものを、所見の候補にする
-5. 候補ごとに、機能を実現する資材かを判断する。資材なら「対応表に無い資材」として所見にする
-6. 文書に書いたコマンド、オプション、終了コード、ファイル名を、資材で検索して確かめる。違えば「文書と資材の不一致」として所見にする
+1. 雛形（template-spec、template-fe、template-be）の手元のクローンごとに、`git -C <クローン> log -1 --format=%H` が雛形の main の最新（`gh api repos/k3-ccsdd-ecosystem/<雛形>/commits/main --jq .sha`）と同じかを確かめる
+2. core のクローンで、雛形のクローンを渡して対応表を検査する: `npm run check-spec-assets -- --repo template-spec=<パス> --repo template-fe=<パス> --repo template-be=<パス>`
+3. 不一致の `asset.orphan` を「対応表に無い資材」、`path.missing` を「対応表のパスが無い」として所見にする
+4. 文書に書いたコマンド、オプション、終了コード、ファイル名を、資材で検索して確かめる。違えば「文書と資材の不一致」として所見にする
 
-- 雛形の一覧は、各雛形の手元のクローンで `git fetch origin` の後に取る。クローンが無ければ「未確認」と書く
+- クローンが無い、または main の最新と違う雛形は、`--repo` で渡さずに検査し、その雛形を「未確認」と書く。クローンを pull やブランチの切り替えで変えない
 
 ## 報告の形
 
