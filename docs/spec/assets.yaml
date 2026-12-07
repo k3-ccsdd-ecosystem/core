@@ -459,7 +459,8 @@ functions:
     template-fe:
       - CLAUDE.md # 評価結果に写す依存の導入とモックの起動のコマンド、開く URL、状態を選ぶ欄と初期の表示に戻す方法
       - src/mock/useMockState.ts # モックデータの状態の選択
-      - src/mock/MockStatePicker.tsx # 評価者が状態を選ぶ欄
+      - src/mock/MockStatePicker.tsx # 評価者が状態を選ぶ欄と、初期の表示に戻す操作
+      - src/mock/fixed-style.ts # 状態の選択と初期の表示に戻す操作の、製品のトークンを使わない決まった見た目
   F9-2:
     core:
       - claude/settings.be.json # npm run contract の allow
@@ -531,3 +532,22 @@ functions:
       - gate-checker/src/dtcg.ts # トークンの構文・型と値・参照・必須の名前・配色の組のコントラスト比・暗い配色のファイル
       - gate-checker/src/artifacts.ts # 表の行の値（rowValues）、行の数（rowsFrom）、パスの列（paths）、表の列の値のフィールド（fields[].inColumn）
       - claude/settings.fe.json # gh api user --jq .login（人のアカウントの既定）の allow、雛形の部品（src/mock/）の Edit の deny
+    template-fe:
+      - CLAUDE.md # 見た目（部品の型の当て方、トークンの参照、トークン以外の値の決まり）、デザイン方針に写す見本の起動・見本を開く URL・案と配色を切り替える欄の名前
+      - package.json # lint と check:design（トークン以外の色・寸法・書体の値の検査）
+      - .github/workflows/ci.yml # job code-check の lint
+      - scripts/check-design-values.ts # npm run check:design
+      - scripts/design-values.ts # 検査の対象と、見つける値・書いてよい値
+      - src/mock/fixed-style.ts # 見本の案と配色の切り替えの、製品のトークンを使わない決まった見た目
+      - src/mock/design/names.ts # 必須の名前と型、designVar
+      - src/mock/design/dtcg.ts # Format Module の JSON の読み込み（参照の解決、CSS の値）
+      - src/mock/design/catalog.ts # 見本の案と配色（案の表、ダークモードの要否）、製品の画面に当てる見た目
+      - src/mock/design/sources.ts # 製品のデザイントークン、デザイン指示書、デザイン方針の読み込み
+      - src/mock/design/default.dtcg.json # 雛形の既定の値（トークンのファイルが無いときと読めない名前）
+      - src/mock/design/default.dark.dtcg.json # 雛形の既定の暗い配色
+      - src/mock/design/vars.ts # CSS のカスタムプロパティ
+      - src/mock/design/parts.ts # 部品の型のクラス（part）と、採用したトークンの適用
+      - src/mock/design/parts.css # 部品の型ごとのスタイル（フォーカス・無効・違反時の見た目）
+      - src/mock/design/Samples.tsx # 見本と、案と配色の切り替え
+      - src/mock/design/samples-main.tsx # 見本のエントリ
+      - src/mock/design/samples.html # 見本を開く URL
