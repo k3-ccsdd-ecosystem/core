@@ -48,14 +48,17 @@ CCSDD エコシステム自体の設計文書の索引と、エコシステム�
   - 設計 PR: 機能仕様書の節を足す・消す
   - 実装 PR: 機能一覧の行を、対応表と一緒に足す・消す。機能一覧と対応表の機能 ID の一致を CI が検査するため（L71）
 - 完了条件を変えるときは、設計 PR で gates.md を直し、実装 PR で gate-checker の規則とテンプレートを直す
-- 資材が core 以外のリポジトリ（例: template-spec）にあるときは、そのリポジトリに実装 PR を出し、文書 5 の変更は core に PR を出す
+- 資材が core 以外のリポジトリ（例: template-spec）にあるときは、そのリポジトリに実装 PR を出し、マージの後で文書 5 の変更を core に PR で出す。core の CI が雛形の main と文書 5 を照らすため（L144）
 
 ## 3. 対応表の検査
 
-core の CI が、PR ごとに対応表を検査する。検査の内容は、機能仕様書の F8-2（機能と資材の対応の検査）にある。
+core の CI が、PR ごとと main への push ごとに、core と 3 つの雛形の main を対応表と照らす。検査の内容は、機能仕様書の F8-2（機能と資材の対応の検査）にある。
 
-手元でも、core のクローンで同じ検査を行う。
+手元でも、core のクローンで同じ検査を行う。雛形も照らすときは、雛形のクローンを `--repo <リポジトリ名>=<クローンのパス>` で渡す。渡さない雛形は検査しない。
 
 ```bash
 npm run check-spec-assets
+npm run check-spec-assets -- --repo template-spec=../template-spec --repo template-fe=../template-fe --repo template-be=../template-be
 ```
+
+- 雛形で照らすのは、渡したクローンの追跡中のファイル。CI と同じ結果にするには、クローンを雛形の main の最新にしてから渡す
