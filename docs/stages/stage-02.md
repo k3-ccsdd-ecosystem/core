@@ -96,5 +96,6 @@ bash .ccsdd/scripts/run-stage.sh 2 2-5
 | 画面遷移 | `docs/02-ux/screens.md` | 3-2 入力の固定 |
 | MVP スライス | `docs/02-ux/mvp.md` | 3-2 入力の固定 |
 | 制約一覧（段階 1） | `docs/01-planning/constraints.md` | 3-2 入力の固定 |
+| ペルソナ、ジャーニー | `docs/02-ux/personas.md` | 3-2 入力の固定 |
 
 - 段階 3 の fe リポジトリは、これらをコピーせずに入力記録で固定して参照する（[段階に共通の進め方](./README.md) の「入力の固定と前段階の成果物の変更」）
