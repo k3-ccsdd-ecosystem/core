@@ -20,6 +20,7 @@ coverage:
       - gate-checker/
       - .github/workflows/
       - .claude/skills/
+      - vendored/
     exclude:
       - path: gate-checker/test/
         reason: gate-checker の試験とフィクスチャ。機能を確かめる側で、実現する資材ではない
@@ -132,7 +133,8 @@ functions:
     core:
       - claude/settings.fe.json # npm run build の allow、依存とビルド・試験の設定の Edit の deny
       - claude/settings.be.json # npm run build の allow、依存とビルド・試験の設定の Edit の deny
-      - claude/skills/ccsdd-implement/SKILL.md # 入力に無い決定と変更を依頼する Issue（L155）、5-4 の単体試験（L157）、6-3 の契約の不足（L159）とモックを残すこと（L160）、画面の見た目の範囲（L164）
+      - claude/skills/ccsdd-implement/SKILL.md # 入力に無い決定と変更を依頼する Issue（L155）、5-4 の単体試験（L157）、6-3 の契約の不足（L159）とモックを残すこと（L160）、画面の見た目の範囲（L164）、3-7 で読み込む frontend-design の使う指針と使わない指針（L179）
+      - vendored/fe/skills/frontend-design/SKILL.md # 3-7 と 6-3 で読み込む見た目の指針（L179）
       - claude/agents/ui-designer.md
       - claude/agents/be-developer.md
       - claude/agents/fe-developer.md
@@ -381,6 +383,12 @@ functions:
   F5-4:
     core:
       - scripts/sync-core.ts
+  F5-5:
+    core:
+      - vendored/ # 輸入物と輸入の記録（vendored.lock）
+      - scripts/import-vendored.ts # 取り込み、ライセンスの写しの有無の確かめ、--check の照合
+      - scripts/sync-core.ts # 輸入物の配布と、claude/skills/ との skill 名の重なりの検査（L175）
+      - .github/workflows/ci.yml # 輸入物と輸入の記録の照合
 
   # F6 リポジトリの生成と保護
   F6-1:
@@ -543,7 +551,8 @@ functions:
       - src/db.ts # node:sqlite（ミドルウェアを要らない）
   F9-5:
     core:
-      - claude/skills/ccsdd-ui-mock/SKILL.md # 3-3（要件の伝達と案の選択の対話、記録の前の確認、人のアカウントの既定、案の作成、作り直しでの採用した案の引き継ぎ、要件を伝え直したときの採用した案の記入欄への戻し）
+      - claude/skills/ccsdd-ui-mock/SKILL.md # 3-3（要件の伝達と案の選択の対話、記録の前の確認、人のアカウントの既定、案の作成（frontend-design の読み込み、使う指針と優先の順。L179）、作り直しでの採用した案の引き継ぎ、要件を伝え直したときの採用した案の記入欄への戻し）
+      - vendored/fe/skills/frontend-design/SKILL.md # 案の作成で読み込む見た目の方向の指針（L179）
       - claude/skills/ccsdd-inputs/SKILL.md # 3-2 の 1-4 企画書と 2-1 ペルソナの固定
       - claude/skills/ccsdd-implement/SKILL.md # 3-7 の部品の型のスタイルとトークン、採用した案が無いときの停止
       - claude/agents/ui-designer.md # デザインの要件と採用する案を AI が決めない
