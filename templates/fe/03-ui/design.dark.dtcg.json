@@ -1,0 +1,43 @@
+{
+  "$description": "暗い配色のデザイントークン（小項目 3-3。デザイン指示書のダークモードが要のときだけ作る）。Design Tokens Community Group の Format Module 2025.10 の形式。色の必須の名前だけを持ち、名前と型は core のテンプレート（.ccsdd/templates/fe/03-ui/design.dark.dtcg.json）のまま変えない。参照は同じファイルの中のトークンだけに向ける",
+  "color": {
+    "$type": "color",
+    "$description": "暗い配色の色。値の形は design.dtcg.json の色と同じ",
+    "background": {
+      "$description": "画面の背景",
+      "$value": "{{画面の背景の色}}"
+    },
+    "text": {
+      "$description": "本文の文字",
+      "$value": "{{本文の文字の色}}"
+    },
+    "text-subtle": {
+      "$description": "補足の文字",
+      "$value": "{{補足の文字の色}}"
+    },
+    "primary": {
+      "$description": "主な操作の色",
+      "$value": "{{主な操作の色}}"
+    },
+    "on-primary": {
+      "$description": "主な操作の色の上の文字",
+      "$value": "{{主な操作の色の上の文字の色}}"
+    },
+    "danger": {
+      "$description": "注意の色（注意を要する操作の背景と、違反時の表示の文字）",
+      "$value": "{{注意の色}}"
+    },
+    "on-danger": {
+      "$description": "注意の色の上の文字",
+      "$value": "{{注意の色の上の文字の色}}"
+    },
+    "border": {
+      "$description": "境界（入力と一覧の行などの部品の境界）",
+      "$value": "{{境界の色}}"
+    },
+    "focus": {
+      "$description": "フォーカスの枠",
+      "$value": "{{フォーカスの枠の色}}"
+    }
+  }
+}

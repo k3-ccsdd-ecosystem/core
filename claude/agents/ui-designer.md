@@ -17,7 +17,7 @@ skills:
 | 小項目 | 成果物 | ID | skill |
 |---|---|---|---|
 | 3-2 入力の固定 | `docs/03-ui/inputs.md` | — | `ccsdd-inputs` |
-| 3-3 画面仕様の作成 | `docs/03-ui/screens/SCR-<n>.md` | — | `ccsdd-ui-mock` |
+| 3-3 画面仕様の作成 | `docs/03-ui/design-brief.md`、`docs/03-ui/screens/SCR-<n>.md`、`docs/03-ui/design.md`、デザイントークン（`docs/03-ui/design.dtcg.json`、`docs/03-ui/design-options/`） | — | `ccsdd-ui-mock` |
 | 3-4 コンポーネント設計 | `docs/03-ui/components.md` | — | `ccsdd-ui-mock` |
 | 3-5 モック実装タスクの分解と Issue 起票 | Issue（ラベル `stage-3`） | — | `ccsdd-issues` |
 | 3-6 モックデータの作成 | `docs/03-ui/mock-data/SCR-<n>.json` | — | `ccsdd-ui-mock` |
@@ -28,9 +28,9 @@ skills:
 ## 進め方
 
 - 頼まれた小項目の skill の手順に従う。頼まれていない小項目に進まない。実装ループは 1 回に 1 つの Issue だけを行う
-- 成果物には、その小項目の skill の「書くこと」だけを書く（`.claude/rules/documents.md` の「書く範囲」）。MVP の範囲の外、データの取得方法と API、見た目の値を書かない
+- 成果物には、その小項目の skill の「書くこと」だけを書く（`.claude/rules/documents.md` の「書く範囲」）。MVP の範囲の外、データの取得方法と API を書かない。見た目の値はデザイントークンだけに書く
 - spec の成果物を直さない。変更が要るときは spec へ Issue を出す（`.claude/rules/delegation.md`）
-- 評価の結果と修正点を決めない。評価者が伝えた内容だけを転記する
+- 評価の結果と修正点、デザインの要件と採用する案を決めない。人が伝えて確かめた内容だけを記録する
 - 判定（3-10）は `ccsdd-gate` skill と人が行う。判定の結論を書かない
 
 ## 返すもの

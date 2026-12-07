@@ -3,26 +3,70 @@
 #
 # パスの書き方: リポジトリのルートからの相対パス。末尾が / ならそのディレクトリの下のすべて。* と ** は glob。
 # 1 つの資材が複数の機能に属してよい。
-# 検査（npm run check-spec-assets。CI でも実行する）:
+# 検査（npm run check-spec-assets。CI は 3 つの雛形の main を --repo で渡して実行する。L144）:
 #   - 機能 ID が functions.md の機能一覧と一致する
-#   - core のパスが存在する（core 以外のリポジトリのパスは検査しない）
-#   - coverage.include の下の core のファイル（coverage.exclude を除く）が、いずれかの機能に属する
+#   - 対応表のパスが、そのリポジトリに存在する（雛形は --repo で渡したものだけ）
+#   - coverage.<リポジトリ>.include の下のファイル（exclude を除く）が、いずれかの機能に属する
+#     core は追跡中と無視されていない未追跡のファイル、雛形は追跡中のファイル
 
-schemaVersion: 1
+schemaVersion: 2
 
 coverage:
-  include:
-    - claude/
-    - templates/
-    - scripts/
-    - gate-checker/
-    - .github/workflows/
-    - .claude/skills/
-  exclude:
-    - path: gate-checker/test/
-      reason: gate-checker の試験とフィクスチャ。機能を確かめる側で、実現する資材ではない
-    - path: scripts/test/
-      reason: スクリプトと settings の試験。機能を確かめる側で、実現する資材ではない
+  core:
+    include:
+      - claude/
+      - templates/
+      - scripts/
+      - gate-checker/
+      - .github/workflows/
+      - .claude/skills/
+    exclude:
+      - path: gate-checker/test/
+        reason: gate-checker の試験とフィクスチャ。機能を確かめる側で、実現する資材ではない
+      - path: scripts/test/
+        reason: スクリプトと settings の試験。機能を確かめる側で、実現する資材ではない
+  template-spec:
+    include:
+      - "**"
+    exclude:
+      - path: .claude/
+        reason: core の配布物の写し。core.lock との照合は雛形の CI の core-lock（F5-3）
+      - path: .ccsdd/
+        reason: core の配布物の写し。core.lock との照合は雛形の CI の core-lock（F5-3）
+      - path: LICENSE
+        reason: 雛形のライセンス。機能を実現する資材ではない
+      - path: docs/decisions-local.md
+        reason: 雛形の決定記録（T）。設計文書で、機能を実現する資材ではない
+  template-fe:
+    include:
+      - "**"
+    exclude:
+      - path: .claude/
+        reason: core の配布物の写し。core.lock との照合は雛形の CI の core-lock（F5-3）
+      - path: .ccsdd/
+        reason: core の配布物の写し。core.lock との照合は雛形の CI の core-lock（F5-3）
+      - path: LICENSE
+        reason: 雛形のライセンス。機能を実現する資材ではない
+      - path: docs/decisions-local.md
+        reason: 雛形の決定記録（TF）。設計文書で、機能を実現する資材ではない
+      - path: "**/*.test.ts"
+        reason: 雛形のスクリプトとアプリの骨組みの試験。機能を確かめる側で、実現する資材ではない
+      - path: "**/*.test.tsx"
+        reason: 雛形のアプリの骨組みと部品の試験。機能を確かめる側で、実現する資材ではない
+  template-be:
+    include:
+      - "**"
+    exclude:
+      - path: .claude/
+        reason: core の配布物の写し。core.lock との照合は雛形の CI の core-lock（F5-3）
+      - path: .ccsdd/
+        reason: core の配布物の写し。core.lock との照合は雛形の CI の core-lock（F5-3）
+      - path: LICENSE
+        reason: 雛形のライセンス。機能を実現する資材ではない
+      - path: docs/decisions-local.md
+        reason: 雛形の決定記録（TB）。設計文書で、機能を実現する資材ではない
+      - path: "**/*.test.ts"
+        reason: 雛形のスクリプト、アプリの骨組み、契約の照合の試験。機能を確かめる側で、実現する資材ではない
 
 functions:
   # F1 工程の実行
@@ -285,9 +329,11 @@ functions:
   F4-4:
     core:
       - claude/settings.json # permissions.deny（Edit）
-      - claude/settings.fe.json # permissions.deny（Edit）。構成規約、依存とビルド・試験の設定、.ccsdd/inputs/、雛形の部品（src/mock/）も
-      - claude/settings.be.json # permissions.deny（Edit）。構成規約、依存とビルド・試験の設定、.ccsdd/inputs/ も
-      - claude/rules/security.md
+      - claude/settings.fe.json # permissions.deny（Edit）。構成規約、依存とビルド・試験の設定、検査のコマンド（scripts/）、試験の基盤（src/test/）、API の型の生成物（src/api/schema.d.ts）、.ccsdd/inputs/、雛形の部品（src/mock/）も
+      - claude/settings.be.json # permissions.deny（Edit）。構成規約、依存とビルド・試験の設定、検査のコマンド（scripts/）、試験の基盤（test/contract.ts、test/fixtures/）、.ccsdd/inputs/ も
+      - claude/rules/security.md # 完了条件・テンプレート・CI は Issue、.claude/ の設定は報告（L143）
+      - claude/rules/commands.md # 依存の導入とビルド・試験の設定の変更はしない。依存の不足は報告（L143）
+      - claude/rules/git-issue-pr.md # Issue の範囲の外（依存とビルド・試験の設定、CI）は変えずに報告（L143）
 
   # F5 配布と更新
   F5-1:
@@ -325,51 +371,55 @@ functions:
   # F6 リポジトリの生成と保護
   F6-1:
     template-spec:
-      - README.md # 1 節「製品リポジトリの作り方」
+      - README.md # 「製品リポジトリの作り方」
       - docs/01-planning/.gitkeep
       - docs/02-ux/stories/.gitkeep
       - gates/.gitkeep
       - .github/workflows/ci.yml
       - .github/rulesets/
     template-fe:
-      - README.md # 1 節「製品リポジトリの作り方」
+      - README.md # 「製品リポジトリの作り方」
       - docs/03-ui/screens/.gitkeep
       - docs/03-ui/mock-data/.gitkeep
       - docs/06-integration/.gitkeep
       - gates/.gitkeep
       - .github/workflows/
       - .github/rulesets/
+      - index.html # アプリの骨組み（stage-03.md の「入力と成果物」）
+      - src/main.tsx # アプリの骨組み
+      - src/App.tsx # アプリの骨組み
     template-be:
-      - README.md # 1 節「製品リポジトリの作り方」
+      - README.md # 「製品リポジトリの作り方」
       - docs/04-api/.gitkeep
       - docs/05-backend/.gitkeep
       - gates/.gitkeep
+      - migrations/.gitkeep # マイグレーションの置き場（構成規約）
       - .github/workflows/
       - .github/rulesets/
   F6-2:
     template-spec:
       - .github/rulesets/main.json
       - .github/rulesets/stage.json
-      - README.md # 1 節の ruleset の適用
+      - README.md # 「製品リポジトリの作り方」の ruleset の適用
     template-fe:
       - .github/rulesets/main.json
       - .github/rulesets/stage.json # stage-* と issue-*
-      - README.md # 1 節の ruleset の適用
+      - README.md # 「製品リポジトリの作り方」の ruleset の適用
     template-be:
       - .github/rulesets/main.json
       - .github/rulesets/stage.json # stage-* と issue-*
-      - README.md # 1 節の ruleset の適用
+      - README.md # 「製品リポジトリの作り方」の ruleset の適用
   F6-3:
     core:
       - claude/rules/git-issue-pr.md
     template-spec:
-      - README.md # 1 節の delete_branch_on_merge の適用
+      - README.md # 「製品リポジトリの作り方」の delete_branch_on_merge の適用
       - .github/rulesets/stage.json
     template-fe:
-      - README.md # 1 節の delete_branch_on_merge の適用
+      - README.md # 「製品リポジトリの作り方」の delete_branch_on_merge の適用
       - .github/rulesets/stage.json
     template-be:
-      - README.md # 1 節の delete_branch_on_merge の適用
+      - README.md # 「製品リポジトリの作り方」の delete_branch_on_merge の適用
       - .github/rulesets/stage.json
 
   # F7 実行の記録
@@ -437,6 +487,7 @@ functions:
     template-be:
       - .github/workflows/ci.yml # job code-check（npm test が API の試験を含む）
       - test/contract.ts # contractErrors（応答と契約の照合）
+      - test/fixtures/ # 試験の基盤（L95）。contractErrors の試験が読む契約の見本
       - vitest.config.ts # test/ の試験を含む
   F9-4:
     core:
@@ -449,13 +500,14 @@ functions:
       - .github/workflows/ci.yml # job e2e
       - package.json # e2e のコマンドと、@playwright/test、playwright-bdd
       - playwright.config.ts # BE と FE の起動、1 ワーカー
+      - e2e/steps/.gitkeep # E2E のステップ定義の置き場。job e2e が動く条件
       - scripts/e2e.ts # npm run e2e
       - scripts/inputs.ts # 取り出した .feature と be の場所
       - scripts/run-bin.ts # --export-inputs、bddgen、playwright の実行
       - vite.config.ts # 開発サーバのポート（strictPort）
       - src/config.ts # VITE_API_BASE_URL
       - src/env.d.ts
-      - README.md # 1 節のブラウザの導入
+      - README.md # 「製品リポジトリの作り方」のブラウザの導入
     template-be:
       - .github/workflows/ci.yml # job be-start
       - package.json # start のコマンド
@@ -464,3 +516,18 @@ functions:
       - src/app.ts # CORS
       - src/routes/health.ts # GET /health
       - src/db.ts # node:sqlite（ミドルウェアを要らない）
+  F9-5:
+    core:
+      - claude/skills/ccsdd-ui-mock/SKILL.md # 3-3（要件の伝達と案の選択の対話、記録の前の確認、人のアカウントの既定、案の作成、作り直しでの採用した案の引き継ぎ、要件を伝え直したときの採用した案の記入欄への戻し）
+      - claude/skills/ccsdd-inputs/SKILL.md # 3-2 の 1-4 企画書と 2-1 ペルソナの固定
+      - claude/skills/ccsdd-implement/SKILL.md # 3-7 の部品の型のスタイルとトークン、採用した案が無いときの停止
+      - claude/agents/ui-designer.md # デザインの要件と採用する案を AI が決めない
+      - templates/fe/03-ui/design-brief.md
+      - templates/fe/03-ui/design.md # 案の見方と選び方（見本の開き方、対話での選び方）
+      - templates/fe/03-ui/design.dtcg.json # 必須の名前と型
+      - templates/fe/03-ui/design.dark.dtcg.json # 暗い配色の必須の名前と型
+      - templates/fe/03-ui/screens/SCR-n.md # 要素の見た目（部品の型）
+      - gate-checker/rules/stage-3.json # デザイン指示書、画面仕様の見た目、デザイン方針、デザイントークン（tokens）
+      - gate-checker/src/dtcg.ts # トークンの構文・型と値・参照・必須の名前・配色の組のコントラスト比・暗い配色のファイル
+      - gate-checker/src/artifacts.ts # 表の行の値（rowValues）、行の数（rowsFrom）、パスの列（paths）、表の列の値のフィールド（fields[].inColumn）
+      - claude/settings.fe.json # gh api user --jq .login（人のアカウントの既定）の allow、雛形の部品（src/mock/）の Edit の deny

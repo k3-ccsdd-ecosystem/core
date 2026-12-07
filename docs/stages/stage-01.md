@@ -115,6 +115,6 @@ bash .ccsdd/scripts/run-stage.sh 1 1-8
 
 | 引き渡し物 | パス | 受け取る段階 |
 |---|---|---|
-| 企画書 | `docs/01-planning/concept.md` | 2-1 ペルソナとジャーニーの作成 |
+| 企画書 | `docs/01-planning/concept.md` | 2-1 ペルソナとジャーニーの作成、3-2 入力の固定 |
 | 制約一覧 | `docs/01-planning/constraints.md` | 2-1 ペルソナとジャーニーの作成、2-4 MVP の切り方、3-2 と 4-2 の入力の固定 |
 | 計画パス | `docs/01-planning/plan-path.md` | 各段階の準備（省略・縮小の確認） |

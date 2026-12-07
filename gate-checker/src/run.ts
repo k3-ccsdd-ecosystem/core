@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ArtifactContext, checkArtifact, finalize } from "./artifacts.js";
+import { checkTokens } from "./dtcg.js";
 import { exists, globFiles, matchesAny, readText, stemOf } from "./files.js";
 import { checkFeature } from "./gherkin.js";
 import { git } from "./git.js";
@@ -98,6 +99,11 @@ function validateStageKeys(rules: StageRules, problems: string[]): string[] {
   for (const j of rules.json ?? []) {
     if (typeof j.files !== "string") problems.push(`JSON の成果物 ${j.id} に files が必要です`);
   }
+  for (const t of rules.tokens ?? []) {
+    if (!Array.isArray(t.files) || !Array.isArray(t.required)) {
+      problems.push(`デザイントークン ${t.id} に files と required（配列）が必要です`);
+    }
+  }
   for (const o of rules.openapi ?? []) {
     if (typeof o.path !== "string") problems.push(`OpenAPI の成果物 ${o.id} に path が必要です`);
     kinds.push(o.idKind, ...(o.refKinds ?? []));
@@ -165,6 +171,7 @@ export function subitemTargets(rules: StageRules): Map<string, string[]> {
   for (const a of rules.artifacts) add(a.subitem, a.files ?? a.path ?? "");
   for (const g of rules.gherkin ?? []) add(g.subitem, g.files);
   for (const j of rules.json ?? []) add(j.subitem, j.files);
+  for (const t of rules.tokens ?? []) for (const f of t.files) add(t.subitem, f);
   for (const o of rules.openapi ?? []) add(o.subitem, o.path);
   for (const i of rules.inputs ?? []) add(i.subitem, i.path);
   return targets;
@@ -505,6 +512,7 @@ export function runGate(options: RunOptions): RunOutput {
     ids: classifier,
     inputNames: (rules.inputs?.length ?? 0) > 0 ? inputs.names : undefined,
     isDefined: resolver.isDefined,
+    root,
   };
 
   // 成果物の検査は小項目の順に並べる
@@ -514,6 +522,8 @@ export function runGate(options: RunOptions): RunOutput {
   bySubitem.push(...p.gherkin.checks);
   for (const j of rules.json ?? [])
     bySubitem.push({ subitem: j.subitem, check: checkJson(root, j, ctx.inputNames) });
+  for (const t of rules.tokens ?? [])
+    bySubitem.push({ subitem: t.subitem, check: checkTokens(root, t) });
   for (const o of rules.openapi ?? []) {
     const text = exists(root, o.path) ? readText(root, o.path) : undefined;
     bySubitem.push({ subitem: o.subitem, check: checkOpenApi(o, text, classifier) });

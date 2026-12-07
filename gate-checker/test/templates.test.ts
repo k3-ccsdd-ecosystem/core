@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
+import { collectTokens } from "../src/dtcg.ts";
 import { globFiles } from "../src/files.ts";
 import { stripGherkinComments } from "../src/gherkin.ts";
 import {
@@ -99,6 +100,22 @@ describe.each(stages)("段階 %i のテンプレート", (stage) => {
     }
   });
 
+  it("デザイントークンのテンプレートの名前と型が、完了条件の必須の名前と型と同じ（足りない名前も余分な名前も無い）", () => {
+    for (const t of rulesOf(stage).tokens ?? []) {
+      const namesAndTypes = (template: string) => {
+        const { tokens, problems } = collectTokens(JSON.parse(text(template)));
+        expect(problems, template).toEqual([]);
+        return [...tokens.values()].map((n) => ({
+          name: n.path,
+          type: typeof n.raw.$type === "string" ? n.raw.$type : n.groupType,
+        }));
+      };
+      expect(namesAndTypes(t.template ?? "")).toEqual(t.required);
+      const dark = t.dark?.required.map((name) => t.required.find((r) => r.name === name));
+      expect(namesAndTypes(t.darkTemplate ?? "")).toEqual(dark);
+    }
+  });
+
   it("OpenAPI のテンプレートが YAML として読め、操作の拡張と、全操作に要る応答がある", () => {
     for (const o of rulesOf(stage).openapi ?? []) {
       const body = text(o.template ?? "");
@@ -156,6 +173,9 @@ describe("記入前のテンプレート", () => {
         if (j.template) write(root, j.files.replace("*", "SCR-1"), text(j.template));
       }
       for (const o of r.openapi ?? []) if (o.template) write(root, o.path, text(o.template));
+      for (const t of r.tokens ?? []) {
+        for (const f of t.files) if (t.template) write(root, f, text(t.template));
+      }
       for (const g of r.gherkin ?? []) {
         write(root, "docs/02-ux/stories/US-1.feature", text(g.template ?? ""));
       }
@@ -175,11 +195,11 @@ describe("記入前のテンプレート", () => {
     },
   );
 
-  it("JSON と OpenAPI のテンプレートの記入欄も検出する", () => {
+  it("JSON、デザイントークン、OpenAPI のテンプレートの記入欄も検出する", () => {
     const root = tempDir();
     placeAll(root);
     const checks = [...gate(root, 3).result.checks, ...gate(root, 4).result.checks];
-    for (const id of ["json:mock-data", "openapi:openapi"]) {
+    for (const id of ["json:mock-data", "tokens:design-tokens", "openapi:openapi"]) {
       const c = checks.find((x) => x.id === id);
       expect(
         c?.findings.map((f) => f.code),

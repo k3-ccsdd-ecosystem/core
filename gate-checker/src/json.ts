@@ -13,7 +13,7 @@ import {
 import type { CheckResult, Finding, JsonRule } from "./types.js";
 
 /** JSON.parse のエラーの位置から行番号を求める */
-function errorLine(text: string, message: string): number | undefined {
+export function errorLine(text: string, message: string): number | undefined {
   const line = /line (\d+)/.exec(message);
   if (line?.[1]) return Number(line[1]);
   const pos = /position (\d+)/.exec(message);
