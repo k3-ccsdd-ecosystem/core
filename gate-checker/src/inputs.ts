@@ -85,7 +85,7 @@ export function readInputRows(root: string, path: string): InputRow[] | null {
 }
 
 /** パスの書き方（ファイル、末尾 / のディレクトリ、"." は全体）。外へ出るパスと、git の pathspec の記法（: で始まる）は不可 */
-function normalizePath(p: string): string | null {
+export function normalizePath(p: string): string | null {
   if (p === "." || p === "./") return ".";
   if (p === "" || /^[/:]/.test(p) || /^[A-Za-z]:/.test(p) || p.includes("\\")) return null;
   const n = posix.normalize(p);

@@ -6,7 +6,7 @@ import { type ArtifactContext, checkArtifact, finalize } from "./artifacts.js";
 import { checkTokens } from "./dtcg.js";
 import { exists, globFiles, matchesAny, readText, stemOf } from "./files.js";
 import { checkFeature } from "./gherkin.js";
-import { git } from "./git.js";
+import { git, runGit } from "./git.js";
 import { IdClassifier, type IdToken, isDefinitionToken } from "./ids.js";
 import {
   checkInputs,
@@ -15,9 +15,18 @@ import {
   type InputsState,
   inputsArtifact,
   loadInputs,
+  normalizePath,
 } from "./inputs.js";
 import { checkJson } from "./json.js";
-import { findFields, findSection, parseMarkdown, parseTables, tableHeaderAt } from "./markdown.js";
+import {
+  findFields,
+  findSection,
+  type MarkdownDoc,
+  parseMarkdown,
+  parseTables,
+  tableHeaderAt,
+  unquoteCell,
+} from "./markdown.js";
 import { checkOpenApi } from "./openapi.js";
 import { checkPrBody, type IssueJson } from "./pr-body.js";
 import { type FeatureState, type IdScan, Resolver, scanIds } from "./scan.js";
@@ -131,6 +140,11 @@ export function loadRules(
   }
   if (typeof rules.record?.path !== "string")
     problems.push(`${rulesFile} に record.path が必要です`);
+  if (
+    !Array.isArray(rules.record?.handoff) ||
+    rules.record.handoff.some((p) => typeof p !== "string" || normalizePath(p) === null)
+  )
+    problems.push(`${rulesFile} に record.handoff（引き渡し物のパスの配列）が必要です`);
   const kinds = new Set(Object.keys(ids.kinds ?? {}));
   const usedKinds = [
     ...(rules.definitions ?? []).map((d) => d.kind),
@@ -475,7 +489,100 @@ function checkRecord(
       line: decision.line,
     });
   }
+  result.findings.push(...checkHandoff(doc, rule), ...checkTarget(root, doc, rules));
   return { check: finalize(result), decision: decision?.value || null };
+}
+
+/** 表の列の値（前後の ` を外す）と行番号。節か列が無ければ空 */
+function columnValues(
+  doc: MarkdownDoc,
+  sectionName: string,
+  column: string,
+): { value: string; line: number }[] {
+  const section = findSection(doc, sectionName);
+  const table = section
+    ? parseTables(doc, section).find((t) => t.header.includes(column))
+    : undefined;
+  if (!table) return [];
+  const ci = table.header.indexOf(column);
+  return table.rows.map((r) => ({ value: unquoteCell(r.cells[ci] ?? ""), line: r.line }));
+}
+
+/** 「引き渡し物」に、段階の文書の「判定と引き渡し物」の表のパスがすべてある（L190） */
+function checkHandoff(doc: MarkdownDoc, rule: StageRules["record"]): Finding[] {
+  const section = findSection(doc, "引き渡し物");
+  if (!section) return []; // 節の欠けは必須節の検査が指摘する
+  const handed = new Set(
+    columnValues(doc, "引き渡し物", "パス").map((v) => normalizePath(v.value)),
+  );
+  return rule.handoff
+    .filter((p) => !handed.has(normalizePath(p)))
+    .map((p) => ({
+      code: "record.handoff.missing",
+      severity: "error" as const,
+      message: `「引き渡し物」にパス ${p} がありません（段階の文書の「判定と引き渡し物」の表）`,
+      file: rule.path,
+      line: section.heading.line,
+    }));
+}
+
+/** 段階の成果物の置き場（docs/<段階番号 2 桁>-<英名>/。L1）の git の pathspec */
+export const stageDocsPathspec = (stage: number) =>
+  `:(glob)docs/${String(stage).padStart(2, "0")}-*/**`;
+
+/**
+ * 「対象」のコミットが HEAD の履歴にあり、そのコミットと作業ツリーの間で段階の成果物の置き場に差が無い（L191）。
+ * ルートが git の作業ツリーのトップでないとき（git 管理外、別のリポジトリの中の試験の資材など）と、
+ * コミットが 1 つも無いリポジトリ（判定記録がまだコミットされていない）では検査しない。
+ */
+function checkTarget(root: string, doc: MarkdownDoc, rules: StageRules): Finding[] {
+  if (
+    git(root, ["rev-parse", "--show-prefix"]) !== "" ||
+    git(root, ["rev-parse", "--verify", "--quiet", "HEAD"]) === null
+  )
+    return [];
+  const findings: Finding[] = [];
+  const file = rules.record.path;
+  const err = (code: string, message: string, line: number) =>
+    findings.push({ code, severity: "error", message, file, line });
+  const spec = stageDocsPathspec(rules.stage);
+  const seen = new Set<string>();
+  for (const { value, line } of columnValues(doc, "対象", "コミット")) {
+    if (value === "" || seen.has(value)) continue; // 空の欄は表の検査が指摘する
+    seen.add(value);
+    const commit = /^[0-9a-f]{7,40}$/.test(value)
+      ? git(root, ["rev-parse", "--verify", "--quiet", `${value}^{commit}`])
+      : null;
+    if (commit === null) {
+      err("record.target.commit", `「対象」のコミット ${value} がリポジトリにありません`, line);
+      continue;
+    }
+    if (!runGit(root, ["merge-base", "--is-ancestor", commit, "HEAD"]).ok) {
+      err(
+        "record.target.commit",
+        `「対象」のコミット ${value} が HEAD の履歴にありません（判定の PR を squash か rebase でマージしたときに起きる）`,
+        line,
+      );
+      continue;
+    }
+    const changed = git(root, ["diff", "--name-only", "--no-renames", commit, "--", spec]);
+    const untracked = git(root, ["ls-files", "--others", "--exclude-standard", "--", spec]);
+    const files = [...(changed ?? "").split("\n"), ...(untracked ?? "").split("\n")].filter(
+      (f) => f !== "",
+    );
+    if (changed === null || untracked === null) {
+      err("record.target.commit", `「対象」のコミット ${value} との差分を読めません`, line);
+    } else if (files.length > 0) {
+      const shown =
+        files.slice(0, 5).join("、") + (files.length > 5 ? ` ほか ${files.length - 5} 件` : "");
+      err(
+        "record.target.changed",
+        `「対象」のコミット ${value.slice(0, 12)} の後に段階の成果物が変わっています（${shown}）。判定の小項目を起動し直して判定記録を書き直す`,
+        line,
+      );
+    }
+  }
+  return findings;
 }
 
 export const resultPath = (stage: number) => `gates/gate-${stage}.result.json`;

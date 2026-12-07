@@ -484,6 +484,12 @@
       }
     ],
     "decisionKey": "判定",
-    "decisionsRequiringPass": ["Go", "条件付き Go"]
+    "decisionsRequiringPass": ["Go", "条件付き Go"],
+    "handoff": [
+      "docs/03-ui/screens/",
+      "docs/03-ui/data-requirements.md",
+      "docs/03-ui/inputs.md",
+      "."
+    ]
   }
 }
