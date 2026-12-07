@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "skills": [
+    {
+      "name": "frontend-design",
+      "type": "fe",
+      "source": "https://github.com/k3-ccsdd-ecosystem/skills-vendored.git",
+      "commit": "b3b8c8cf790c148e3c9fd67178df7d71657a4d7a",
+      "upstream": {
+        "sourceType": "github",
+        "source": "anthropics/claude-plugins-official",
+        "ref": "main",
+        "path": "plugins/frontend-design/skills/frontend-design",
+        "commit": "669039194fe272fe458c3c112cb6441b6dcc25a2",
+        "url": "https://github.com/anthropics/claude-plugins-official/tree/main/plugins/frontend-design/skills/frontend-design",
+        "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c"
+      },
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "path": "LICENSE.txt",
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+        },
+        {
+          "path": "SKILL.md",
+          "sha256": "d91970639e9f5c37682ac7ab60094d35f1c7c1f38d731bd56396563aee10c1d3"
+        }
+      ]
+    }
+  ]
+}
