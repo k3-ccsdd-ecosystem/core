@@ -43,6 +43,31 @@ export interface TableRule {
   none?: string[];
   /** 判定でだけ行い、--subitem では行わない */
   gateOnly?: boolean;
+  /** 列 key.column の値が key.equals の行で、列 column の値を検査する（行の欠けは coverage が報告する） */
+  rowValues?: RowValueRule[];
+  /** 行の数を、別ファイルの表のセルの数値とそろえる */
+  rowsFrom?: CellRef;
+  /** 値（前後の ` を外したもの）がルートからの相対パスで、存在すること */
+  paths?: string[];
+}
+
+/** 表の 1 行の値の検査 */
+export interface RowValueRule {
+  /** 対象の行: 列 column の値が equals の行 */
+  key: { column: string; equals: string };
+  /** 検査する列 */
+  column: string;
+  oneOf?: string[];
+  /** 値をこれらの語のどれかで始めてはいけない（例: 「指定なし」） */
+  notStartsWith?: string[];
+}
+
+/** 別ファイルの表のセル: file の節 section の表で、列 key.column の値が key.equals の行の、列 column の値 */
+export interface CellRef {
+  file: string;
+  section: string;
+  key: { column: string; equals: string };
+  column: string;
 }
 
 export interface FieldRule {
@@ -51,6 +76,8 @@ export interface FieldRule {
   oneOf?: string[];
   /** 値に一致する正規表現 */
   pattern?: string;
+  /** 値が、同じ文書の節 section の表の列 column の値のどれかであること */
+  inColumn?: { section: string; column: string };
   /** 判定でだけ行い、--subitem では行わない */
   gateOnly?: boolean;
 }
@@ -211,6 +238,49 @@ export interface JsonRule {
   valuesMatch?: { key: string; file: string; section: string; column: string }[];
 }
 
+/** デザイントークンの必須の名前（トークンのパス。例: "color.background"）と型 */
+export interface TokenName {
+  name: string;
+  type: string;
+}
+
+/** 配色の組: 前景と背景のトークンのパスと、コントラスト比の基準 */
+export interface ContrastPair {
+  foreground: string;
+  background: string;
+  /** 比の基準（例: 4.5 は 4.5:1）。基準以上で合格 */
+  min: number;
+}
+
+/**
+ * デザイントークン（Design Tokens Community Group の Format Module 2025.10 の JSON）。
+ * 検査するファイル: files（必須）と、listedIn の表の列に書いたパスのファイル。
+ * dark の条件が成り立てば、それぞれに暗い配色のファイル（.dtcg.json を dark.suffix にしたもの）が要る
+ */
+export interface TokensRule {
+  id: string;
+  title: string;
+  subitem: string;
+  /** 必須のファイル（ルートからの相対パス） */
+  files: string[];
+  /** core の templates/ からの相対パス */
+  template?: string;
+  /** 暗い配色のファイルのテンプレート */
+  darkTemplate?: string;
+  /** この表の列に書いたパスのファイルも検査する（例: デザイン方針の「案」の「トークン」） */
+  listedIn?: { file: string; section: string; column: string };
+  required: TokenName[];
+  contrast?: ContrastPair[];
+  dark?: {
+    /** 暗い配色のファイルの名前の末尾（例: ".dark.dtcg.json"）。元のファイルの ".dtcg.json" を置き換える */
+    suffix: string;
+    /** このセルの値が equals のときだけ要る */
+    when: CellRef & { equals: string };
+    /** 暗い配色のファイルの必須の名前（型は required と同じ） */
+    required: string[];
+  };
+}
+
 /** OpenAPI の YAML。操作の x-ccsdd-id を定義、x-ccsdd-refs を参照として読む */
 export interface OpenApiRule {
   id: string;
@@ -243,6 +313,7 @@ export interface StageRules {
   scopes?: Record<string, ScopeRule>;
   artifacts: ArtifactRule[];
   json?: JsonRule[];
+  tokens?: TokensRule[];
   openapi?: OpenApiRule[];
   definitions: DefinitionRule[];
   coverage?: CoverageRule[];

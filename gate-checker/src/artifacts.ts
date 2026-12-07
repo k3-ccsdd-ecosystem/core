@@ -15,10 +15,12 @@ import {
   parseTables,
   type Section,
   sectionHasContent,
+  unquoteCell,
 } from "./markdown.js";
 import type {
   ArtifactRule,
   BlockRule,
+  CellRef,
   CheckResult,
   FieldRule,
   Finding,
@@ -38,9 +40,30 @@ export interface ArtifactContext {
   inputNames?: string[];
   /** ファイル名の ID が定義されているか（artifacts[].files） */
   isDefined?: (id: string) => boolean;
+  /** 対象リポジトリのルート。tables[].rowsFrom と tables[].paths に使う（無ければその検査をしない） */
+  root?: string;
 }
 
 const DEFAULT_CONTEXT: ArtifactContext = { gate: true };
+
+/** 別ファイルの表のセルの値（前後の ` を外したもの）。ファイル・節・表・行が無ければ undefined */
+export function readCell(root: string, ref: CellRef): string | undefined {
+  if (!exists(root, ref.file)) return undefined;
+  const doc = parseMarkdown(readText(root, ref.file));
+  const section = findSection(doc, ref.section);
+  if (!section) return undefined;
+  const table = parseTables(doc, section).find(
+    (t) => t.header.includes(ref.key.column) && t.header.includes(ref.column),
+  );
+  if (!table) return undefined;
+  const ki = table.header.indexOf(ref.key.column);
+  const vi = table.header.indexOf(ref.column);
+  const row = table.rows.find((r) => unquoteCell(r.cells[ki] ?? "") === ref.key.equals);
+  return row ? unquoteCell(row.cells[vi] ?? "") : undefined;
+}
+
+/** 記入欄（{{...}}）を含む値。記入欄の残りは placeholder.remaining が報告する */
+const hasPlaceholder = (v: string) => /\{\{[^{}]*\}\}/.test(v);
 
 /** requiredWhen を評価して、成果物が必須かを返す */
 export function isRequired(
@@ -184,6 +207,62 @@ function checkTableIn(
       }
     }
   }
+  for (const r of t.rowValues ?? []) {
+    const ki = col(r.key.column);
+    const vi = col(r.column);
+    if (ki < 0 || vi < 0) {
+      missingColumn(ki < 0 ? r.key.column : r.column);
+      continue;
+    }
+    for (const row of table.rows) {
+      if (unquoteCell(row.cells[ki] ?? "") !== r.key.equals) continue;
+      const v = row.cells[vi] ?? "";
+      if (v === "") continue; // 空欄は nonEmpty の検査で報告する
+      const at = `節「${name}」の表の「${r.key.equals}」の行の列「${r.column}」`;
+      if (r.oneOf && !r.oneOf.includes(v)) {
+        err(
+          "table.cell.invalid",
+          `${at}の値「${v}」は ${r.oneOf.join(" / ")} のいずれでもありません`,
+          row.line,
+        );
+      }
+      const banned = r.notStartsWith?.find((w) => v.startsWith(w));
+      if (banned !== undefined) {
+        err("table.cell.invalid", `${at}を「${banned}」にできません`, row.line);
+      }
+    }
+  }
+  if (t.rowsFrom && ctx.root !== undefined) {
+    const ref = t.rowsFrom;
+    const want = Number(readCell(ctx.root, ref));
+    // 数が読めなければ、元の文書の検査が報告する
+    if (Number.isInteger(want) && want >= 1 && table.rows.length !== want) {
+      err(
+        "table.rows.count",
+        `節「${name}」の表の行の数（${table.rows.length}）が、${ref.file} の「${ref.key.equals}」の${ref.column}（${want}）と違います`,
+        table.line,
+      );
+    }
+  }
+  for (const column of t.paths ?? []) {
+    const i = col(column);
+    if (i < 0) {
+      missingColumn(column);
+      continue;
+    }
+    if (ctx.root === undefined) continue;
+    for (const row of table.rows) {
+      const v = unquoteCell(row.cells[i] ?? "");
+      if (v === "" || hasPlaceholder(v)) continue;
+      if (!pathResolves(ctx.root, posix.normalize(v))) {
+        err(
+          "path.unresolved",
+          `節「${name}」の表の列「${column}」のパス ${v} が存在しません`,
+          row.line,
+        );
+      }
+    }
+  }
   return findings;
 }
 
@@ -205,6 +284,19 @@ export function checkField(
   const ok =
     (!f.oneOf || f.oneOf.includes(found.value)) &&
     (!f.pattern || new RegExp(f.pattern).test(found.value));
+  if (ok && f.inColumn && !hasPlaceholder(found.value)) {
+    const { section, column } = f.inColumn;
+    const s = findSection(doc, section);
+    const table = s && parseTables(doc, s).find((t) => t.header.includes(column));
+    const ci = table ? table.header.indexOf(column) : -1;
+    const values = (table?.rows ?? []).map((r) => unquoteCell(r.cells[ci] ?? ""));
+    if (!values.includes(found.value)) {
+      return finding(
+        "field.invalid",
+        `「${f.key}」の値「${found.value}」が、節「${section}」の表の列「${column}」にありません`,
+      );
+    }
+  }
   if (ok) return [];
   if (f.gateOnly) {
     const need = f.oneOf ? f.oneOf.join(" / ") : `形式 ${f.pattern}`;

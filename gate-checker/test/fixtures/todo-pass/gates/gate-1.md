@@ -43,6 +43,6 @@
 
 | 引き渡し物 | パス | 受け取る段階 |
 |---|---|---|
-| 企画書 | `docs/01-planning/concept.md` | 2-1 |
+| 企画書 | `docs/01-planning/concept.md` | 2-1、3-2 |
 | 制約一覧 | `docs/01-planning/constraints.md` | 2-1、2-4、3-2 |
 | 計画パス | `docs/01-planning/plan-path.md` | 各段階の準備 |

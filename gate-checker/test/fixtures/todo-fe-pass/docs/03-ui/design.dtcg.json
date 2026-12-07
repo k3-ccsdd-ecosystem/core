@@ -1,0 +1,179 @@
+{
+  "$description": "デザイントークン（小項目 3-3）",
+  "color": {
+    "$type": "color",
+    "background": {
+      "$description": "画面の背景",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1,
+          1,
+          1
+        ],
+        "hex": "#ffffff"
+      }
+    },
+    "text": {
+      "$description": "本文の文字",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.102,
+          0.102,
+          0.102
+        ],
+        "hex": "#1a1a1a"
+      }
+    },
+    "text-subtle": {
+      "$description": "補足の文字",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.349,
+          0.349,
+          0.349
+        ],
+        "hex": "#595959"
+      }
+    },
+    "primary": {
+      "$description": "主な操作の色",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1176,
+          0.251,
+          0.6863
+        ],
+        "hex": "#1e40af"
+      }
+    },
+    "on-primary": {
+      "$description": "主な操作の色の上の文字",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1,
+          1,
+          1
+        ],
+        "hex": "#ffffff"
+      }
+    },
+    "danger": {
+      "$description": "注意の色",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.7255,
+          0.1098,
+          0.1098
+        ],
+        "hex": "#b91c1c"
+      }
+    },
+    "on-danger": {
+      "$description": "注意の色の上の文字",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          1,
+          1,
+          1
+        ],
+        "hex": "#ffffff"
+      }
+    },
+    "border": {
+      "$description": "境界",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.4627,
+          0.4627,
+          0.4627
+        ],
+        "hex": "#767676"
+      }
+    },
+    "focus": {
+      "$description": "フォーカスの枠",
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [
+          0.1137,
+          0.3059,
+          0.8471
+        ],
+        "hex": "#1d4ed8"
+      }
+    }
+  },
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "$description": "書体",
+      "$value": [
+        "Noto Sans JP",
+        "sans-serif"
+      ]
+    },
+    "size": {
+      "$type": "dimension",
+      "body": {
+        "$value": {
+          "value": 1,
+          "unit": "rem"
+        }
+      },
+      "heading": {
+        "$value": {
+          "value": 1.5,
+          "unit": "rem"
+        }
+      }
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "xs": {
+      "$value": {
+        "value": 4,
+        "unit": "px"
+      }
+    },
+    "sm": {
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      }
+    },
+    "md": {
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      }
+    },
+    "lg": {
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      }
+    },
+    "xl": {
+      "$value": {
+        "value": 32,
+        "unit": "px"
+      }
+    }
+  },
+  "radius": {
+    "$type": "dimension",
+    "$value": {
+      "value": 4,
+      "unit": "px"
+    }
+  }
+}

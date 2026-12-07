@@ -511,3 +511,18 @@ functions:
       - src/app.ts # CORS
       - src/routes/health.ts # GET /health
       - src/db.ts # node:sqlite（ミドルウェアを要らない）
+  F9-5:
+    core:
+      - claude/skills/ccsdd-ui-mock/SKILL.md # 3-3（要件の伝達と案の選択の対話、記録の前の確認、人のアカウントの既定、案の作成、作り直しでの採用した案の引き継ぎ、要件を伝え直したときの採用した案の記入欄への戻し）
+      - claude/skills/ccsdd-inputs/SKILL.md # 3-2 の 1-4 企画書と 2-1 ペルソナの固定
+      - claude/skills/ccsdd-implement/SKILL.md # 3-7 の部品の型のスタイルとトークン、採用した案が無いときの停止
+      - claude/agents/ui-designer.md # デザインの要件と採用する案を AI が決めない
+      - templates/fe/03-ui/design-brief.md
+      - templates/fe/03-ui/design.md # 案の見方と選び方（見本の開き方、対話での選び方）
+      - templates/fe/03-ui/design.dtcg.json # 必須の名前と型
+      - templates/fe/03-ui/design.dark.dtcg.json # 暗い配色の必須の名前と型
+      - templates/fe/03-ui/screens/SCR-n.md # 要素の見た目（部品の型）
+      - gate-checker/rules/stage-3.json # デザイン指示書、画面仕様の見た目、デザイン方針、デザイントークン（tokens）
+      - gate-checker/src/dtcg.ts # トークンの構文・型と値・参照・必須の名前・配色の組のコントラスト比・暗い配色のファイル
+      - gate-checker/src/artifacts.ts # 表の行の値（rowValues）、行の数（rowsFrom）、パスの列（paths）、表の列の値のフィールド（fields[].inColumn）
+      - claude/settings.fe.json # gh api user --jq .login（人のアカウントの既定）の allow、雛形の部品（src/mock/）の Edit の deny
