@@ -5,6 +5,7 @@ argument-hint: "1-6 [「外部条件を伝える」＝対話で外部条件を�
 metadata:
   ccsdd-stage: "1"
   ccsdd-subitems: "1-6"
+  ccsdd-dialog-entries: "1-6:外部条件を伝える"
 ---
 
 # 制約（小項目 1-6）

@@ -203,6 +203,97 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
     expect(r.out).toContain('claude -p "/ccsdd-gate 1-8 判定: Go"');
   });
 
+  // 機能仕様書の F1-7 の入口の表の 6 行（判定の入口は判定の小項目ごと）
+  const DIALOG_ENTRIES = [
+    ["1", "1-2", "着想を伝える", "ccsdd-planning"],
+    ["1", "1-6", "外部条件を伝える", "ccsdd-constraints"],
+    ["3", "3-3", "要件を伝える", "ccsdd-ui-mock"],
+    ["3", "3-3", "デザインを選ぶ", "ccsdd-ui-mock"],
+    ["3", "3-8", "結果を伝える", "ccsdd-ui-mock"],
+    ["1", "1-8", "判定を伝える", "ccsdd-gate"],
+    ["2", "2-5", "判定を伝える", "ccsdd-gate"],
+    ["3", "3-10", "判定を伝える", "ccsdd-gate"],
+    ["4", "4-7", "判定を伝える", "ccsdd-gate"],
+    ["5", "5-8", "判定を伝える", "ccsdd-gate"],
+    ["6", "6-5", "判定を伝える", "ccsdd-gate"],
+  ] as const;
+
+  it.each(DIALOG_ENTRIES)(
+    "対話の入口（段階 %s の %s「%s」）は claude を起動せずに入口の行を表示し、終了コード 3（L205）",
+    (stage, subitem, word, skill) => {
+      const r = runStage([stage, subitem, word]);
+      expect(r.status).toBe(3);
+      expect(r.out.split("\n").at(-1)).toBe(`/${skill} ${subitem} ${word}`);
+      expect(r.out).not.toContain("claude -p");
+    },
+  );
+
+  it("skill 名での起動でも、小項目 ID と残りの全体が入口なら止まる（L206）", () => {
+    const r = runStage(["3", "ccsdd-gate", "3-10 判定を伝える"]);
+    expect(r.status).toBe(3);
+    expect(r.out.split("\n").at(-1)).toBe("/ccsdd-gate 3-10 判定を伝える");
+    expect(runStage(["3", "ccsdd-gate", "3-10", "判定を伝える"]).status).toBe(3);
+  });
+
+  it.each([
+    [
+      ["2", "2-5", "判定: Go 判定者: judge 日付: 2026-12-01 条件: なし 理由: 完了条件を満たす"],
+      "判定の代行",
+    ],
+    [["2", "2-5", "契機: https://github.com/o/r/pull/1"], "再判定の契機"],
+    [
+      ["3", "3-8", "評価者: a 日付: 2026-12-01 対象コミット: x 結果: US-1-AC1 充足 修正点: なし"],
+      "評価の代行",
+    ],
+    [["1", "1-2", "着想メモ: メモ"], "着想メモの代行"],
+    [["1", "1-6", "外部条件（受領日 2026-12-01）: 予算 = 月 3 万円"], "外部条件の代行"],
+    [["3", "3-8", "結果を伝える 追記"], "入口の語の後に続きがある"],
+    [["3", "3-9", "結果を伝える"], "入口を宣言していない小項目"],
+    [["1", "ccsdd-gate", "1-8 判定: Go"], "skill 名での判定の代行"],
+    [["3", "3-8"], "引数なし"],
+  ])("入口の語と一致しない引数は止めずに起動する: %j（%s）", (args) => {
+    const r = runStage(args);
+    expect(r.status).toBe(0);
+    expect(r.out).toContain("claude -p ");
+  });
+
+  it("SKILL.md の対話の入口の宣言が、機能仕様書の F1-7 の入口の表と一致する（L206）", () => {
+    const declared: string[] = [];
+    const subitemsOf = new Map<string, string[]>();
+    for (const dir of readdirSync(join(CORE_ROOT, "claude", "skills"))) {
+      const text = readFileSync(join(CORE_ROOT, "claude", "skills", dir, "SKILL.md"), "utf8");
+      const subitems = /^\s*ccsdd-subitems:\s*"([^"]*)"/m.exec(text)?.[1] ?? "";
+      subitemsOf.set(dir, subitems.split(/\s+/).filter(Boolean));
+      const m = /^\s*ccsdd-dialog-entries:\s*"([^"]*)"/m.exec(text);
+      for (const entry of (m?.[1] ?? "").split(/\s+/).filter(Boolean)) {
+        const [id, word] = entry.split(":");
+        expect(subitemsOf.get(dir), `${dir} が担当しない小項目の入口: ${entry}`).toContain(id);
+        declared.push(`/${dir} ${id} ${word}`);
+      }
+    }
+    const functions = readFileSync(join(CORE_ROOT, "docs", "spec", "functions.md"), "utf8");
+    const table = parseTables(parseMarkdown(functions)).find(
+      (t) => t.header.includes("入口の行") && t.header.includes("伝える事項"),
+    );
+    if (!table) throw new Error("F1-7 の入口の表が無い");
+    const col = table.header.indexOf("入口の行");
+    const expected: string[] = [];
+    for (const row of table.rows) {
+      const m = /^`\/(ccsdd-[a-z-]+) (<判定の小項目 ID>|\d+-\d+) (\S+)`$/.exec(
+        row.cells[col] ?? "",
+      );
+      if (!m) throw new Error(`入口の行の形ではない: ${row.cells[col]}`);
+      const [, skill, id, word] = m as unknown as [string, string, string, string];
+      const ids = id === "<判定の小項目 ID>" ? (subitemsOf.get(skill) ?? []) : [id];
+      for (const each of ids) expected.push(`/${skill} ${each} ${word}`);
+    }
+    expect(expected.length).toBe(DIALOG_ENTRIES.length);
+    expect([...declared].sort()).toEqual([...expected].sort());
+    expect([...expected].sort()).toEqual(
+      DIALOG_ENTRIES.map(([, id, word, skill]) => `/${skill} ${id} ${word}`).sort(),
+    );
+  });
+
   it.each([
     [["1"], "引数が足りない"],
     [["13", "1-1"], "段階番号の範囲外"],
@@ -376,6 +467,22 @@ describe.skipIf(!hasBash)("run-stage.sh の終了コード（偽の claude）", 
     const bySkill = run(["1", "ccsdd-gate", "1-8"], { FAKE_CLAUDE_JSON: result(0) });
     expect(bySkill.out).toContain("機械チェック: 対象外（skill 名で起動）");
     expect(bySkill.status).toBe(0);
+  });
+
+  it("対話の入口は claude を起動せず、結果 JSON も機械チェックも無い（L205）", () => {
+    const runs = join(product, ".ccsdd", "runs");
+    mkdirSync(runs, { recursive: true });
+    const before = readdirSync(runs).length;
+    // 起動されたら 5 で終わる claude を置いても、3 で止まる
+    const r = run(["3", "3-8", "結果を伝える"], {
+      FAKE_CLAUDE_JSON: result(0),
+      FAKE_CLAUDE_CODE: "5",
+    });
+    expect(r.status).toBe(3);
+    expect(r.out).not.toContain("結果:");
+    expect(r.out).not.toContain("機械チェック");
+    expect(r.out.trim().split("\n").at(-1)).toBe("/ccsdd-ui-mock 3-8 結果を伝える");
+    expect(readdirSync(runs).length).toBe(before);
   });
 
   it("claude が失敗したらその終了コード", () => {
