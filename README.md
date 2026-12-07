@@ -7,8 +7,9 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 1. 役割
 2. 構成（ディレクトリと目的）
 3. 雛形・製品リポジトリへの配布
-4. 段階の実行
-5. 開発方法（lint / test / build）
+4. 輸入物の取り込み（外部の skill）
+5. 段階の実行
+6. 開発方法（lint / test / build）
 
 ## 役割
 
@@ -37,10 +38,13 @@ v0.1 の対象は段階 1〜6。段階 1（企画）と段階 2（UX 設計）�
 | `gate-checker/` | 完了条件の機械チェック CLI（TypeScript）。`rules/` に完了条件を宣言的に置く | `.ccsdd/gate-checker/`（`dist/` と `rules/`） |
 | `claude/` | 製品リポジトリの AI 設定（rules / agents / skills） | `.claude/` |
 | `claude/settings.json`、`claude/settings.fe.json`、`claude/settings.be.json` | 雛形の種類（spec / fe / be）ごとの settings（permissions） | `.claude/settings.json` |
+| `vendored/<種類>/skills/<skill 名>/` | 輸入物（skills-vendored から無改変で取り込んだ外部の skill とライセンスの写し）。輸入物ごとのライセンス（輸入の記録の SPDX の識別子）に従い、core の LICENSE（MIT）の対象の外 | `.claude/skills/<skill 名>/`（種類は置き場のディレクトリ名） |
+| `vendored/vendored.lock` | 輸入の記録（出所、ライセンス、ファイルごとの hash） | 配布しない |
 | `scripts/run-stage.sh` | 製品リポジトリで段階の skill をヘッドレス起動する | `.ccsdd/scripts/run-stage.sh` |
 | `scripts/sync-core.sh`（本体は `sync-core.ts`） | core の配布物を雛形の種類ごとに対象リポジトリへコピーし `core.lock` を書く | 配布しない（core から実行） |
+| `scripts/import-vendored.ts` | 輸入物の取り込みと、輸入物と輸入の記録の照合（`--check`） | 配布しない |
 | `scripts/check-spec-assets.ts` | 機能と資材の対応表（`docs/spec/assets.yaml`）の検査（core と、`--repo` で渡した雛形） | 配布しない |
-| `.github/workflows/ci.yml` | lint / typecheck / test / build と、対応表の検査（3 つの雛形の main を取得して渡す） | 配布しない |
+| `.github/workflows/ci.yml` | lint / typecheck / test / build と、輸入物の照合と、対応表の検査（3 つの雛形の main を取得して渡す） | 配布しない |
 | `.claude/skills/review-design-docs/` | core の作業用の skill（設計文書のレビュー。機能仕様書の F8-3） | 配布しない |
 
 雛形の種類ごとに配るものは「配布」の節の表。
@@ -82,8 +86,9 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
 
 | 配布物 | spec | fe | be |
 |---|---|---|---|
-| `claude/rules/`、`claude/agents/reviewer.md`、`claude/skills/ccsdd-gate/`、`templates/common/`、`gate-checker/` の `dist/` と `rules/`、`docs/` の工程定義書（`ids.md`、`gates.md`、`plan-path-criteria.md`、`stages/`）と `gate-checker.md`、`scripts/run-stage.sh` | ○ | ○ | ○ |
+| `claude/rules/`、`claude/agents/reviewer.md`、`claude/skills/ccsdd-gate/`、`templates/common/`、`gate-checker/` の `dist/` と `rules/`、`docs/` の工程定義書（`ids.md`、`gates.md`、`plan-path-criteria.md`、`stages/`）と `gate-checker.md`、`scripts/run-stage.sh`、`vendored/common/skills/` | ○ | ○ | ○ |
 | `claude/skills/` の段階の skill | 段階 1・2 | 段階 3・6 | 段階 4・5 |
+| 輸入物（`.claude/skills/` に配る） | `vendored/spec/skills/` | `vendored/fe/skills/` | `vendored/be/skills/` |
 | `claude/agents/` の工程担当の subagent | 段階 1・2 | 段階 3・6 | 段階 4・5 |
 | 成果物のテンプレート | `templates/spec/` | `templates/fe/` | `templates/be/` |
 | settings（`.claude/settings.json` に配る） | `claude/settings.json` | `claude/settings.fe.json` | `claude/settings.be.json` |
@@ -92,6 +97,7 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
   - skill: SKILL.md の `metadata.ccsdd-stage` の段階。複数の種類の段階を担当する skill（`ccsdd-inputs`、`ccsdd-issues`、`ccsdd-implement`）は、その種類すべてに配る。`ccsdd-stage` の無い skill があると配布は終了コード 2
   - subagent: frontmatter の `skills` に並ぶ skill の種類の共通部分（全種類に配る skill と、core に無い skill は数えない）。`skills` に段階の skill が無ければ全種類
   - 段階と種類の対応は `sync-core.ts` の `STAGE_TYPES`。段階 7 以降の skill と subagent は spec / fe / be に配らない
+  - 輸入物: 置き場のディレクトリ名（`vendored/common/` は全種類）。SKILL.md の `metadata.ccsdd-stage` は読まない。skill 名が `claude/skills/` の skill 名と重なると配布は終了コード 2。輸入の記録（`vendored/vendored.lock`）は配らない
 - `--type` の指定
   - 初回（`core.lock` が無いとき）は必須。種類を `core.lock` の `type` に記録し、2 回目からは省略できる
   - `core.lock` の `type` と違う `--type`、未知の種類は終了コード 2。種類を変えるときは、`core.lock` の `type` を書き換えてから配り直す（他の種類の配布物は、変更が無ければ削除される）
@@ -118,7 +124,28 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
 
 - hash は改行を LF に揃えて計算する。対象リポジトリには `.gitattributes`（`* text=auto eol=lf`）を置く
 - ローカルの改変は core へ PR して取り込み、再配布する（D5）
-- ライセンス（D26）: core と雛形（template-*）は MIT（core の [LICENSE](./LICENSE)）。製品リポジトリは LICENSE を置かない（全権利保留）。sync-core は LICENSE を配らず、雛形から複製された LICENSE は製品の生成時（1-1）に削除する
+- ライセンス（D26）: core と雛形（template-*）は MIT（core の [LICENSE](./LICENSE)）。製品リポジトリは LICENSE を置かない（全権利保留）。sync-core は LICENSE を配らず、雛形から複製された LICENSE は製品の生成時（1-1）に削除する。輸入物（`vendored/`）は MIT の対象の外で、輸入物ごとのライセンスに従う。輸入物のフォルダのライセンスの写しは一緒に配り、製品の生成時にも消さない（L177）
+
+## 輸入物の取り込み
+
+外部の skill を、[skills-vendored](https://github.com/k3-ccsdd-ecosystem/skills-vendored) を経て無改変で `vendored/` に取り込み、輸入の記録 `vendored/vendored.lock` を書く（機能仕様書の F5-5、L175〜L178）。前提は Node.js 24 以上と git、skills-vendored のクローン。
+
+```bash
+node scripts/import-vendored.ts --from ../skills-vendored --ref <skills-vendored のコミット> --skill frontend-design --type fe --license Apache-2.0
+npm run check-vendored   # 輸入物と輸入の記録の照合だけ（CI と同じ）
+```
+
+1. skills-vendored で skill を取り込むか上流の更新を取り込み、PR でマージする（手順は skills-vendored の README）
+2. core でブランチを切り、skills-vendored の main のコミットを `--ref` に渡して取り込みスクリプトを実行する
+3. `vendored/` の差分（SKILL.md の変更）を読み、PR でマージする。`ccsdd-ui-mock`（3-3）と `ccsdd-implement`（3-7）が指定する指針の節が変わったら、その指定を同じ PR で直す
+4. 雛形と製品リポジトリへ配り直す（「配布」）
+
+- `--ref` のコミットの git の内容（作業ツリーではない）から、skills-vendored の `.agents/skills/<skill 名>/` を `vendored/<種類>/skills/<skill 名>/` に写す。そのコミットに無いファイルは消し、種類を変えたときは古い置き場を消す
+- `--type` は配る雛形の種類（`common` は全種類、`spec`・`fe`・`be` はその種類）。`--license` は SPDX の識別子
+- 取り込まない skill（終了コード 2）: フォルダの直下にライセンスの写し（`LICENSE`、`LICENCE`、`COPYING`。拡張子付きを含む）が無い、`claude/skills/` の skill 名と重なる、skills-vendored の `skills-lock.json` に無いか上流が GitHub でない
+- 輸入の記録には、skill ごとに、skill 名、種類、skills-vendored の URL（認証情報を除く）とコミット、上流（リポジトリ、ref、パス、コミット、URL、skills の CLI のフォルダの hash）、ライセンス、ファイルごとの hash（改行を LF に揃えた SHA-256）を書く
+- `--check` は `vendored/` の下のファイルを輸入の記録と照合する。hash の違い、記録のファイルが無い、記録に無いファイル、ライセンスの写しの無い記録があれば終了コード 1
+- 輸入物を手で変えない。改変が要るときは、上流を fork し、fork から skills-vendored に取り込む（L178）
 
 ## 段階の実行
 
@@ -158,6 +185,7 @@ npm run typecheck   # tsc
 npm test            # Vitest（gate-checker と scripts）
 npm run build       # gate-checker/dist/gate-check.mjs を作り直す
 npm run gate-check -- --stage 2 --root gate-checker/test/fixtures/todo-pass --no-write
+npm run check-vendored      # 輸入物と輸入の記録を照合する
 npm run check-spec-assets   # 機能と資材の対応表を検査する（core だけ）
 npm run check-spec-assets -- --repo template-spec=../template-spec --repo template-fe=../template-fe --repo template-be=../template-be   # 雛形のクローンも照らす（CI と同じ）
 ```
@@ -165,6 +193,6 @@ npm run check-spec-assets -- --repo template-spec=../template-spec --repo templa
 - `gate-checker/src/` を変えたら `npm run build` を実行し、`dist/` も一緒にコミットする（CI が src から作り直したものとの一致を検査する）
 - 完了条件を変えるときは、先に設計 PR で [docs/gates.md](./docs/gates.md) を直し、実装 PR で規則（`gate-checker/rules/`）、テンプレート（`templates/`）、フィクスチャ（`gate-checker/test/fixtures/`）を合わせて直す。規則のキーを足したら [docs/gate-checker.md](./docs/gate-checker.md) も直す。テンプレートと完了条件のずれは `gate-checker/test/templates.test.ts` が検出する
 - 段階を足すときは、`gate-checker/rules/stage-<n>.json`、`templates/<リポジトリ>/`、`docs/stages/stage-<n を 2 桁>.md`、`claude/skills/` をそろえる。skill の `metadata.ccsdd-stage` と、`scripts/sync-core.ts` の `STAGE_TYPES`（段階と雛形の種類の対応）で、配る種類が決まる
-- 資材（`claude/`、`templates/`、`scripts/`、`gate-checker/`、`.github/workflows/`、`.claude/skills/` の下のファイル）を足す・消す・移したら、[docs/spec/assets.yaml](./docs/spec/assets.yaml) を合わせて直す。雛形の資材は、雛形の実装 PR をマージしてから core で直す（CI が雛形の main と照らす）。振る舞いを変える変更の進め方は [docs/spec/README.md](./docs/spec/README.md) の「変更の進め方」
+- 資材（`claude/`、`templates/`、`scripts/`、`gate-checker/`、`.github/workflows/`、`.claude/skills/`、`vendored/` の下のファイル）を足す・消す・移したら、[docs/spec/assets.yaml](./docs/spec/assets.yaml) を合わせて直す。雛形の資材は、雛形の実装 PR をマージしてから core で直す（CI が雛形の main と照らす）。振る舞いを変える変更の進め方は [docs/spec/README.md](./docs/spec/README.md) の「変更の進め方」
 - コミットメッセージは「`<type>: <要約>`」（type は docs / feat / fix / chore / test / ci）
 - core で置いた暫定の決定は [docs/decisions-local.md](./docs/decisions-local.md)
