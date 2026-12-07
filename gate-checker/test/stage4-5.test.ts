@@ -142,6 +142,27 @@ describe("段階 4 の不合格例", () => {
       (r) => edit(r, CONTRACT, "| DRQ-1 | SCR-1 | API-1 |", "| DRQ-1 | SCR-9 | API-1 |"),
       ["id.unresolved"],
     ],
+    [
+      "エラー規約に想定外のエラー（500）の行が無い",
+      (r) => edit(r, "docs/04-api/auth-errors.md", "| 想定外のエラー | 500 | core の既定 |\n", ""),
+      ["table.coverage.missing"],
+    ],
+    [
+      "一部の操作の応答に 500 が無い",
+      (r) =>
+        edit(
+          r,
+          OPENAPI,
+          '          description: 追加した ToDo\n        "500":\n          $ref: "#/components/responses/UnexpectedError"\n',
+          "          description: 追加した ToDo\n",
+        ),
+      ["openapi.response.missing"],
+    ],
+    [
+      "lint の警告が空欄（警告が無ければ「なし」と書く）",
+      (r) => edit(r, CONTRACT, "- lint の警告: なし", "- lint の警告:"),
+      ["field.missing"],
+    ],
   ];
 
   it.each(cases)("%s", (_name, mutate, expected) => {
@@ -183,6 +204,43 @@ describe("段階 4 の不合格例", () => {
       OPENAPI,
       "summary: ログインする",
       "summary: ログインする（DRQ-01、API-99 は検査しない）",
+    );
+    expect(errorCodes(gate(root, 4).result)).toEqual([]);
+  });
+
+  it("全操作の応答に 500 が無ければ、操作ごとに報告する", () => {
+    const root = be();
+    edit(
+      root,
+      OPENAPI,
+      / {8}"500":\n {10}\$ref: "#\/components\/responses\/UnexpectedError"\n/g,
+      "",
+    );
+    const codes = errorCodes(gate(root, 4).result);
+    expect(codes).toEqual(Array(4).fill("openapi.response.missing"));
+    expect(errorCodes(sub(root, 4, "4-5"))).toEqual(Array(4).fill("openapi.response.missing"));
+  });
+
+  it("500 の応答のキーは、引用符の無い数でもよい。default は 500 の代わりにならない", () => {
+    const root = be();
+    edit(
+      root,
+      OPENAPI,
+      '          description: ログインした\n        "500":',
+      "          description: ログインした\n        500:",
+    );
+    expect(errorCodes(gate(root, 4).result)).toEqual([]);
+    edit(root, OPENAPI, "        500:", "        default:");
+    expect(errorCodes(gate(root, 4).result)).toEqual(["openapi.response.missing"]);
+  });
+
+  it("lint の警告は、合格でも要約を書ける", () => {
+    const root = be();
+    edit(
+      root,
+      CONTRACT,
+      "- lint の警告: なし",
+      "- lint の警告: operation-4xx-response 1 件（GET /todos）",
     );
     expect(errorCodes(gate(root, 4).result)).toEqual([]);
   });

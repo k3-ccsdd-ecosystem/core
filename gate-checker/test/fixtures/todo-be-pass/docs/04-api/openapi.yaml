@@ -14,6 +14,8 @@ paths:
       responses:
         "204":
           description: ログインした
+        "500":
+          $ref: "#/components/responses/UnexpectedError"
   /todos:
     get:
       operationId: listTodos
@@ -23,6 +25,8 @@ paths:
       responses:
         "200":
           description: ToDo の一覧
+        "500":
+          $ref: "#/components/responses/UnexpectedError"
     post:
       operationId: createTodo
       x-ccsdd-id: API-3
@@ -32,6 +36,8 @@ paths:
       responses:
         "201":
           description: 追加した ToDo
+        "500":
+          $ref: "#/components/responses/UnexpectedError"
   /todos/{id}:
     parameters:
       - name: id
@@ -47,3 +53,9 @@ paths:
       responses:
         "200":
           description: 完了にした ToDo
+        "500":
+          $ref: "#/components/responses/UnexpectedError"
+components:
+  responses:
+    UnexpectedError:
+      description: 想定外のエラー

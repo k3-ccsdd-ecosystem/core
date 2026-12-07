@@ -383,6 +383,43 @@ describe.skipIf(!hasBash)("run-stage.sh の終了コード（偽の claude）", 
       5,
     );
   });
+
+  /** 上限のターン数に達した結果（result が無い。num_turns は上限と違ってよい） */
+  const maxTurns = (numTurns: number) =>
+    JSON.stringify({
+      subtype: "error_max_turns",
+      is_error: true,
+      num_turns: numTurns,
+      duration_ms: 1000,
+      total_cost_usd: 0.1,
+      permission_denials: [],
+    });
+
+  it("上限のターン数に達した起動（error_max_turns）は、結果の種類で上限に達したと表示し、claude の終了コードで失敗する（L162）", () => {
+    const r = run(["1", "1-6"], {
+      FAKE_CLAUDE_JSON: maxTurns(7),
+      FAKE_CLAUDE_CODE: "1",
+      CCSDD_MAX_TURNS: "5",
+    });
+    expect(r.out).toContain("結果: error_max_turns（エラー）");
+    expect(r.out).toContain("上限のターン数（5）に達して止まった");
+    expect(r.out).toContain("ターン数（参考値）: 7");
+    expect(r.out).not.toContain("機械チェック");
+    expect(r.status).toBe(1);
+  });
+
+  it("error_max_turns なのに claude が 0 で終わっても、起動の失敗（1）にする", () => {
+    const r = run(["1", "1-6"], { FAKE_CLAUDE_JSON: maxTurns(3), CCSDD_MAX_TURNS: "5" });
+    expect(r.out).toContain("上限のターン数（5）に達して止まった");
+    expect(r.status).toBe(1);
+  });
+
+  it("成功した起動は、ターン数が上限を超えていても上限に達したと表示しない", () => {
+    const r = run(["1", "1-6"], { FAKE_CLAUDE_JSON: result(0), CCSDD_MAX_TURNS: "2" });
+    expect(r.out).toContain("ターン数（参考値）: 3");
+    expect(r.out).not.toContain("上限のターン数");
+    expect(r.status).toBe(0);
+  });
 });
 
 describe.skipIf(!hasBash)("run-stage.sh の段階 3〜6 の小項目の機械チェック（偽の claude）", () => {

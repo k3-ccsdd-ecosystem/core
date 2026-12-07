@@ -72,7 +72,7 @@ functions:
   # F1 工程の実行
   F1-1:
     core:
-      - scripts/run-stage.sh # ヘッドレス実行の通知、上限のターン数
+      - scripts/run-stage.sh # ヘッドレス実行の通知、上限のターン数、上限に達した起動（error_max_turns）の表示と失敗（L162）
       - claude/skills/*/SKILL.md # metadata.ccsdd-subitems（担当する小項目の宣言）、metadata.ccsdd-max-turns
       - claude/settings.json # claudeMdExcludes、autoMemoryEnabled（L108）
       - claude/settings.fe.json
@@ -124,20 +124,22 @@ functions:
     core:
       - claude/settings.fe.json # gh label list / create の allow
       - claude/settings.be.json # gh label list / create の allow
-      - claude/skills/ccsdd-issues/SKILL.md
+      - claude/skills/ccsdd-issues/SKILL.md # 対象をまたぐコード（L156）、本文のファイル名の段階
       - templates/common/issue.md
       - claude/rules/git-issue-pr.md
+      - claude/rules/commands.md # Issue の本文のファイル名
   F1-6:
     core:
       - claude/settings.fe.json # npm run build の allow、依存とビルド・試験の設定の Edit の deny
       - claude/settings.be.json # npm run build の allow、依存とビルド・試験の設定の Edit の deny
-      - claude/skills/ccsdd-implement/SKILL.md
+      - claude/skills/ccsdd-implement/SKILL.md # 入力に無い決定と変更を依頼する Issue（L155）、5-4 の単体試験（L157）
       - claude/agents/ui-designer.md
       - claude/agents/be-developer.md
       - claude/agents/fe-developer.md
-      - claude/agents/reviewer.md # コードのレビュー
-      - templates/common/pr.md
+      - claude/agents/reviewer.md # コードのレビュー（構成規約が求める処理、入力に無い決定）
+      - templates/common/pr.md # 入力に無く決めた事項
       - claude/rules/git-issue-pr.md
+      - claude/rules/commands.md # 変更を依頼する Issue（--repo）
     template-fe:
       - CLAUDE.md # 構成規約
       - package.json # 依存と、lint・typecheck・test・build・generate:api のコマンド
@@ -177,7 +179,7 @@ functions:
       - gate-checker/src/openapi.ts # OpenAPI の成果物
   F2-2:
     core:
-      - claude/rules/documents.md
+      - claude/rules/documents.md # 入力に根拠の無い制約、出力のコマンドの行の写し方
       - claude/rules/language.md
       - claude/skills/ccsdd-planning/SKILL.md
       - claude/skills/ccsdd-as-is/SKILL.md
@@ -256,14 +258,14 @@ functions:
       - claude/skills/ccsdd-integration/SKILL.md
   F3-3:
     core:
-      - claude/skills/ccsdd-gate/SKILL.md
+      - claude/skills/ccsdd-gate/SKILL.md # 構成規約と段階のコードの受け渡し
       - claude/skills/ccsdd-implement/SKILL.md # コードのレビューの依頼
-      - claude/agents/reviewer.md
+      - claude/agents/reviewer.md # 所見にするもの・しないもの、重大度、場所の読み直し（L154）
       - claude/rules/delegation.md
   F3-4:
     core:
       - claude/skills/ccsdd-gate/SKILL.md
-      - templates/common/gate.md
+      - templates/common/gate.md # AI レビューの所見の書き方
       - claude/rules/delegation.md
   F3-5:
     core:
@@ -461,11 +463,12 @@ functions:
   F9-2:
     core:
       - claude/settings.be.json # npm run contract の allow
-      - claude/skills/ccsdd-api-contract/SKILL.md # 4-6
-      - templates/be/04-api/contract-check.md
-      - templates/be/04-api/openapi.yaml
-      - gate-checker/rules/stage-4.json # 全データ要求に API、対応表と openapi.yaml の一致
-      - gate-checker/src/openapi.ts
+      - claude/skills/ccsdd-api-contract/SKILL.md # 4-4 と 4-5 の想定外のエラー、4-6
+      - templates/be/04-api/contract-check.md # lint の警告、出力のコマンドの行
+      - templates/be/04-api/openapi.yaml # 全操作の 500 の共通の応答（L163）
+      - templates/be/04-api/auth-errors.md # 想定外のエラー（500）の行（L163）
+      - gate-checker/rules/stage-4.json # 全データ要求に API、対応表と openapi.yaml の一致、エラー規約の 500 の行、全操作の 500 の応答
+      - gate-checker/src/openapi.ts # requiredResponses
     template-be:
       - .github/workflows/ci.yml # job contract
       - package.json # contract・mock のコマンドと、@redocly/cli、@scalar/mock-server
@@ -475,7 +478,9 @@ functions:
       - scripts/run-bin.ts # redocly の実行
   F9-3:
     core:
-      - claude/skills/ccsdd-backend/SKILL.md # 5-5
+      - claude/skills/ccsdd-backend/SKILL.md # 5-5（契約が決めない値と 500 を試験しない）
+      - claude/skills/ccsdd-implement/SKILL.md # 5-4 の単体試験（契約が決めない値、500 と 404）
+      - claude/skills/ccsdd-issues/SKILL.md # 操作をまたぐ処理の完了の条件（500 と 404 の単体試験）
       - templates/be/05-backend/api-test-results.md
       - gate-checker/rules/stage-5.json # 全 API に試験の結果、全合格（gateOnly）
       - claude/settings.be.json # gh issue reopen の allow、試験の基盤（test/contract.ts、test/fixtures/）の Edit の deny

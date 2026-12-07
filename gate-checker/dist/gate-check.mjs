@@ -18141,12 +18141,15 @@ function parseOpenApi(file, text, ids) {
         const opRefs = op.has(REFS_KEY) ? idsIn(refsNode) : null;
         tokens.push(...opIds ?? [], ...opRefs ?? []);
         const pathName = (0, import_yaml.isScalar)(pathPair.key) ? String(pathPair.key.value) : "?";
+        const responsesNode = op.get("responses", true);
+        const responses = (0, import_yaml.isMap)(responsesNode) ? responsesNode.items.flatMap((p) => (0, import_yaml.isScalar)(p.key) ? [String(p.key.value)] : []) : [];
         operations.push({
           label: `${method.toUpperCase()} ${pathName}`,
           line: start,
           endLine: end,
           ids: opIds,
-          refs: opRefs
+          refs: opRefs,
+          responses
         });
       }
     }
@@ -18203,6 +18206,15 @@ function checkOpenApi(rule, text, ids) {
         `操作 ${op.label} の ${REFS_KEY} に ${rule.refKinds.join(" / ")} の ID が 1 つ以上必要です`,
         op.refs?.[0]?.line ?? op.line
       );
+    }
+    for (const status of rule.requiredResponses ?? []) {
+      if (!op.responses.includes(status)) {
+        err(
+          "openapi.response.missing",
+          `操作 ${op.label} の responses に ${status} がありません`,
+          op.line
+        );
+      }
     }
   }
   return finalize(result);

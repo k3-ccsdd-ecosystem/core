@@ -116,12 +116,36 @@ describe.each(stages)("段階 %i のテンプレート", (stage) => {
     }
   });
 
-  it("OpenAPI のテンプレートが YAML として読め、操作の拡張がある", () => {
+  it("OpenAPI のテンプレートが YAML として読め、操作の拡張と、全操作に要る応答がある", () => {
     for (const o of rulesOf(stage).openapi ?? []) {
       const body = text(o.template ?? "");
       expect(() => parseYaml(body)).not.toThrow();
       expect(body).toContain("x-ccsdd-id:");
       expect(body).toContain("x-ccsdd-refs:");
+      const paths = (parseYaml(body) as { paths: Record<string, Record<string, unknown>> }).paths;
+      for (const item of Object.values(paths)) {
+        for (const op of Object.values(item) as { responses?: Record<string, unknown> }[]) {
+          for (const status of o.requiredResponses ?? []) {
+            expect(Object.keys(op.responses ?? {}), `${o.template} の応答`).toContain(status);
+          }
+        }
+      }
+    }
+  });
+
+  it("表の行の網羅（coverage）の値が、テンプレートの表の行にある", () => {
+    for (const a of artifactRules(stage)) {
+      for (const t of a.tables ?? []) {
+        if (!t.coverage || t.perSubsection) continue;
+        const doc = parseMarkdown(text(a.template ?? ""));
+        const section = findSection(doc, t.section);
+        const table = section && parseTables(doc, section)[0];
+        const i = table ? table.header.indexOf(t.coverage.column) : -1;
+        const values = (table?.rows ?? []).map((r) => r.cells[i] ?? "");
+        for (const v of t.coverage.values) {
+          expect(values, `${a.template} の節「${t.section}」の「${v}」の行`).toContain(v);
+        }
+      }
     }
   });
 });
