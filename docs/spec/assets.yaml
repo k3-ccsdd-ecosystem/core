@@ -452,12 +452,12 @@ functions:
   F9-1:
     core:
       - claude/settings.fe.json # gh issue reopen と gh api user --jq .login（評価者の既定）の allow、src/mock/ の Edit の deny
-      - claude/skills/ccsdd-ui-mock/SKILL.md # 3-8（評価の対象からの対象コミットの決定、作り直しと値の引き継ぎ（対象コミットが変われば修正点だけ）、対話の作業ディレクトリの確かめ、評価者の既定、対話での聞き取りと転記の前の確認、代行の転記、構成か対象コミットの違う評価結果への転記の停止）
-      - claude/agents/reviewer.md # 状態の名前と Given の語、モックの状態と前提の照合、評価結果だけで評価できるか
-      - templates/fe/03-ui/evaluation.md # 評価の前提（bash の端末）、評価の手順（評価の対象に絞った一致の確かめ方）、評価のしかた、対話での結果の渡し方
+      - claude/skills/ccsdd-ui-mock/SKILL.md # 3-8（評価の対象からの対象コミットの決定、作り直しと値の引き継ぎ（対象コミットが変われば修正点だけ）、対話の作業ディレクトリの確かめ、評価者の既定、対話での聞き取りと転記の前の確認、代行の転記、構成か対象コミットの違う評価結果への転記の停止、配色の切り替え方と不充足の配色の聞き取り（L170））
+      - claude/agents/reviewer.md # 状態の名前と Given の語、モックの状態と前提の照合、評価結果だけで評価できるか（配色の切り替え方とダークモードの要否を含む）
+      - templates/fe/03-ui/evaluation.md # 評価の前提（bash の端末）、評価の手順（評価の対象に絞った一致の確かめ方）、評価のしかた（両方の配色で確かめること。L170）、配色の切り替え方、対話での結果の渡し方
       - claude/rules/delegation.md # 人の評価を AI が決めない
       - claude/rules/documents.md # 人の作業の手順を、その成果物だけで行えるように書く（L121）
-      - gate-checker/rules/stage-3.json # 全受け入れ条件の評価、手順の表・開く URL・モックの状態の選び方、前提とモックの状態の列、対話を始める claude のコードブロック、充足と解消（gateOnly）
+      - gate-checker/rules/stage-3.json # 全受け入れ条件の評価、手順の表・開く URL・モックの状態の選び方・配色の切り替え方、前提とモックの状態の列、対話を始める claude のコードブロック、充足と解消（gateOnly）
     template-fe:
       - CLAUDE.md # 評価結果に写す依存の導入とモックの起動のコマンド、開く URL、状態を選ぶ欄と初期の表示に戻す方法、配色を切り替える欄の名前（L170）
       - src/mock/useMockState.ts # モックデータの状態の選択
