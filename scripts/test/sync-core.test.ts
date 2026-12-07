@@ -307,6 +307,14 @@ function fakeCore(): string {
     "docs/spec/overview.md": "overview\n",
     "scripts/run-stage.sh": "#!/usr/bin/env bash\n",
     "scripts/sync-core.ts": "// sync\n",
+    // 輸入物（L175）: 置き場のディレクトリ名で種類を決め、輸入の記録は配らない（L176）
+    "vendored/vendored.lock": "{}\n",
+    "vendored/common/skills/ext-common/SKILL.md": "---\nname: ext-common\n---\n",
+    "vendored/common/skills/ext-common/LICENSE": "license\n",
+    "vendored/fe/skills/ext-fe/SKILL.md": "---\nname: ext-fe\n---\n",
+    "vendored/fe/skills/ext-fe/LICENSE.txt": "license\n",
+    "vendored/fe/skills/ext-fe/references/a.md": "a\n",
+    "vendored/web/skills/ext-web/SKILL.md": "---\nname: ext-web\n---\n",
   };
   execFileSync("git", ["init", "-q", root]);
   for (const [p, content] of Object.entries(files)) {
@@ -315,7 +323,14 @@ function fakeCore(): string {
   }
   gitIn(root, ["add", "-A"]);
   gitIn(root, ["update-index", "--chmod=+x", "scripts/run-stage.sh"]);
-  gitIn(root, [
+  commitIn(root, "fake core");
+  return root;
+}
+
+/** 偽の core の変更をコミットする */
+function commitIn(dir: string, message: string): void {
+  gitIn(dir, ["add", "-A"]);
+  gitIn(dir, [
     "-c",
     "user.name=test",
     "-c",
@@ -325,9 +340,8 @@ function fakeCore(): string {
     "commit",
     "-q",
     "-m",
-    "fake core",
+    message,
   ]);
-  return root;
 }
 
 /** 全種類に配る配布物（L90） */
@@ -347,6 +361,8 @@ const COMMON = [
   ".claude/rules/language.md",
   ".claude/settings.json",
   ".claude/skills/ccsdd-gate/SKILL.md",
+  ".claude/skills/ext-common/LICENSE",
+  ".claude/skills/ext-common/SKILL.md",
 ];
 /** 種類ごとに配る配布物（docs/spec/overview.md の「雛形の種類ごとの配布物」） */
 const BY_TYPE: Record<RepoType, string[]> = {
@@ -367,6 +383,9 @@ const BY_TYPE: Record<RepoType, string[]> = {
     ".claude/skills/ccsdd-integration/SKILL.md",
     ".claude/skills/ccsdd-issues/SKILL.md",
     ".claude/skills/ccsdd-ui-mock/SKILL.md",
+    ".claude/skills/ext-fe/LICENSE.txt",
+    ".claude/skills/ext-fe/SKILL.md",
+    ".claude/skills/ext-fe/references/a.md",
   ],
   be: [
     ".ccsdd/templates/be/04-api/openapi.yaml",
@@ -425,24 +444,35 @@ describe("種類ごとの配布物（偽の core）", () => {
       join(core, "claude/skills/ccsdd-planning/SKILL.md"),
       "---\nname: ccsdd-planning\n---\n",
     );
-    gitIn(core, ["add", "-A"]);
-    gitIn(core, [
-      "-c",
-      "user.name=test",
-      "-c",
-      "user.email=test@example.invalid",
-      "-c",
-      "commit.gpgsign=false",
-      "commit",
-      "-q",
-      "-m",
-      "no stage",
-    ]);
+    commitIn(core, "no stage");
     expect(() => listSources(core, "HEAD", "spec")).toThrow(/ccsdd-stage/);
     const dir = target();
     expect(() => syncCore({ coreRoot: core, target: dir, type: "spec", now })).toThrow(
       /ccsdd-stage/,
     );
+    expect(existsSync(join(dir, LOCK_FILE))).toBe(false);
+  });
+
+  it("輸入物は .claude/skills/<skill 名>/ に配り、輸入の記録と種類の不明な置き場は配らない", () => {
+    const core = fakeCore();
+    const all = TYPES.flatMap((t) => listSources(core, "HEAD", t));
+    expect(all.find((s) => s.path === ".claude/skills/ext-fe/SKILL.md")?.source).toBe(
+      "vendored/fe/skills/ext-fe/SKILL.md",
+    );
+    expect(all.filter((s) => s.source.startsWith("vendored/web/"))).toEqual([]);
+    expect(all.filter((s) => s.source === "vendored/vendored.lock")).toEqual([]);
+  });
+
+  it("輸入物の skill 名が claude/skills/ の skill 名と重なれば、配らずに誤り", () => {
+    const core = fakeCore();
+    mkdirSync(join(core, "vendored/common/skills/ccsdd-ui-mock"), { recursive: true });
+    writeFileSync(join(core, "vendored/common/skills/ccsdd-ui-mock/SKILL.md"), "---\n---\n");
+    commitIn(core, "collision");
+    for (const type of TYPES) {
+      expect(() => listSources(core, "HEAD", type)).toThrow(/ccsdd-ui-mock/);
+    }
+    const dir = target();
+    expect(() => syncCore({ coreRoot: core, target: dir, type: "spec", now })).toThrow(/重なって/);
     expect(existsSync(join(dir, LOCK_FILE))).toBe(false);
   });
 
@@ -537,6 +567,19 @@ describe("core の HEAD の配布物", () => {
       .filter(Boolean);
     expect(files.length).toBeGreaterThan(0);
     expect(files.filter((f) => !distributed.has(f))).toEqual([]);
+  });
+
+  it("輸入物 frontend-design は、ライセンスの写しと一緒に fe にだけ配る", () => {
+    const paths = (t: RepoType) =>
+      listSources(CORE_ROOT, "HEAD", t)
+        .map((s) => s.path)
+        .filter((p) => p.startsWith(".claude/skills/frontend-design/"));
+    expect(paths("fe")).toEqual([
+      ".claude/skills/frontend-design/LICENSE.txt",
+      ".claude/skills/frontend-design/SKILL.md",
+    ]);
+    expect(paths("spec")).toEqual([]);
+    expect(paths("be")).toEqual([]);
   });
 });
 

@@ -30,6 +30,8 @@ export const MAPPINGS: { from: string; to: string }[] = [
   { from: "docs/plan-path-criteria.md", to: ".ccsdd/docs/plan-path-criteria.md" },
   { from: "docs/stages/", to: ".ccsdd/docs/stages/" },
   { from: "scripts/run-stage.sh", to: ".ccsdd/scripts/run-stage.sh" },
+  // 輸入物（L175）。vendored/<種類>/skills/<skill 名>/ を .claude/skills/<skill 名>/ へ（vendoredDest）
+  { from: "vendored/", to: ".claude/skills/" },
 ];
 
 export const LOCK_FILE = "core.lock";
@@ -62,6 +64,14 @@ const SETTINGS_SOURCE = /^claude\/settings(?:\.([^./]+))?\.json$/;
 const SKILL_SOURCE = /^claude\/skills\/([^/]+)\//;
 const AGENT_SOURCE = /^claude\/agents\/([^/]+)\.md$/;
 const TEMPLATE_SOURCE = /^templates\/([^/]+)\//;
+/** 輸入物のファイル: vendored/<種類>/skills/<skill 名>/<フォルダの中のパス>（L175） */
+export const VENDORED_SOURCE = /^vendored\/([^/]+)\/skills\/([^/]+)\/(.+)$/;
+
+/** 輸入物の配布先（.claude/skills/<skill 名>/<フォルダの中のパス>）。輸入物でなければ undefined */
+export function vendoredDest(source: string): string | undefined {
+  const m = VENDORED_SOURCE.exec(source);
+  return m ? `.claude/skills/${m[2]}/${m[3]}` : undefined;
+}
 
 const ALL_TYPES: ReadonlySet<RepoType> = new Set(TYPES);
 const NO_TYPES: ReadonlySet<RepoType> = new Set();
@@ -117,7 +127,10 @@ export function agentSkills(text: string): string[] {
  * - skill: COMMON_SKILLS は全種類。ほかは SKILL.md の metadata.ccsdd-stage の段階の種類（STAGE_TYPES）
  * - subagent: COMMON_AGENTS は全種類。ほかは frontmatter の skills の種類の共通部分（全種類の skill は除いて数える）
  * - テンプレート: templates/common/ は全種類、templates/<種類>/ はその種類
+ * - 輸入物（L175）: vendored/common/skills/ は全種類、vendored/<種類>/skills/ はその種類。
+ *   vendored/ のほかのファイル（輸入の記録 vendored.lock など）は配らない（L176）
  * - それ以外（rule、gate-checker、工程定義書、run-stage.sh）は全種類
+ * 輸入物の skill 名が claude/skills/ の skill 名と重なれば誤り（L175）。
  * read は ref の時点のファイルの内容を返す（無ければ undefined）。
  */
 export function classifySources(
@@ -150,14 +163,35 @@ export function classifySources(
     return types;
   };
 
+  const ownSkills = new Set(
+    sources.map((s) => SKILL_SOURCE.exec(s)?.[1]).filter((n): n is string => n !== undefined),
+  );
+  const collisions = [
+    ...new Set(
+      sources
+        .map((s) => VENDORED_SOURCE.exec(s)?.[2])
+        .filter((n): n is string => n !== undefined && ownSkills.has(n)),
+    ),
+  ];
+  if (collisions.length > 0) {
+    throw new Error(
+      `輸入物（vendored/）の skill 名が claude/skills/ の skill 名と重なっています: ${collisions.sort().join("、")}`,
+    );
+  }
+
   const result = new Map<string, ReadonlySet<RepoType>>();
   for (const source of sources) {
     const settings = SETTINGS_SOURCE.exec(source);
     const skill = SKILL_SOURCE.exec(source);
     const agent = AGENT_SOURCE.exec(source);
     const template = TEMPLATE_SOURCE.exec(source);
+    const vendored = VENDORED_SOURCE.exec(source);
     let types: ReadonlySet<RepoType>;
-    if (settings) {
+    if (vendored) {
+      const dir = vendored[1] ?? "";
+      types = dir === "common" ? ALL_TYPES : isRepoType(dir) ? new Set([dir]) : NO_TYPES;
+    } else if (source.startsWith("vendored/")) types = NO_TYPES;
+    else if (settings) {
       const t = settings[1] ?? "spec";
       types = isRepoType(t) ? new Set([t]) : NO_TYPES;
     } else if (skill) {
@@ -245,7 +279,7 @@ export function sanitizeUrl(url: string): string {
   return url.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^@/]+@/i, "$1");
 }
 
-function git(cwd: string, args: string[]): Buffer {
+export function git(cwd: string, args: string[]): Buffer {
   return execFileSync("git", ["-C", cwd, ...args], {
     maxBuffer: 64 * 1024 * 1024,
     stdio: ["ignore", "pipe", "pipe"],
@@ -286,7 +320,7 @@ export function listSources(coreRoot: string, ref: string, type: RepoType): Sour
       if (!m) return undefined;
       const path = SETTINGS_SOURCE.test(source)
         ? SETTINGS_DEST
-        : m.to + source.slice(m.from.length);
+        : (vendoredDest(source) ?? m.to + source.slice(m.from.length));
       return { source, path, executable: mode === "100755" };
     })
     .filter((x): x is Source => x !== undefined)
@@ -576,6 +610,8 @@ core の配布物を、雛形の種類（--type）に応じて対象リポジト
   全種類: claude/rules/、reviewer、ccsdd-gate、templates/common/、gate-checker の dist/ と rules/、docs の工程定義書と gate-checker リファレンス、run-stage.sh
   種類ごと: その種類の段階の skill（SKILL.md の metadata.ccsdd-stage）と subagent、templates/<種類>/、
             settings（spec は claude/settings.json、fe・be は claude/settings.<種類>.json を .claude/settings.json に）
+  輸入物: vendored/<種類>/skills/<skill 名>/ を .claude/skills/<skill 名>/ に（vendored/common/ は全種類）。
+          skill 名が claude/skills/ の skill 名と重なれば誤り（終了コード 2）
 --type は初回（core.lock が無いとき）に必須。2 回目からは省略でき、core.lock の type を使う（type の無い core.lock は spec）。
 core.lock の type と違う --type は誤り（終了コード 2）。
 再実行すると、前回のコピーから変更されていないファイルだけを更新する。
