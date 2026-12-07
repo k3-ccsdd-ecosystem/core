@@ -380,6 +380,15 @@ describe("判定でだけ行う検査（gateOnly）", () => {
     ]);
   });
 
+  it("「配色の切り替え方」が無いか空なら、小項目 3-8 で不合格（L170）", () => {
+    const root = fe();
+    edit(root, EVAL, /- 配色の切り替え方: .*\n/, "");
+    expect(errorCodes(sub(root, "3-8"))).toEqual(["field.missing"]);
+    const empty = fe();
+    edit(empty, EVAL, /- 配色の切り替え方: .*\n/, "- 配色の切り替え方: \n");
+    expect(errorCodes(sub(empty, "3-8"))).toEqual(["field.missing"]);
+  });
+
   it("「結果の渡し方」のコードブロックが Claude Code の起動でない（引数で結果を渡す変更の前の形）なら、小項目 3-8 で不合格（L124）", () => {
     const root = fe();
     edit(
