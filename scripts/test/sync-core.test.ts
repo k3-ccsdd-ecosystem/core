@@ -327,9 +327,8 @@ function fakeCore(): string {
   return root;
 }
 
-/** 偽の core の変更をコミットする */
+/** 偽の core の index をコミットする（add は呼ぶ側で行う。add -A は Linux で run-stage.sh の実行権限を戻す） */
 function commitIn(dir: string, message: string): void {
-  gitIn(dir, ["add", "-A"]);
   gitIn(dir, [
     "-c",
     "user.name=test",
@@ -444,6 +443,7 @@ describe("種類ごとの配布物（偽の core）", () => {
       join(core, "claude/skills/ccsdd-planning/SKILL.md"),
       "---\nname: ccsdd-planning\n---\n",
     );
+    gitIn(core, ["add", "claude"]);
     commitIn(core, "no stage");
     expect(() => listSources(core, "HEAD", "spec")).toThrow(/ccsdd-stage/);
     const dir = target();
@@ -467,6 +467,7 @@ describe("種類ごとの配布物（偽の core）", () => {
     const core = fakeCore();
     mkdirSync(join(core, "vendored/common/skills/ccsdd-ui-mock"), { recursive: true });
     writeFileSync(join(core, "vendored/common/skills/ccsdd-ui-mock/SKILL.md"), "---\n---\n");
+    gitIn(core, ["add", "vendored"]);
     commitIn(core, "collision");
     for (const type of TYPES) {
       expect(() => listSources(core, "HEAD", type)).toThrow(/ccsdd-ui-mock/);
