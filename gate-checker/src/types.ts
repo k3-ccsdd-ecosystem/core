@@ -39,6 +39,8 @@ export interface TableRule {
   allowedValues?: Record<string, string[]>;
   /** 列ごとに、値に含まれるべき ID の種類（どれか 1 つ以上） */
   kinds?: Record<string, string[]>;
+  /** 列ごとに、kinds の ID の代わりに書いてよい値（セル全体が一致すること。例: 「core の既定」） */
+  kindsOrValues?: Record<string, string[]>;
   /** 表を置かず、節の本文をこれらの語のどれかで始めてもよい（例: 「該当なし」） */
   none?: string[];
   /** 判定でだけ行い、--subitem では行わない */
