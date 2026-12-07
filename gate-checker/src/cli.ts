@@ -2,22 +2,30 @@
 // gate-check --stage <n> --root <repo-path> [--rules-dir <dir>] [--record | --subitem <ID>] [--no-write] [--json]
 // gate-check --stage <n> --root <repo-path> --export-inputs <dir>
 // gate-check --stage <n> --root <repo-path> --pr-body <file> --issue <file> [--json]
+// gate-check --pr-check --base <rev> [--branch <name>] [--main] [--github] --root <repo-path> [--json]
 
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { parseIssueJson } from "./pr-body.js";
+import { formatPrCheck, runPrCheck, summaryMarkdown } from "./pr-check.js";
 import { formatText } from "./report.js";
 import { runExportInputs, runGate, runPrBody } from "./run.js";
 import { ConfigError } from "./types.js";
 import { TOOL_VERSION } from "./version.js";
 
 export const USAGE = `使い方: gate-check --stage <n> [--root <repo-path>] [オプション]
+       gate-check --pr-check --base <rev> [--branch <name>] [--main] [--github] [--root <repo-path>]
 
 段階 <n> の完了条件を対象リポジトリで検査し、gates/gate-<n>.result.json を書く。
 不合格なら終了コード 1、引数・完了条件の誤りは 2。
 --record では、判定が保留・No-Go なら成果物の不合格を合否に含めない。
+--pr-check は、PR ごとの成果物と判定記録の検査を行う（--stage は要らない。結果 JSON は書かない）。
+判定記録がある段階と --branch の stage-<n> の段階を --record で検査し、--base からの差分で変えた段階と
+--branch の段階の不合格だけを失敗（終了コード 1）にする。ほかの段階の不合格は「再判定が要る段階」の警告にする。
+--main では、判定記録が --base にある段階の成果物（docs/<段階番号 2 桁>-<英名>/）を変えて
+判定記録を変えていなければ失敗にする。
 
 オプション:
   --stage <n>              段階番号（必須）
@@ -30,7 +38,12 @@ export const USAGE = `使い方: gate-check --stage <n> [--root <repo-path>] [�
   --export-inputs <dir>    入力記録の固定先を <dir>/<段階番号 2 桁>/<リポジトリ名>/<パス> に取り出す（検査はしない。取り出せなければ 1）
   --pr-body <file>         実装の PR の本文を検査する（--issue と併せて使う。成果物は検査しない）
   --issue <file>           Issue（gh issue view <番号> --json number,title,body の出力）
-  -h, --help               この説明
+  --pr-check               PR ごとの成果物と判定記録の検査（下の 4 つと併せて使う）
+  --base <rev>             差分の起点（PR では base の先端、main への push では push の前のコミット）
+  --branch <name>          PR を出すブランチ（stage-<n> ならその段階も検査する）
+  --main                   main への PR（判定の後の成果物の変更を検査する）
+  --github                 GitHub Actions の注釈（::warning:: と ::error::）を出し、GITHUB_STEP_SUMMARY に要約を足す
+  -h, --help              この説明
   -v, --version            バージョン
 
 入力記録の固定先は https://github.com/<リポジトリ>.git から取得する（環境変数 CCSDD_INPUTS_BASE_URL で URL の先頭を差し替えられる）。`;
@@ -66,6 +79,10 @@ export function main(argv: string[], io: Io = { out: console.log, err: console.e
     io.out(TOOL_VERSION);
     return 0;
   }
+  const prCheckOnly = [values.base, values.branch, values.main, values.github].some(
+    (v) => v !== undefined,
+  );
+  if (values["pr-check"] || prCheckOnly) return mainPrCheck(values, io);
   const stage = Number(values.stage);
   if (!values.stage || !Number.isInteger(stage) || stage < 1 || stage > 12) {
     io.err(`--stage に 1〜12 の整数を指定してください\n\n${USAGE}`);
@@ -131,6 +148,45 @@ export function main(argv: string[], io: Io = { out: console.log, err: console.e
   }
 }
 
+type Values = ReturnType<typeof parse>["values"];
+
+/** --pr-check（PR ごとの成果物と判定記録の検査） */
+function mainPrCheck(values: Values, io: Io): number {
+  if (!values["pr-check"] || values.base === undefined) {
+    io.err(
+      `--base、--branch、--main、--github は --pr-check と使い、--base は必須です\n\n${USAGE}`,
+    );
+    return 2;
+  }
+  const others = ["stage", "record", "subitem", "no-write", "export-inputs", "pr-body", "issue"];
+  if (others.some((k) => values[k as keyof Values] !== undefined)) {
+    io.err(
+      `--pr-check は ${others.map((k) => `--${k}`).join("、")} と同時に指定できません\n\n${USAGE}`,
+    );
+    return 2;
+  }
+  try {
+    const result = runPrCheck({
+      root: resolve(values.root ?? "."),
+      rulesDir: resolve(values["rules-dir"] ?? defaultRulesDir()),
+      base: values.base,
+      branch: values.branch,
+      toMain: values.main ?? false,
+    });
+    const github = values.github ?? false;
+    io.out(values.json ? JSON.stringify(result, null, 2) : formatPrCheck(result, { github }));
+    const summary = process.env.GITHUB_STEP_SUMMARY;
+    if (github && summary) appendFileSync(summary, summaryMarkdown(result), "utf8");
+    return result.passed ? 0 : 1;
+  } catch (e) {
+    if (e instanceof ConfigError) {
+      io.err(e.message);
+      return 2;
+    }
+    throw e;
+  }
+}
+
 function parse(argv: string[]) {
   return parseArgs({
     args: argv,
@@ -147,6 +203,11 @@ function parse(argv: string[]) {
       "export-inputs": { type: "string" },
       "pr-body": { type: "string" },
       issue: { type: "string" },
+      "pr-check": { type: "boolean" },
+      base: { type: "string" },
+      branch: { type: "string" },
+      main: { type: "boolean" },
+      github: { type: "boolean" },
       help: { type: "boolean", short: "h" },
       version: { type: "boolean", short: "v" },
     },

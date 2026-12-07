@@ -269,10 +269,13 @@ functions:
       - claude/skills/ccsdd-gate/SKILL.md
       - templates/common/gate.md # AI レビューの所見の書き方
       - claude/rules/delegation.md
+      - claude/rules/git-issue-pr.md # 手元にだけ残った作業ブランチ（再判定。L185）
+      - claude/settings.fe.json # gh api user（判定者の既定。L194）
   F3-5:
     core:
       - claude/skills/ccsdd-gate/SKILL.md
-      - gate-checker/src/run.ts # --record
+      - gate-checker/src/run.ts # --record（引き渡し物の網羅と対象のコミット。L190、L191）
+      - gate-checker/src/pr-check.ts # --pr-check（変えた段階の失敗と警告、判定の後の成果物の変更。L188、L189）
       - gate-checker/rules/stage-*.json # record
       - claude/settings.json # gh pr merge の deny
       - claude/settings.fe.json # gh pr merge の deny

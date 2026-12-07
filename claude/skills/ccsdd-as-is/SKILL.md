@@ -30,7 +30,7 @@ metadata:
 
 成果物が既にあっても、現在のインプットから作り直して上書きする（`.claude/rules/documents.md` の「作り直し」）。
 
-1. 作業ブランチを用意する: `git branch --show-current` が `stage-1` ならそのまま進む。違えば `git switch stage-1` を実行し、ブランチが無くて失敗したら `git fetch origin main` と `git switch --no-track -c stage-1 origin/main` を順に実行する（リモートの main の最新から作る）
+1. 作業ブランチ `stage-1` を用意する（`git-issue-pr.md` の「段階 1・2 の作業ブランチ」。無ければリモートの main の最新から作り、手元にだけ残った前の作業ブランチはリモートの main の最新に進める）
 2. 調査範囲を決め、「調査範囲と方法」に書く（調べないものも書く）
 3. リポジトリ構造と依存関係を解析する: ディレクトリ構成、パッケージの定義ファイル（`package.json`、`pom.xml`、`go.mod` など）、CI の設定、IaC、README。調査時のコミットを「参照元」に書く
 4. 「構成」「技術スタック」（層、技術、バージョン）を書く。バージョンは定義ファイルから取り、推測しない

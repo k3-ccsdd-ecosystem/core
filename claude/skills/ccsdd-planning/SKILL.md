@@ -21,7 +21,7 @@ metadata:
 
 ## 手順（共通）
 
-1. 作業ブランチを用意する: `git branch --show-current` が `stage-1` ならそのまま進む。違えば `git switch stage-1` を実行し、ブランチが無くて失敗したら `git fetch origin main` と `git switch --no-track -c stage-1 origin/main` を順に実行する（リモートの main の最新から作る）
+1. 作業ブランチ `stage-1` を用意する（`git-issue-pr.md` の「段階 1・2 の作業ブランチ」。無ければリモートの main の最新から作り、手元にだけ残った前の作業ブランチはリモートの main の最新に進める）
 2. 下の「小項目ごとの手順」を、指定された小項目についてだけ行う。成果物が既にあっても、現在のインプットから作り直して上書きする（`.claude/rules/documents.md` の「作り直し」。1-2 は着想メモが要る）
 3. 「セルフレビューの観点」で見直し、直す
 4. `node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --subitem <小項目 ID>` を実行し、終了コード 0（合格）を確かめる。不合格なら指摘を直して再実行する

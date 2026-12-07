@@ -24,7 +24,7 @@ metadata:
 
 ## 手順（共通）
 
-1. 作業ブランチを用意する: `git branch --show-current` が `stage-2` ならそのまま進む。違えば `git switch stage-2` を実行し、ブランチが無くて失敗したら `git fetch origin main` と `git switch --no-track -c stage-2 origin/main` を順に実行する（リモートの main の最新から作る）
+1. 作業ブランチ `stage-2` を用意する（`git-issue-pr.md` の「段階 1・2 の作業ブランチ」。無ければリモートの main の最新から作り、手元にだけ残った前の作業ブランチはリモートの main の最新に進める）
 2. 下の「小項目ごとの手順」を、指定された小項目についてだけ行う。成果物が既にあっても、現在のインプットから作り直して上書きする（`.claude/rules/documents.md` の「作り直し」）
    - 2-3・2-4 で、既存のストーリー（`docs/02-ux/stories/US-<n>.feature`）を直さないと成果物を書けないとき（ストーリーの抜け、受け入れ条件の誤り）は、この起動で `.feature` を直す。直すのは要る箇所だけで、既存の ID は変えない。2-2 の書く範囲に従う
 3. 「セルフレビューの観点」で見直し、直す

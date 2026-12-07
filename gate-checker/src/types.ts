@@ -304,6 +304,8 @@ export interface RecordRule extends ArtifactRule {
   decisionKey: string;
   /** 機械チェックの合格を前提とする判定の値 */
   decisionsRequiringPass: string[];
+  /** 「引き渡し物」に要るパス（段階の文書の「判定と引き渡し物」の表。docs/gates.md の「判定記録」） */
+  handoff: string[];
 }
 
 /** rules/stage-<n>.json */

@@ -389,6 +389,20 @@ describe("判定記録（--record）", () => {
     expect(errorCodes(gate(root, 1, true).result)).toEqual(["field.invalid"]);
   });
 
+  it("「引き渡し物」に段階の文書の表のパスが無い（L190）。末尾の / と ` の有無は問わない", () => {
+    const root = copyFixture("todo-pass");
+    edit(
+      root,
+      "gates/gate-2.md",
+      "| ペルソナ、ジャーニー | `docs/02-ux/personas.md` | 3-2 |\n",
+      "",
+    );
+    edit(root, "gates/gate-2.md", "`docs/02-ux/stories/`", "docs/02-ux/stories");
+    const { result } = gate(root, 2, true);
+    expect(errorCodes(result)).toEqual(["record.handoff.missing"]);
+    expect(result.checks.at(-1)?.findings[0]?.message).toContain("docs/02-ux/personas.md");
+  });
+
   it("成果物が不合格なのに Go は矛盾、No-Go は記録できる", () => {
     const root = copyFixture("todo-pass");
     edit(root, "docs/01-planning/concept.md", "## スコープ外", "## 範囲外");

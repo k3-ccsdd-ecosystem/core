@@ -16,6 +16,8 @@ import {
   parseMarkdown,
   parseTables,
   type Section,
+  sectionOf,
+  unquoteCell,
 } from "../src/markdown.ts";
 import { inputsArtifacts, loadRules } from "../src/run.ts";
 import type { ArtifactRule, TableRule } from "../src/types.ts";
@@ -148,6 +150,26 @@ describe.each(stages)("段階 %i のテンプレート", (stage) => {
       }
     }
   });
+});
+
+describe("判定記録の引き渡し物の規則（L190）", () => {
+  it.each(stages)(
+    "段階 %i の規則が、段階の文書の「判定と引き渡し物」の表のパスと一致する",
+    (stage) => {
+      const file = join(CORE_ROOT, "docs", "stages", `stage-${String(stage).padStart(2, "0")}.md`);
+      const doc = parseMarkdown(readFileSync(file, "utf8"));
+      // 見出しは「<番号>. 判定と引き渡し物」
+      const heading = doc.headings.find((h) => /^\d+\. 判定と引き渡し物$/.test(h.text));
+      const section = heading ? sectionOf(doc, heading) : undefined;
+      const table = section
+        ? parseTables(doc, section).find((t) => t.header[0] === "引き渡し物")
+        : undefined;
+      const col = table?.header.indexOf("パス") ?? -1;
+      const paths = (table?.rows ?? []).map((r) => unquoteCell(r.cells[col] ?? ""));
+      expect(paths.length).toBeGreaterThan(0);
+      expect(rulesOf(stage).record.handoff).toEqual(paths);
+    },
+  );
 });
 
 describe("Markdown のテンプレートの記入欄", () => {
