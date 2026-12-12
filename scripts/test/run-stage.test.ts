@@ -257,6 +257,23 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
     expect(r.out).toContain("claude -p ");
   });
 
+  it("SKILL.md の機械チェックを行わない引数の宣言は、その skill の担当小項目と引数の語の組で、6-4 の「ブランチ:」がある（L226）", () => {
+    const declared: string[] = [];
+    for (const dir of readdirSync(join(CORE_ROOT, "claude", "skills"))) {
+      const text = readFileSync(join(CORE_ROOT, "claude", "skills", dir, "SKILL.md"), "utf8");
+      const subitems = (/^\s*ccsdd-subitems:\s*"([^"]*)"/m.exec(text)?.[1] ?? "").split(/\s+/);
+      const m = /^\s*ccsdd-unchecked-args:\s*"([^"]*)"/m.exec(text);
+      for (const decl of (m?.[1] ?? "").split(/\s+/).filter(Boolean)) {
+        const sep = decl.indexOf(":");
+        expect(sep, `${dir} の宣言が <小項目 ID>:<語> の形ではない: ${decl}`).toBeGreaterThan(0);
+        expect(decl.slice(sep + 1), `${dir} の宣言に語が無い: ${decl}`).not.toBe("");
+        expect(subitems, `${dir} が担当しない小項目の宣言: ${decl}`).toContain(decl.slice(0, sep));
+        declared.push(`${dir} ${decl}`);
+      }
+    }
+    expect(declared).toEqual(["ccsdd-integration 6-4:ブランチ:"]);
+  });
+
   it("SKILL.md の対話の入口の宣言が、機能仕様書の F1-7 の入口の表と一致する（L206）", () => {
     const declared: string[] = [];
     const subitemsOf = new Map<string, string[]>();
@@ -604,5 +621,31 @@ describe.skipIf(!hasBash)("run-stage.sh の段階 3〜6 の小項目の機械チ
     const r = run(["3", "3-5"]);
     expect(r.out).toContain("機械チェック: 対象外（3-5 は成果物の小項目ではない）");
     expect(r.status).toBe(0);
+  });
+
+  it("6-4 にブランチを渡した起動は、小項目の機械チェックを行わず対象外と表示する（L226）", () => {
+    for (const args of [
+      ["6", "6-4", "ブランチ: issue-12"],
+      ["6", "6-4", "ブランチ:", "stage-3"],
+    ]) {
+      const r = run(args);
+      expect(r.out).toContain(
+        "機械チェック: 対象外（引数「ブランチ:」の 6-4 は成果物を書かない起動。L226）",
+      );
+      expect(r.out).not.toContain("gate-check --stage 6 --subitem 6-4");
+      expect(r.status).toBe(0);
+    }
+  });
+
+  it("宣言と一致しない引数の 6-4 は、小項目の機械チェックを行う（L226）", () => {
+    for (const args of [
+      ["6", "6-4"],
+      ["6", "6-4", "補足 ブランチ: issue-12"],
+      ["6", "6-4", "ブランチ:issue-12"],
+    ]) {
+      const r = run(args);
+      expect(r.out).toContain("機械チェック（gate-check --stage 6 --subitem 6-4）");
+      expect(r.out).not.toContain("機械チェック: 対象外");
+    }
   });
 });
