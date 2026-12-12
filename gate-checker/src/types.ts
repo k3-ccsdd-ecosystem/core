@@ -41,6 +41,8 @@ export interface TableRule {
   kinds?: Record<string, string[]>;
   /** 列ごとに、kinds の ID の代わりに書いてよい値（セル全体が一致すること。例: 「core の既定」） */
   kindsOrValues?: Record<string, string[]>;
+  /** 列ごとに、kinds の ID の代わりに、値に含まれていればよい形（正規表現。例: 「人の指示（#<番号>）」） */
+  kindsOrPatterns?: Record<string, string[]>;
   /** 表を置かず、節の本文をこれらの語のどれかで始めてもよい（例: 「該当なし」） */
   none?: string[];
   /** 判定でだけ行い、--subitem では行わない */

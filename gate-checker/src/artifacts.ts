@@ -182,9 +182,15 @@ function checkTableIn(
       if (v === "") continue; // 空欄は nonEmpty の検査で報告する
       const instead = t.kindsOrValues?.[column] ?? [];
       if (instead.includes(v)) continue;
+      const patterns = t.kindsOrPatterns?.[column] ?? [];
+      if (patterns.some((p) => new RegExp(p, "u").test(v))) continue;
       const found = ctx.ids.tokens(file, [v]).some((tk) => tk.kind && kinds.includes(tk.kind));
       if (!found) {
-        const or = instead.length > 0 ? `（または「${instead.join("」か「")}」）` : "";
+        const alternatives = [
+          ...instead.map((w) => `「${w}」`),
+          ...patterns.map((p) => `正規表現 ${p} に合う値`),
+        ];
+        const or = alternatives.length > 0 ? `（または${alternatives.join("か")}）` : "";
         err(
           "table.cell.kind",
           `節「${name}」の表の列「${column}」に ${kinds.join(" / ")} の ID がありません${or}`,
