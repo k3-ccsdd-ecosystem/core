@@ -28,6 +28,10 @@ CCSDD エコシステムを構成するリポジトリの役割、配布の関�
 - 配布元・雛形・製品は GitHub 組織 `k3-ccsdd-ecosystem` に置く（D16）
 - 各段階をどのリポジトリで行うかは、工程定義書の各段階の冒頭（[docs/stages/](../stages/)）と D7
 - core の中のディレクトリと配布先は、core の [README](../../README.md) の「構成」
+- リポジトリの保護
+  - main: 製品リポジトリと雛形は ruleset `main` と `stage`（作業ブランチ）、core と skills-vendored は ruleset `main` で守る（機能仕様書の F6-2。L233）
+  - 秘密情報の push: 組織のすべてのリポジトリ（core、skills-vendored、雛形、製品）で、GitHub の secret scanning と push protection を有効にする（F4-3。L234）
+  - ruleset の定義と、ruleset と設定の適用の手順は、各リポジトリにある（製品リポジトリは雛形から複製される）。適用は人が行う
 
 ### 製品リポジトリの間の受け渡し
 
@@ -161,7 +165,7 @@ flowchart LR
 | 実装の Issue | 画面（段階 3・6）か API の操作（段階 5）ごとの、コードを作る作業の Issue |
 | 実装ループ | 実装の Issue を 1 件ずつ、コードと試験にして PR にする小項目（3-7、5-4、6-3） |
 | 実装ブランチ | 実装の Issue ごとのブランチ（`issue-<Issue 番号>`）。作業ブランチから作る |
-| 実装の PR | 実装ブランチから作業ブランチへの PR。人が確かめてマージする |
+| 実装の PR | 実装ブランチから作業ブランチ（判定の後は main）への PR。人が確かめてスカッシュでマージする |
 | MVP の範囲 | MVP スライスで「含む」のストーリーと、その受け入れ条件・画面。段階 3・6 で扱う範囲 |
 
 ### 判定の用語
@@ -220,4 +224,4 @@ flowchart LR
 | settings | Claude Code の settings（`.claude/settings.json`）の permissions と、読み込む指示ファイル・auto memory の設定 |
 | CI | GitHub Actions の workflow |
 | ruleset | GitHub の ruleset |
-| リポジトリの設定 | GitHub のリポジトリの設定（Automatically delete head branches） |
+| リポジトリの設定 | GitHub のリポジトリの設定（Automatically delete head branches、secret scanning と push protection） |
