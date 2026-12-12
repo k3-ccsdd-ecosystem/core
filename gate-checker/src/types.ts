@@ -257,7 +257,7 @@ export interface ContrastPair {
 /**
  * デザイントークン（Design Tokens Community Group の Format Module 2025.10 の JSON）。
  * 検査するファイル: files（必須）と、listedIn の表の列に書いたパスのファイル。
- * dark の条件が成り立てば、それぞれに暗い配色のファイル（.dtcg.json を dark.suffix にしたもの）が要る
+ * dark の条件が成り立てば、それぞれにダークモードのファイル（.dtcg.json を dark.suffix にしたもの）が要る
  */
 export interface TokensRule {
   id: string;
@@ -267,18 +267,18 @@ export interface TokensRule {
   files: string[];
   /** core の templates/ からの相対パス */
   template?: string;
-  /** 暗い配色のファイルのテンプレート */
+  /** ダークモードのファイルのテンプレート */
   darkTemplate?: string;
   /** この表の列に書いたパスのファイルも検査する（例: デザイン方針の「案」の「トークン」） */
   listedIn?: { file: string; section: string; column: string };
   required: TokenName[];
   contrast?: ContrastPair[];
   dark?: {
-    /** 暗い配色のファイルの名前の末尾（例: ".dark.dtcg.json"）。元のファイルの ".dtcg.json" を置き換える */
+    /** ダークモードのファイルの名前の末尾（例: ".dark.dtcg.json"）。元のファイルの ".dtcg.json" を置き換える */
     suffix: string;
     /** このセルの値が equals のときだけ要る */
     when: CellRef & { equals: string };
-    /** 暗い配色のファイルの必須の名前（型は required と同じ） */
+    /** ダークモードのファイルの必須の名前（型は required と同じ） */
     required: string[];
   };
 }

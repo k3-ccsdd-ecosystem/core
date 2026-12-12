@@ -1,8 +1,8 @@
 {
-  "$description": "暗い配色のデザイントークン（小項目 3-3。デザイン指示書のダークモードが要のときだけ作る）。Design Tokens Community Group の Format Module 2025.10 の形式。色の必須の名前だけを持ち、名前と型は core のテンプレート（.ccsdd/templates/fe/03-ui/design.dark.dtcg.json）のまま変えない。参照は同じファイルの中のトークンだけに向ける",
+  "$description": "ダークモードのデザイントークン（小項目 3-3。デザイン指示書のダークモードが要のときだけ作る）。Design Tokens Community Group の Format Module 2025.10 の形式。色の必須の名前だけを持ち、名前と型は core のテンプレート（.ccsdd/templates/fe/03-ui/design.dark.dtcg.json）のまま変えない。参照は同じファイルの中のトークンだけに向ける",
   "color": {
     "$type": "color",
-    "$description": "暗い配色の色。値の形は design.dtcg.json の色と同じ",
+    "$description": "ダークモードの色。値の形は design.dtcg.json の色と同じ",
     "background": {
       "$description": "画面の背景",
       "$value": "{{画面の背景の色}}"
