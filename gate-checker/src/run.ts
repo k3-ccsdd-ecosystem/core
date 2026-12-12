@@ -80,7 +80,18 @@ function validateStageKeys(rules: StageRules, problems: string[]): string[] {
     if ((a.path === undefined) === (a.files === undefined)) {
       problems.push(`成果物 ${a.id} に path か files のどちらか一方が必要です`);
     }
-    for (const t of a.tables ?? []) kinds.push(...Object.values(t.kinds ?? {}).flat());
+    for (const t of a.tables ?? []) {
+      kinds.push(...Object.values(t.kinds ?? {}).flat());
+      for (const p of Object.values(t.kindsOrPatterns ?? {}).flat()) {
+        try {
+          new RegExp(p, "u");
+        } catch {
+          problems.push(
+            `成果物 ${a.id} の節 ${t.section} の kindsOrPatterns が正規表現として読めません: ${p}`,
+          );
+        }
+      }
+    }
   }
   for (const i of rules.inputs ?? []) {
     if (typeof i.path !== "string" || typeof i.subitem !== "string" || !Array.isArray(i.required)) {

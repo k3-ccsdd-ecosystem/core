@@ -1,11 +1,12 @@
 // 段階 3（GATE-3 モック承認）の完了条件（docs/gates.md の「段階 3〜6 に共通の検査」と「段階 3 の完了条件」）。固定先は試験の中で作るローカルの git リポジトリ。
 
-import { rmSync } from "node:fs";
+import { cpSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { valueShape } from "../src/json.ts";
-import { runGate } from "../src/run.ts";
-import { cleanup, edit, errorCodes, gate, RULES_DIR, read, write } from "./helpers.ts";
+import { loadRules, runGate } from "../src/run.ts";
+import { ConfigError } from "../src/types.ts";
+import { cleanup, edit, errorCodes, gate, RULES_DIR, read, tempDir, write } from "./helpers.ts";
 import {
   createRemotes,
   productRoot,
@@ -331,6 +332,92 @@ describe("段階 3 の成果物の不合格例", () => {
   it("通信のエラーの出所は、受け入れ条件でも「core の既定」でもよい", () => {
     const { result } = gate(fe(), 3);
     expect(errorCodes(result)).toEqual([]);
+  });
+});
+
+describe("画面仕様の「状態ごとの見え方」（L240、L241）", () => {
+  /** SCR-2 の「状態」の節の後に「状態ごとの見え方」の節を置く */
+  const addSection = (root: string, body: string) =>
+    edit(root, SCR2, "## 入力検証", `## 状態ごとの見え方\n\n${body}\n\n## 入力検証`);
+  const table = (source: string, look = "タスク名に取り消し線を引く") =>
+    `| 要素 | 条件 | 見え方 | 出所 |\n|---|---|---|---|\n| ToDo 一覧 | ToDo が完了 | ${look} | ${source} |`;
+
+  it("節が無い画面仕様は合格のまま（必須節にしない）", () => {
+    const root = fe();
+    expect(read(root, SCR2)).not.toContain("## 状態ごとの見え方");
+    expect(errorCodes(gate(root, 3).result)).toEqual([]);
+    expect(sub(root, "3-3").passed).toBe(true);
+  });
+
+  it.each([
+    ["人の指示（#18）"],
+    ["US-3-AC1"],
+    ["US-3"],
+    ["US-3-AC1, 人の指示（#18）"],
+    ["人の指示（#18）, 人の指示（#20）"],
+  ])("出所が「%s」の行は合格", (source) => {
+    const root = fe();
+    addSection(root, table(source));
+    expect(errorCodes(gate(root, 3).result)).toEqual([]);
+    expect(sub(root, "3-3").passed).toBe(true);
+  });
+
+  it("行が無ければ、表を置かずに「該当なし（理由）」と書ける", () => {
+    const root = fe();
+    addSection(root, "該当なし（所有者の決定が無い）");
+    expect(errorCodes(gate(root, 3).result)).toEqual([]);
+  });
+
+  it.each([
+    ["人の指示"],
+    ["人の指示（#0）"],
+    ["人の指示（#018）"],
+    ["人の指示（18）"],
+    ["人の指示(#18)"],
+    ["評価で追加"],
+  ])("出所が「%s」の行は不合格（ID も「人の指示（#<1 以上の番号>）」も無い）", (source) => {
+    const root = fe();
+    addSection(root, table(source));
+    expect(errorCodes(gate(root, 3).result)).toEqual(["table.cell.kind"]);
+    expect(errorCodes(sub(root, "3-3"))).toEqual(["table.cell.kind"]);
+  });
+
+  it("空欄の列があれば不合格", () => {
+    const root = fe();
+    addSection(root, table("人の指示（#18）", ""));
+    expect(errorCodes(gate(root, 3).result)).toEqual(["table.cell.empty"]);
+  });
+
+  it("節があって、表も「該当なし」も無ければ不合格", () => {
+    const root = fe();
+    addSection(root, "後で書く");
+    expect(errorCodes(gate(root, 3).result)).toEqual(["table.missing"]);
+  });
+
+  it("「要素」の見た目を選び直した行は、受け入れ条件の出所を残せば合格し、人の指示だけなら不合格（要素の出所の検査は変えない）", () => {
+    const kept = fe();
+    edit(
+      kept,
+      SCR2,
+      "| 完了ボタン | 操作 | ほかの操作 | ToDo を完了にする | US-3-AC1 |",
+      "| 完了ボタン | 操作 | 選ぶ入力 | ToDo を完了にする | US-3-AC1, 人の指示（#18） |",
+    );
+    expect(errorCodes(gate(kept, 3).result)).toEqual([]);
+    const only = fe();
+    edit(
+      only,
+      SCR2,
+      "| 完了ボタン | 操作 | ほかの操作 | ToDo を完了にする | US-3-AC1 |",
+      "| 完了ボタン | 操作 | ほかの操作 | ToDo を完了にする | US-3-AC1 |\n| 未完了に戻すボタン | 操作 | ほかの操作 | ToDo を未完了に戻す | 人の指示（#18） |",
+    );
+    expect(errorCodes(gate(only, 3).result)).toEqual(["table.cell.kind"]);
+  });
+
+  it("kindsOrPatterns が正規表現として読めなければ設定の誤り", () => {
+    const dir = tempDir();
+    cpSync(RULES_DIR, dir, { recursive: true });
+    edit(dir, "stage-3.json", "人の指示（#[1-9][0-9]*）", "人の指示（#[1-9");
+    expect(() => loadRules(dir, 3)).toThrow(ConfigError);
   });
 });
 

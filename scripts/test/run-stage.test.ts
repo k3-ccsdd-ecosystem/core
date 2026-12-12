@@ -380,6 +380,8 @@ describe.skipIf(!hasBash)("run-stage.sh の段階 3〜6（L94 の skill の担�
     ],
     [["3", "3-7", "#12"], "/ccsdd-implement 3-7 #12"],
     [["3", "3-7"], "/ccsdd-implement 3-7"],
+    // 画面仕様への変更を依頼する Issue の番号を 3-3 に渡す（L239。対話の入口の語と一致しない）
+    [["3", "3-3", "#18"], "/ccsdd-ui-mock 3-3 #18"],
     [["3", "3-10"], "/ccsdd-gate 3-10"],
     [["4", "4-2", "k3-ccsdd-ecosystem/todo-fe"], "/ccsdd-inputs 4-2 k3-ccsdd-ecosystem/todo-fe"],
     [["5", "5-4", "#3"], "/ccsdd-implement 5-4 #3"],
