@@ -1,5 +1,5 @@
 // デザイントークン（Design Tokens Community Group の Format Module 2025.10 の JSON）の検査:
-// 構文、型と値、参照の解決、必須の名前、配色の組のコントラスト比（WCAG 2.2）、暗い配色のファイル。
+// 構文、型と値、参照の解決、必須の名前、配色の組のコントラスト比（WCAG 2.2）、ダークモードのファイル。
 
 import { finalize, readCell } from "./artifacts.js";
 import { exists, readText } from "./files.js";
@@ -536,7 +536,7 @@ function listedPaths(root: string, ref: TokensRule["listedIn"]): string[] {
 
 const DTCG_EXT = ".dtcg.json";
 
-/** デザイントークンの検査（必須のファイル、表に書いたファイル、暗い配色のファイル） */
+/** デザイントークンの検査（必須のファイル、表に書いたファイル、ダークモードのファイル） */
 export function checkTokens(root: string, rule: TokensRule): CheckResult {
   const findings: Finding[] = [];
   const result: CheckResult = {
@@ -587,7 +587,7 @@ export function checkTokens(root: string, rule: TokensRule): CheckResult {
       findings.push({
         code: "file.missing",
         severity: "error",
-        message: `暗い配色のファイル ${darkFile} がありません（${dark.when.file} の「${dark.when.key.equals}」が「${dark.when.equals}」）`,
+        message: `ダークモードのファイル ${darkFile} がありません（${dark.when.file} の「${dark.when.key.equals}」が「${dark.when.equals}」）`,
         file: darkFile,
       });
       continue;

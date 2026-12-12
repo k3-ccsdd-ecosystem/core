@@ -19,6 +19,7 @@ coverage:
       - scripts/
       - gate-checker/
       - .github/workflows/
+      - .github/rulesets/
       - .claude/skills/
       - vendored/
     exclude:
@@ -340,12 +341,16 @@ functions:
       - claude/settings.fe.json # permissions.deny（Read）
       - claude/settings.be.json # permissions.deny（Read）
       - claude/rules/security.md
+      - README.md # 「リポジトリの設定」の secret scanning と push protection の有効化（L234）
     template-spec:
       - .gitignore
+      - README.md # 「製品リポジトリの作り方」の secret scanning と push protection の有効化（L234）
     template-fe:
       - .gitignore # .env 系、.claude/settings.local.json
+      - README.md # 「製品リポジトリの作り方」の secret scanning と push protection の有効化（L234）
     template-be:
       - .gitignore # .env 系、.claude/settings.local.json
+      - README.md # 「製品リポジトリの作り方」の secret scanning と push protection の有効化（L234）
   F4-4:
     core:
       - claude/settings.json # permissions.deny（Edit）
@@ -423,6 +428,9 @@ functions:
       - .github/workflows/
       - .github/rulesets/
   F6-2:
+    core:
+      - .github/rulesets/main.json # core の main（削除と force push の禁止、PR の必須、必須ステータスチェック。L233）
+      - README.md # 「リポジトリの設定」の ruleset の適用（L233）
     template-spec:
       - .github/rulesets/main.json
       - .github/rulesets/stage.json
@@ -476,18 +484,18 @@ functions:
   F9-1:
     core:
       - claude/settings.fe.json # gh issue reopen と gh api user --jq .login（評価者の既定）の allow、src/mock/ の Edit の deny
-      - claude/skills/ccsdd-ui-mock/SKILL.md # 3-8（評価の対象からの対象コミットの決定、作り直しと値の引き継ぎ（対象コミットが変われば修正点だけ）、対話の作業ディレクトリの確かめ、評価者の既定、対話での聞き取りと転記の前の確認、代行の転記、構成か対象コミットの違う評価結果への転記の停止、配色の切り替え方と不充足の配色の聞き取り（L170））
-      - claude/agents/reviewer.md # 状態の名前と Given の語、モックの状態と前提の照合、評価結果だけで評価できるか（配色の切り替え方とダークモードの要否を含む）
-      - templates/fe/03-ui/evaluation.md # 評価の前提（bash の端末）、評価の手順（評価の対象に絞った一致の確かめ方）、評価のしかた（両方の配色で確かめること。L170）、配色の切り替え方、対話での結果の渡し方
+      - claude/skills/ccsdd-ui-mock/SKILL.md # 3-8（評価の対象からの対象コミットの決定、作り直しと値の引き継ぎ（対象コミットが変われば修正点だけ）、対話の作業ディレクトリの確かめ、評価者の既定、対話での聞き取りと転記の前の確認、代行の転記、構成か対象コミットの違う評価結果への転記の停止、カラーモードの切り替え方と不充足のカラーモードの聞き取り（L170））
+      - claude/agents/reviewer.md # 状態の名前と Given の語、モックの状態と前提の照合、評価結果だけで評価できるか（カラーモードの切り替え方とダークモードの要否を含む）
+      - templates/fe/03-ui/evaluation.md # 評価の前提（bash の端末）、評価の手順（評価の対象に絞った一致の確かめ方）、評価のしかた（ライトモードとダークモードの両方で確かめること。L170）、カラーモードの切り替え方、対話での結果の渡し方
       - claude/rules/delegation.md # 人の評価を AI が決めない
       - claude/rules/documents.md # 人の作業の手順を、その成果物だけで行えるように書く（L121）
-      - gate-checker/rules/stage-3.json # 全受け入れ条件の評価、手順の表・開く URL・モックの状態の選び方・配色の切り替え方、前提とモックの状態の列、対話を始める claude のコードブロック、充足と解消（gateOnly）
+      - gate-checker/rules/stage-3.json # 全受け入れ条件の評価、手順の表・開く URL・モックの状態の選び方・カラーモードの切り替え方、前提とモックの状態の列、対話を始める claude のコードブロック、充足と解消（gateOnly）
     template-fe:
-      - CLAUDE.md # 評価結果に写す依存の導入とモックの起動のコマンド、開く URL、状態を選ぶ欄と初期の表示に戻す方法、配色を切り替える欄の名前（L170）
+      - CLAUDE.md # 評価結果に写す依存の導入とモックの起動のコマンド、開く URL、状態を選ぶ欄と初期の表示に戻す方法、カラーモードを切り替える欄の名前（L170）
       - src/mock/useMockState.ts # モックデータの状態の選択
-      - src/mock/MockStatePicker.tsx # 評価者が状態を選ぶ欄と、初期の表示に戻す操作、配色を切り替える欄（L170）
-      - src/mock/fixed-style.ts # 状態の選択、初期の表示に戻す操作、配色の切り替えの、製品のトークンを使わない決まった見た目
-      - src/mock/design/scheme.ts # 動くモックの配色の切り替え（L170）
+      - src/mock/MockStatePicker.tsx # 評価者が状態を選ぶ欄と、初期の表示に戻す操作、カラーモードを切り替える欄（L170）
+      - src/mock/fixed-style.ts # 状態の選択、初期の表示に戻す操作、カラーモードの切り替えの、製品のトークンを使わない決まった見た目
+      - src/mock/design/scheme.ts # 動くモックのカラーモードの切り替え（L170）
       - src/mock/data-source.ts # 接続の後もモックの起動はモックデータ（L160）
   F9-2:
     core:
@@ -563,29 +571,29 @@ functions:
       - templates/fe/03-ui/design-brief.md
       - templates/fe/03-ui/design.md # 案の見方と選び方（見本の開き方、対話での選び方）
       - templates/fe/03-ui/design.dtcg.json # 必須の名前と型
-      - templates/fe/03-ui/design.dark.dtcg.json # 暗い配色の必須の名前と型
+      - templates/fe/03-ui/design.dark.dtcg.json # ダークモードのトークンの必須の名前と型
       - templates/fe/03-ui/screens/SCR-n.md # 要素の見た目（部品の型）、通信のエラー（L158）
       - gate-checker/rules/stage-3.json # デザイン指示書、画面仕様の見た目と通信のエラー、デザイン方針、デザイントークン（tokens）
-      - gate-checker/src/dtcg.ts # トークンの構文・型と値・参照・必須の名前・配色の組のコントラスト比・暗い配色のファイル
+      - gate-checker/src/dtcg.ts # トークンの構文・型と値・参照・必須の名前・配色の組のコントラスト比・ダークモードのファイル
       - gate-checker/src/artifacts.ts # 表の行の値（rowValues）、行の数（rowsFrom）、パスの列（paths）、表の列の値のフィールド（fields[].inColumn）
       - claude/settings.fe.json # gh api user --jq .login（人のアカウントの既定）の allow、雛形の部品（src/mock/）の Edit の deny
     template-fe:
-      - CLAUDE.md # 見た目（部品の型の当て方、トークンの参照、トークン以外の値の決まり）、デザイン方針に写す見本の起動・見本を開く URL・案と配色を切り替える欄の名前
+      - CLAUDE.md # 見た目（部品の型の当て方、トークンの参照、トークン以外の値の決まり）、デザイン方針に写す見本の起動・見本を開く URL・案とカラーモードを切り替える欄の名前
       - package.json # lint と check:design（トークン以外の色・寸法・書体の値の検査）
       - .github/workflows/ci.yml # job code-check の lint
       - scripts/check-design-values.ts # npm run check:design
       - scripts/design-values.ts # 検査の対象と、見つける値・書いてよい値
-      - src/mock/fixed-style.ts # 見本の案と配色の切り替えの、製品のトークンを使わない決まった見た目
+      - src/mock/fixed-style.ts # 見本の案とカラーモードの切り替えの、製品のトークンを使わない決まった見た目
       - src/mock/design/names.ts # 必須の名前と型、designVar
       - src/mock/design/dtcg.ts # Format Module の JSON の読み込み（参照の解決、CSS の値）
-      - src/mock/design/catalog.ts # 見本の案と配色（案の表、ダークモードの要否）、製品の画面に当てる見た目
+      - src/mock/design/catalog.ts # 見本の案とカラーモード（案の表、ダークモードの要否）、製品の画面に当てる見た目
       - src/mock/design/sources.ts # 製品のデザイントークン、デザイン指示書、デザイン方針の読み込み
       - src/mock/design/default.dtcg.json # 雛形の既定の値（トークンのファイルが無いときと読めない名前）
-      - src/mock/design/default.dark.dtcg.json # 雛形の既定の暗い配色
-      - src/mock/design/vars.ts # CSS のカスタムプロパティと、暗い配色の当て方（prefers-color-scheme と、動くモックで選んだ配色）
+      - src/mock/design/default.dark.dtcg.json # 雛形の既定のダークモードのトークン
+      - src/mock/design/vars.ts # CSS のカスタムプロパティと、ダークモードの当て方（prefers-color-scheme と、動くモックで選んだカラーモード）
       - src/mock/design/app.ts # 製品の画面に当てる見た目（採用したトークン）の適用
       - src/mock/design/parts.ts # 部品の型のクラス（part）
       - src/mock/design/parts.css # 部品の型ごとのスタイル（フォーカス・無効・違反時の見た目）
-      - src/mock/design/Samples.tsx # 見本と、案と配色の切り替え
+      - src/mock/design/Samples.tsx # 見本と、案とカラーモードの切り替え
       - src/mock/design/samples-main.tsx # 見本のエントリ
       - src/mock/design/samples.html # 見本を開く URL

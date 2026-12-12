@@ -390,12 +390,12 @@ describe("判定でだけ行う検査（gateOnly）", () => {
     ]);
   });
 
-  it("「配色の切り替え方」が無いか空なら、小項目 3-8 で不合格（L170）", () => {
+  it("「カラーモードの切り替え方」が無いか空なら、小項目 3-8 で不合格（L170）", () => {
     const root = fe();
-    edit(root, EVAL, /- 配色の切り替え方: .*\n/, "");
+    edit(root, EVAL, /- カラーモードの切り替え方: .*\n/, "");
     expect(errorCodes(sub(root, "3-8"))).toEqual(["field.missing"]);
     const empty = fe();
-    edit(empty, EVAL, /- 配色の切り替え方: .*\n/, "- 配色の切り替え方: \n");
+    edit(empty, EVAL, /- カラーモードの切り替え方: .*\n/, "- カラーモードの切り替え方: \n");
     expect(errorCodes(sub(empty, "3-8"))).toEqual(["field.missing"]);
   });
 

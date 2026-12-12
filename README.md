@@ -10,6 +10,7 @@ CCSDD エコシステム（Claude Code を前提にしたスペック駆動開�
 4. 輸入物の取り込み（外部の skill）
 5. 段階の実行
 6. 開発方法（lint / test / build）
+7. リポジトリの設定（ruleset、secret scanning と push protection）
 
 ## 役割
 
@@ -193,6 +194,24 @@ npm run check-spec-assets -- --repo template-spec=../template-spec --repo templa
 - `gate-checker/src/` を変えたら `npm run build` を実行し、`dist/` も一緒にコミットする（CI が src から作り直したものとの一致を検査する）
 - 完了条件を変えるときは、先に設計 PR で [docs/gates.md](./docs/gates.md) を直し、実装 PR で規則（`gate-checker/rules/`）、テンプレート（`templates/`）、フィクスチャ（`gate-checker/test/fixtures/`）を合わせて直す。規則のキーを足したら [docs/gate-checker.md](./docs/gate-checker.md) も直す。テンプレートと完了条件のずれは `gate-checker/test/templates.test.ts` が検出する
 - 段階を足すときは、`gate-checker/rules/stage-<n>.json`、`templates/<リポジトリ>/`、`docs/stages/stage-<n を 2 桁>.md`、`claude/skills/` をそろえる。skill の `metadata.ccsdd-stage` と、`scripts/sync-core.ts` の `STAGE_TYPES`（段階と雛形の種類の対応）で、配る種類が決まる
-- 資材（`claude/`、`templates/`、`scripts/`、`gate-checker/`、`.github/workflows/`、`.claude/skills/`、`vendored/` の下のファイル）を足す・消す・移したら、[docs/spec/assets.yaml](./docs/spec/assets.yaml) を合わせて直す。雛形の資材は、雛形の実装 PR をマージしてから core で直す（CI が雛形の main と照らす）。振る舞いを変える変更の進め方は [docs/spec/README.md](./docs/spec/README.md) の「変更の進め方」
+- 資材（`claude/`、`templates/`、`scripts/`、`gate-checker/`、`.github/workflows/`、`.github/rulesets/`、`.claude/skills/`、`vendored/` の下のファイル）を足す・消す・移したら、[docs/spec/assets.yaml](./docs/spec/assets.yaml) を合わせて直す。雛形の資材は、雛形の実装 PR をマージしてから core で直す（CI が雛形の main と照らす）。振る舞いを変える変更の進め方は [docs/spec/README.md](./docs/spec/README.md) の「変更の進め方」
 - コミットメッセージは「`<type>: <要約>`」（type は docs / feat / fix / chore / test / ci）
 - core で置いた暫定の決定は [docs/decisions-local.md](./docs/decisions-local.md)
+- PR は、CI（`lint / typecheck / test / build`）の合格を確かめてマージする。main は ruleset `main` で PR と CI の合格が要る（「リポジトリの設定」）
+
+## リポジトリの設定
+
+core の main の ruleset と、secret scanning と push protection は、リポジトリの設定でファイルからは効かない。所有者（リポジトリの管理者）が、core のクローンのルートで 1 回だけ適用する（L233、L234）。
+
+| 設定 | 内容 |
+|---|---|
+| ruleset `main`（`.github/rulesets/main.json`） | main の削除と force push の禁止、PR の必須（承認の件数 0）、必須のステータスチェック `lint / typecheck / test / build`、bypass なし。マージの方法は 3 つとも許す |
+| secret scanning と push protection | 秘密情報を含む push を GitHub が拒否する。公開リポジトリでは GitHub Secret Protection なしで使える |
+
+```bash
+gh api -X POST repos/k3-ccsdd-ecosystem/core/rulesets --input .github/rulesets/main.json
+gh api repos/k3-ccsdd-ecosystem/core/rulesets --jq '.[].name'   # main が出る
+gh api -X PATCH repos/k3-ccsdd-ecosystem/core -f 'security_and_analysis[secret_scanning][status]=enabled' -f 'security_and_analysis[secret_scanning_push_protection][status]=enabled' --jq '.security_and_analysis | [.secret_scanning.status, .secret_scanning_push_protection.status]'   # ["enabled","enabled"] が出る
+```
+
+- 必須のステータスチェックの名前は、CI（`.github/workflows/ci.yml`）の job の `name`。job の名前を変えるときは、`main.json` も直して適用し直す。直さないと、どの PR もマージできなくなる

@@ -56,7 +56,7 @@ const srgb = (hex: string) => ({
   components: [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255),
   hex,
 });
-/** 色のトークンだけの暗い配色のファイル */
+/** 色のトークンだけのダークモードのファイル */
 function darkTokens(overrides: Record<string, unknown> = {}): Json {
   const colors: Record<string, unknown> = {
     background: srgb("#121212"),
@@ -100,7 +100,7 @@ describe("デザインの合格例（todo-fe-pass）", () => {
     expect(errorCodes(sub(root))).toEqual([]);
   });
 
-  it("ダークモードが要で、案ごとと採用したものに暗い配色のファイルがあれば合格", () => {
+  it("ダークモードが要で、案ごとと採用したものにダークモードのファイルがあれば合格", () => {
     const root = fe();
     setDarkMode(root, "要");
     for (const f of [ADOPTED, ...OPTIONS]) {
@@ -109,7 +109,7 @@ describe("デザインの合格例（todo-fe-pass）", () => {
     expect(errorCodes(sub(root))).toEqual([]);
   });
 
-  it("ダークモードが不要なら、暗い配色のファイルを検査しない（残っていても）", () => {
+  it("ダークモードが不要なら、ダークモードのファイルを検査しない（残っていても）", () => {
     const root = fe();
     write(root, "docs/03-ui/design.dark.dtcg.json", "{ 壊れた JSON");
     expect(errorCodes(sub(root))).toEqual([]);
@@ -433,12 +433,12 @@ describe("デザイントークンの不合格例", () => {
     ],
     ["採用したファイルが無い", (r) => rmSync(join(r, ADOPTED)), ["file.missing"]],
     [
-      "ダークモードが要なのに、暗い配色のファイルが無い",
+      "ダークモードが要なのに、ダークモードのファイルが無い",
       (r) => setDarkMode(r, "要"),
       Array(4).fill("file.missing"),
     ],
     [
-      "暗い配色のファイルの色の必須の名前の欠けとコントラスト比",
+      "ダークモードのファイルの色の必須の名前の欠けとコントラスト比",
       (r) => {
         setDarkMode(r, "要");
         for (const f of OPTIONS) {
@@ -556,7 +556,7 @@ describe("完了条件の配色の組と必須の名前（docs/gates.md の「�
     ]);
   });
 
-  it("暗い配色のファイルの必須の名前は、色の必須の名前のすべて", () => {
+  it("ダークモードのファイルの必須の名前は、色の必須の名前のすべて", () => {
     const rule = tokenRule();
     const colors = rule.required.filter((r) => r.type === "color").map((r) => r.name);
     expect(rule.dark?.required).toEqual(colors);
