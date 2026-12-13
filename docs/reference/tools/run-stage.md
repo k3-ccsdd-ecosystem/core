@@ -12,7 +12,7 @@
 
 ## 1. 使い方
 
-製品リポジトリのルートで、段階の小項目を skill としてヘッドレス起動する（D23）。
+製品リポジトリのルートで、段階の小項目を skill としてヘッドレス起動する。
 
 ```bash
 bash .ccsdd/scripts/run-stage.sh <段階番号> <小項目 ID | skill 名> [プロンプト]
@@ -24,8 +24,8 @@ CCSDD_DRY_RUN=1 bash .ccsdd/scripts/run-stage.sh 1 1-3   # 起動せずにコマ
 ## 2. 入力
 
 - 実行するコマンド: `claude -p "/<skill> <小項目 ID> <プロンプト>" --model opus --setting-sources project --settings .claude/settings.json --output-format json --max-turns 50 --append-system-prompt "<ヘッドレス実行の通知>"`（`CCSDD_MODEL`、`CCSDD_MAX_TURNS` で変更できる）
-  - `--max-turns` の既定は、skill の SKILL.md に `metadata.ccsdd-max-turns` があればその値（実装ループの `ccsdd-implement` は 120）、無ければ 50（L30）
-  - ヘッドレス実行であること（人に質問できない、止まるときは理由を報告する）は、skill の引数に混ぜずにシステムプロンプトへの追記で伝える（L109）
+  - `--max-turns` の既定は、skill の SKILL.md に `metadata.ccsdd-max-turns` があればその値（実装ループの `ccsdd-implement` は 120）、無ければ 50
+  - ヘッドレス実行であること（人に質問できない、止まるときは理由を報告する）は、skill の引数に混ぜずにシステムプロンプトへの追記で伝える
 
 ## 3. 出力と終了コード
 
@@ -34,10 +34,16 @@ CCSDD_DRY_RUN=1 bash .ccsdd/scripts/run-stage.sh 1 1-3   # 起動せずにコマ
 
 | 終了コード | 意味 |
 |---|---|
-| 0 | claude が成功し、小項目の機械チェックが合格（判定の小項目と skill 名での起動は、claude の成功だけ） |
-| 2 | 引数の誤り、または機械チェックを実行できない |
+| 0 | claude が成功し、小項目の機械チェックが合格。成果物を持たない小項目（判定の小項目など）、機械チェックを行わない引数の起動、skill 名での起動は、claude が成功すれば 0。`CCSDD_DRY_RUN=1` は claude を起動せずに 0 |
+| 1 | claude は 0 で終わったが、上限のターン数に達した（結果の種類が `error_max_turns`）か、出力が JSON でない |
+| 2 | 引数か実行環境の誤り（git リポジトリの外、`.claude/settings.json` か skill が無い、`claude` か `node` が無い、上限のターン数が正の整数でない）、または機械チェックを実行できない |
+| 3 | 引数が対話の入口の語のため、claude を起動する前に止まった（入口の行を表示する） |
 | 4 | claude は成功したが、小項目の機械チェックが不合格 |
 | その他 | claude の終了コード（claude が失敗した） |
 
+- 起動が上限のターン数に達したかは、起動スクリプトが表示する結果の種類で読む。上限に達した起動は、結果の種類が `error_max_turns` になり、0 以外の終了コードで終わる。表示されるターン数は参考値で、上限と比べて判断しない
+- 6-4 にブランチを渡す起動（[stage-06.md](../process/stages/stage-06.md) の「段階 3 のやり直しでのステップの定義の修正」）では、起動スクリプトは小項目の機械チェックを行わず、「機械チェック: 対象外」と表示する。この起動は E2E 結果を書かないため
+  - 小項目の機械チェック: 起動スクリプトも skill も行わない。この起動は E2E 結果を書かないため。完了は、skill が報告する `npm run e2e` の合格と、PR の `e2e` の検査で確かめる
+- 起動スクリプトに入口の語を渡すと（例: `run-stage.sh 3 3-8 "結果を伝える"`）、起動スクリプトは skill を起動せずに、入口の行を表示して終了コード 3 で終わる。小項目の機械チェックと実行の記録は行わない
 - `permission_denials` は終了コードに含めない。拒否があっても成果物ができたかは機械チェックで分かる。Read / Edit の deny で止めた操作は `permission_denials` に載らない
 - trust dialog を承認していないディレクトリでは、起動のたびに `Ignoring <件数> permissions.allow entries from .claude/settings.json: this workspace has not been trusted.` で始まる警告が出る。警告が出ても、`--settings .claude/settings.json` で渡した allow は効く（skill の commit、push、PR の作成は拒否されない）

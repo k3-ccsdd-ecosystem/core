@@ -72,32 +72,13 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
   - 段階と種類の対応は `sync-core.ts` の `STAGE_TYPES`。段階 7 以降の skill と subagent は spec / fe / be に配らない
   - 輸入物: 置き場のディレクトリ名（`vendored/common/` は全種類）。SKILL.md の `metadata.ccsdd-stage` は読まない。skill 名が `claude/skills/` の skill 名と重なると配布は終了コード 2。輸入の記録（`vendored/vendored.lock`）は配らない
 - settings の中身
-  - fe・be の settings は、spec の allow と deny に次を足したもの（L95）。依存の導入（`npm ci`、`npm install`）は許可しない
-    - allow: `gh label list`、`gh label create`、`gh issue reopen`、`npm run build`。fe は `npm run e2e`、`npm run generate:api`、`gh api user --jq .login`（評価者の既定。完全一致だけ。L130）、be は `npm run contract`
+  - fe・be の settings は、spec の allow と deny に次を足したもの。依存の導入（`npm ci`、`npm install`）は許可しない
+    - allow: `gh label list`、`gh label create`、`gh issue reopen`、`npm run build`。fe は `npm run e2e`、`npm run generate:api`、`gh api user --jq .login`（評価者の既定。完全一致だけ）、be は `npm run contract`
     - Edit の deny: `CLAUDE.md`、`package.json`、`package-lock.json`、`tsconfig*.json`、`biome.json`、`vite.config.*`、`vitest.config.*`、`playwright.config.*`、`.ccsdd/inputs/**`。fe は `scripts/**`、`src/test/**`、`src/api/schema.d.ts`、be は `scripts/**`、`test/contract.ts`、`test/fixtures/**`（検査のコマンドと試験の基盤）。fe は、加えて `src/mock/**`（雛形の部品）
-  - 全種類の settings は、利用者の `~/.claude/CLAUDE.md`（リポジトリがホームの下にあると、上位のディレクトリの `.claude/CLAUDE.md` として読まれる）と auto memory を読まない設定（`claudeMdExcludes: ["**/.claude/CLAUDE.md"]`、`autoMemoryEnabled: false`）を持つ（L108）
-- ライセンス（D26）: core と雛形（template-*）は MIT（core の [LICENSE](../../../LICENSE)）。製品リポジトリは LICENSE を置かない（全権利保留）。sync-core は LICENSE を配らず、雛形から複製された LICENSE は製品の生成時（1-1）に削除する。輸入物（`vendored/`）は MIT の対象の外で、輸入物ごとのライセンスに従う。輸入物のフォルダのライセンスの写しは一緒に配り、製品の生成時にも消さない（L177）
+  - 全種類の settings は、利用者の `~/.claude/CLAUDE.md`（リポジトリがホームの下にあると、上位のディレクトリの `.claude/CLAUDE.md` として読まれる）と auto memory を読まない設定（`claudeMdExcludes: ["**/.claude/CLAUDE.md"]`、`autoMemoryEnabled: false`）を持つ
+- ライセンス: core と雛形（template-*）は MIT（core の [LICENSE](../../../LICENSE)）。製品リポジトリは LICENSE を置かない（全権利保留）。sync-core は LICENSE を配らず、雛形から複製された LICENSE は製品の生成時（1-1）に削除する。輸入物（`vendored/`）は MIT の対象の外で、輸入物ごとのライセンスに従う。輸入物のフォルダのライセンスの写しは一緒に配り、製品の生成時にも消さない
 
-製品リポジトリの配置:
-
-```text
-<product>-<種類>/
-├── CLAUDE.md             構成規約（fe・be だけ。雛形が持ち、core からは配らない）
-├── .claude/              AI 設定（core の claude/ のうち、その種類に配るもの）
-├── .ccsdd/               core の配布物（テンプレート、gate-checker、文書、起動スクリプト）、実行記録（runs/）、入力の取り出し先（inputs/）
-├── core.lock             雛形の種類、コピー元の core のコミット、コピーしたファイルと hash
-├── docs/
-│   ├── 01-planning/      段階 1 の成果物（spec）
-│   ├── 02-ux/            段階 2 の成果物（spec。stories/ に .feature）
-│   ├── 03-ui/            段階 3 の成果物（fe）
-│   ├── 04-api/           段階 4 の成果物（be）
-│   ├── 05-backend/       段階 5 の成果物（be）
-│   └── 06-integration/   段階 6 の成果物（fe）
-└── gates/                判定記録（gate-<段階番号>.md と gate-<段階番号>.result.json）
-```
-
-- fe・be のアプリのコード、依存とビルド・試験の設定は雛形が持つ。置き場は構成規約
-- `.ccsdd/runs/` と `.ccsdd/inputs/` はコミットしない（雛形の `.gitignore` に入れる）
+- 製品リポジトリの配置は、[段階に共通の進め方](../process/common.md) の「パスの書き方」にある
 
 ## 3. 版の記録（`core.lock`）
 
