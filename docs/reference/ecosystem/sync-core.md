@@ -64,7 +64,7 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
 | `scripts/sync-core.sh`（本体は `sync-core.ts`） | core の配布物を雛形の種類ごとに対象リポジトリへコピーし `core.lock` を書く | 配布しない（core から実行） | — | — | — | — |
 | `scripts/import-vendored.ts` | 輸入物の取り込みと、輸入物と輸入の記録の照合（`--check`） | 配布しない | — | — | — | — |
 | `scripts/check-spec-assets.ts` | 機能と資材の対応表（`docs/reference/ecosystem/assets.yaml`）の検査（core と、`--repo` で渡した雛形） | 配布しない | — | — | — | — |
-| `.github/workflows/ci.yml` | lint / typecheck / test / build と、輸入物の照合と、対応表の検査（3 つの雛形の main を取得して渡す） | 配布しない | — | — | — | — |
+| `.github/workflows/ci.yml` | lint / typecheck / test / build と、輸入物の照合と、対応表の検査（4 つの雛形の main を取得して渡す） | 配布しない | — | — | — | — |
 | `.claude/skills/review-design-docs/` | core の作業用の skill（設計文書のレビュー。機能仕様書の F8-3） | 配布しない | — | — | — | — |
 
 - 種類の決め方

@@ -1169,11 +1169,11 @@ core の変更を、試験と、機能と資材の対応と、設計文書のレ
 
 ### F8-2 機能と資材の対応の検査
 
-保証すること: core、skills-vendored、actions、雛形（template-spec、template-fe、template-be）の資材は、どれかの機能に属する。対応表の機能と、機能仕様書の機能一覧が一致する。
+保証すること: core、skills-vendored、actions、雛形（template-spec、template-fe、template-be、template-infra）の資材は、どれかの機能に属する。対応表の機能と、機能仕様書の機能一覧が一致する。
 
 手順:
 
-1. CI が、core の PR ごとと main への push ごとに、skills-vendored と actions と 3 つの雛形の main を取得する
+1. CI が、core の PR ごとと main への push ごとに、skills-vendored と actions と 4 つの雛形の main を取得する
 2. CI が、取得した skills-vendored と actions と雛形の場所を渡して、対応表の検査スクリプトを実行する
 3. 対応表の検査スクリプトが、対応表、機能一覧、core と skills-vendored と actions と雛形のファイルを照らす
 
