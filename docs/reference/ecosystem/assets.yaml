@@ -37,7 +37,7 @@ coverage:
         reason: core の配布物の写し。core.lock との照合は雛形の CI の core-lock（F5-3）
       - path: LICENSE
         reason: 雛形のライセンス。機能を実現する資材ではない
-      - path: docs/explanation/decisions-local.md
+      - path: docs/decisions-local.md
         reason: 雛形の決定記録（T）。設計文書で、機能を実現する資材ではない
   template-fe:
     include:
@@ -49,7 +49,7 @@ coverage:
         reason: core の配布物の写し。core.lock との照合は雛形の CI の core-lock（F5-3）
       - path: LICENSE
         reason: 雛形のライセンス。機能を実現する資材ではない
-      - path: docs/explanation/decisions-local.md
+      - path: docs/decisions-local.md
         reason: 雛形の決定記録（TF）。設計文書で、機能を実現する資材ではない
       - path: "**/*.test.ts"
         reason: 雛形のスクリプトとアプリの骨組みの試験。機能を確かめる側で、実現する資材ではない
@@ -65,7 +65,7 @@ coverage:
         reason: core の配布物の写し。core.lock との照合は雛形の CI の core-lock（F5-3）
       - path: LICENSE
         reason: 雛形のライセンス。機能を実現する資材ではない
-      - path: docs/explanation/decisions-local.md
+      - path: docs/decisions-local.md
         reason: 雛形の決定記録（TB）。設計文書で、機能を実現する資材ではない
       - path: "**/*.test.ts"
         reason: 雛形のスクリプト、アプリの骨組み、契約の照合の試験。機能を確かめる側で、実現する資材ではない
