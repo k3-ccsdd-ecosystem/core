@@ -76,6 +76,7 @@
 ```bash
 bash .ccsdd/scripts/run-stage.sh 2 2-1
 bash .ccsdd/scripts/run-stage.sh 2 2-2
+bash .ccsdd/scripts/run-stage.sh 2 2-2 "#<依頼の Issue 番号>"   # 受け入れ条件の変更の依頼に、所有者の決定を入れる
 bash .ccsdd/scripts/run-stage.sh 2 2-3
 bash .ccsdd/scripts/run-stage.sh 2 2-4
 bash .ccsdd/scripts/run-stage.sh 2 2-5
@@ -85,6 +86,12 @@ bash .ccsdd/scripts/run-stage.sh 2 2-5
   - 直した `.feature` も、2-2 の小項目の機械チェックに合格させる
   - 直した `.feature` は、その小項目の成果物と同じコミットに含め、直した理由をコミットメッセージと報告に書く
 - 2-5 は判定の小項目（[段階に共通の進め方](./README.md) の「判定の小項目」）
+- 受け入れ条件の変更を依頼する Issue（題が `US-<n>:` で始まり、段階のラベルが無い。例: fe の 3-8 の評価の修正点から作られたもの）を受けたとき（L249）
+  1. 所有者が、依頼の Issue のコメントに `所有者の決定: <足すか直す受け入れ条件>` の形で決定を書く
+  2. 所有者が、`bash .ccsdd/scripts/run-stage.sh 2 2-2 "#<依頼の Issue 番号>"` を起動する。skill が、既にある `.feature` を残して、決定が求める受け入れ条件だけを足すか直す。既存の ID は変えない
+  3. 所有者が、報告で変わった受け入れ条件を確かめて、2-3、2-4 を起動し直し（「作り直し」）、2-5 に契機（依頼の Issue の URL）を渡して再判定する（「再判定」）。再判定の PR をマージした後に、依頼の Issue を閉じる
+  - 決定として読むコメントは、3-3 が画面仕様への依頼の Issue で読むものと同じ（書き手の条件を含む。L244。[stage-03.md](./stage-03.md) の「画面仕様への人の決定の反映」）。決定が無いか、依頼の Issue が読めないか閉じていれば、skill は成果物を変えずに止まる
+  - 依頼の Issue が見送り（本文に、評価者が見送ると選んだことが書かれている）なら、所有者が入れると決めるまで開いたまま残す（[stage-03.md](./stage-03.md) の「受け入れ条件の変更が要る修正点」）
 
 ## 3. 判定と引き渡し物
 
