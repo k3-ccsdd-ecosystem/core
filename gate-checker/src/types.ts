@@ -43,12 +43,16 @@ export interface TableRule {
   kindsOrValues?: Record<string, string[]>;
   /** 列ごとに、kinds の ID の代わりに、値に含まれていればよい形（正規表現。例: 「人の指示（#<番号>）」） */
   kindsOrPatterns?: Record<string, string[]>;
+  /** 列ごとに、値が合うべき形（正規表現。どれか 1 つに合えばよい。例: 修正点の「Issue」の `#<番号>` か Issue の URL） */
+  patterns?: Record<string, string[]>;
   /** 表を置かず、節の本文をこれらの語のどれかで始めてもよい（例: 「該当なし」） */
   none?: string[];
   /** 判定でだけ行い、--subitem では行わない */
   gateOnly?: boolean;
   /** 列 key.column の値が key.equals の行で、列 column の値を検査する（行の欠けは coverage が報告する） */
   rowValues?: RowValueRule[];
+  /** 列 key.column の値が key.equals の行ごとに、列 columns の値を添えて警告を出す（例: 見送った修正点。L247） */
+  warnRows?: WarnRowRule[];
   /** 行の数を、別ファイルの表のセルの数値とそろえる */
   rowsFrom?: CellRef;
   /** 値（前後の ` を外したもの）がルートからの相対パスで、存在すること */
@@ -64,6 +68,18 @@ export interface RowValueRule {
   oneOf?: string[];
   /** 値をこれらの語のどれかで始めてはいけない（例: 「指定なし」） */
   notStartsWith?: string[];
+  /** 値が合うべき形（正規表現） */
+  pattern?: string;
+}
+
+/** 表の行ごとの警告 */
+export interface WarnRowRule {
+  /** 対象の行: 列 column の値が equals の行 */
+  key: { column: string; equals: string };
+  /** 警告に添える列 */
+  columns: string[];
+  /** 警告の見出し（例: 「見送った修正点」） */
+  message: string;
 }
 
 /** 別ファイルの表のセル: file の節 section の表で、列 key.column の値が key.equals の行の、列 column の値 */
