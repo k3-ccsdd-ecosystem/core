@@ -12,7 +12,7 @@ metadata:
 ## 入力
 
 - 引数: `$ARGUMENTS`。最初の語は小項目 ID（`1-5`）、残りが調査対象（既存リポジトリの URL またはローカルパス、稼働環境、既存文書の所在）
-- 開発パターンは人が段階 1 を始める前に決める。この skill は既存システムの更改のときだけ起動され、新規開発では起動されない（`.ccsdd/docs/reference/process/stages/stage-01.md` の「作業の進め方」）
+- 開発パターンは人が段階 1 を始める前に決める。この skill は既存システムの更改のときだけ起動され、新規開発では起動されない（`.ccsdd/docs/reference/process/stages/stage-01.md` の「小項目ごとの決まり」）
 - 調査対象が引数に無ければ、成果物を作らずに報告で所在を求める（新規開発なら成果物は要らない）
 - 対応表: `.ccsdd/docs/reference/process/stages/stage-01.md`
 - テンプレート: `.ccsdd/templates/spec/01-planning/as-is.md` → 出力: `docs/01-planning/as-is.md`
