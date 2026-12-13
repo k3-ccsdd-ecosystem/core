@@ -1,6 +1,6 @@
 # core の保守
 
-core の保守者が、core を変更し、検査し、配り、輸入物を取り込み、リポジトリを設定し、文書に指摘と変更を反映する手順。
+core の保守者が、core を変更し、検査し、配り、輸入物を取り込み、CI の部品を更新し、リポジトリを設定し、文書に指摘と変更を反映する手順。
 
 結論: 振る舞いを変える変更は、設計文書の差分を先にレビューしてマージし、その後で資材を直す。配布と輸入物の取り込みは core のクローンで人が実行し、照合のコマンドで不一致が 0 件であることを確かめる。
 
@@ -10,10 +10,11 @@ core の保守者が、core を変更し、検査し、配り、輸入物を取�
 2. 対応表の検査
 3. 配布
 4. 輸入物の取り込み
-5. リポジトリの設定の適用
-6. 文書に指摘と変更を反映する
+5. CI の部品の更新
+6. リポジトリの設定の適用
+7. 文書に指摘と変更を反映する
 
-読む順: 変更するときは 1 を読み、手順の中で要る操作（2〜6）へ進む。ほかの操作は単独で読める。
+読む順: 変更するときは 1 を読み、手順の中で要る操作（2〜7）へ進む。ほかの操作は単独で読める。
 
 ## 1. core の変更
 
@@ -126,7 +127,27 @@ npm run check-vendored   # 輸入物と輸入の記録の照合だけ（CI と�
 
 - `npm run check-vendored` が「不一致 0 件」を示し、終了コードが 0
 
-## 5. リポジトリの設定の適用
+## 5. CI の部品の更新
+
+前提:
+
+- 雛形の種類によらない CI の検査（`core-lock`、`gate-check`、`stage-issues`、`pr-body`、`close-issues`）を変えるとき。部品は [actions](https://github.com/k3-ccsdd-ecosystem/actions) にあり、雛形の workflow が 40 桁のコミット SHA で参照する（機能仕様書の F5-6）
+- 部品が新しい gate-checker か配布スクリプトの動き（オプションなど）を使うときは、先に core の実装 PR をマージし、3 つの雛形へ配っておく（「配布」）
+
+手順:
+
+1. actions でブランチを切って部品を直し、PR を作る。actions の CI の合格を確かめてマージする
+2. actions の main の先端の 40 桁の SHA を読む: `gh api repos/k3-ccsdd-ecosystem/actions/commits/main --jq .sha`
+3. template-spec、template-fe、template-be のそれぞれでブランチを切り、`.github/workflows/` の `uses: k3-ccsdd-ecosystem/actions/<部品名>@<SHA>` の SHA をすべて 2 の値に置き換えて、PR を作る
+4. 3 の PR ごとに、チェックの名前が変わらず、すべて合格することを確かめてマージする（`gh pr checks`）
+5. 作った製品リポジトリへは、core への追従で届ける（[段階に共通の操作](./common.md) の「core への追従」。core を変えていなくても同じ手順で、雛形から写すファイルに `.github/workflows/` が含まれる）
+
+確かめ方:
+
+- 3 つの雛形の main で、`.github/workflows/` の `k3-ccsdd-ecosystem/actions/` の参照がすべて 2 の SHA になっている（`git grep -n 'k3-ccsdd-ecosystem/actions/' origin/main -- .github/workflows`）
+- 4 の PR のチェックの名前が、雛形の `.github/rulesets/main.json` の必須のステータスチェックの名前と一致している
+
+## 6. リポジトリの設定の適用
 
 前提:
 
@@ -148,7 +169,7 @@ gh api -X PATCH repos/k3-ccsdd-ecosystem/core -f 'security_and_analysis[secret_s
 
 - 2 行目と 3 行目のコマンドが、行末の注釈の出力を出す
 
-## 6. 文書に指摘と変更を反映する
+## 7. 文書に指摘と変更を反映する
 
 前提:
 
