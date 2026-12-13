@@ -152,6 +152,9 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
     ["6", "6-3", "ccsdd-implement"],
     ["6", "6-4", "ccsdd-integration"],
     ["6", "6-5", "ccsdd-gate"],
+    ["7", "7-2", "ccsdd-inputs"],
+    ["7", "7-3", "ccsdd-nfr"],
+    ["7", "7-4", "ccsdd-gate"],
   ])("段階 %s の小項目 %s は %s で起動する", (stage, subitem, skill) => {
     const r = runStage([stage, subitem]);
     expect(r.status).toBe(0);
@@ -209,19 +212,21 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
     expect(r.out).toContain('claude -p "/ccsdd-gate 1-8 判定: Go"');
   });
 
-  // 機能仕様書の F1-7 の入口の表の 6 行（判定の入口は判定の小項目ごと）
+  // 機能仕様書の F1-7 の入口の表の 7 行（判定の入口は判定の小項目ごと）
   const DIALOG_ENTRIES = [
     ["1", "1-2", "着想を伝える", "ccsdd-planning"],
     ["1", "1-6", "外部条件を伝える", "ccsdd-constraints"],
     ["3", "3-3", "要件を伝える", "ccsdd-ui-mock"],
     ["3", "3-3", "デザインを選ぶ", "ccsdd-ui-mock"],
     ["3", "3-8", "結果を伝える", "ccsdd-ui-mock"],
+    ["7", "7-3", "要件を伝える", "ccsdd-nfr"],
     ["1", "1-8", "判定を伝える", "ccsdd-gate"],
     ["2", "2-5", "判定を伝える", "ccsdd-gate"],
     ["3", "3-10", "判定を伝える", "ccsdd-gate"],
     ["4", "4-7", "判定を伝える", "ccsdd-gate"],
     ["5", "5-8", "判定を伝える", "ccsdd-gate"],
     ["6", "6-5", "判定を伝える", "ccsdd-gate"],
+    ["7", "7-4", "判定を伝える", "ccsdd-gate"],
   ] as const;
 
   it.each(DIALOG_ENTRIES)(
@@ -253,6 +258,7 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
     ],
     [["1", "1-2", "着想メモ: メモ"], "着想メモの代行"],
     [["1", "1-6", "外部条件（受領日 2026-12-01）: 予算 = 月 3 万円"], "外部条件の代行"],
+    [["7", "7-3", "要件（2026-12-01）: 可用性 = 稼働率 99.5%"], "要件の値の代行"],
     [["3", "3-8", "結果を伝える 追記"], "入口の語の後に続きがある"],
     [["3", "3-9", "結果を伝える"], "入口を宣言していない小項目"],
     [["1", "ccsdd-gate", "1-8 判定: Go"], "skill 名での判定の代行"],

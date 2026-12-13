@@ -1,6 +1,7 @@
 // 成果物ファイル（Markdown）の検査: 存在、記入欄の残り、必須節、表、フィールド、コードブロック、参照元のパス。
 
 import { posix } from "node:path";
+import { checkEars } from "./ears.js";
 import { exists, globFiles, pathResolves, readText, stemOf } from "./files.js";
 import type { IdClassifier } from "./ids.js";
 import {
@@ -119,7 +120,21 @@ function checkTableIn(
     if (t.gateOnly) return findings;
     const first = firstContentLine(doc, section)?.replace(/^[-*]\s+/, "");
     if (t.none && first !== undefined && t.none.some((w) => first.startsWith(w))) return findings;
-    const none = t.none ? `（表を置かないときは「${t.none.join("」か「")}」で始める）` : "";
+    const pending = first === undefined ? undefined : t.pending?.find((w) => first.startsWith(w));
+    if (pending !== undefined) {
+      // 表を置かない節として受け付け、判定でだけ不合格にする（例: 非機能要件書の「未決定」）
+      if (ctx.gate) {
+        err(
+          "table.pending",
+          `節「${name}」が「${pending}」です（判定には表${t.none ? `か「${t.none.join("」か「")}」` : ""}が必要）`,
+          section.heading.line,
+        );
+      }
+      return findings;
+    }
+    const words = [...(t.none ?? []), ...(t.pending ?? [])];
+    const none =
+      words.length > 0 ? `（表を置かないときは「${words.join("」か「")}」で始める）` : "";
     err(
       "table.missing",
       `節「${name}」に列 ${t.columns.join(" / ")} を持つ表がありません${none}`,
@@ -210,6 +225,25 @@ function checkTableIn(
         err(
           "table.cell.kind",
           `節「${name}」の表の列「${column}」に ${kinds.join(" / ")} の ID がありません${or}`,
+          row.line,
+        );
+      }
+    }
+  }
+  for (const column of t.ears ?? []) {
+    const i = col(column);
+    if (i < 0) {
+      missingColumn(column);
+      continue;
+    }
+    for (const row of table.rows) {
+      const v = row.cells[i] ?? "";
+      if (v === "" || hasPlaceholder(v)) continue; // 空欄は nonEmpty、記入欄は placeholder.remaining が報告する
+      const r = checkEars(v);
+      if (!r.ok) {
+        err(
+          "table.cell.ears",
+          `節「${name}」の表の列「${column}」の値「${v}」が EARS の型に合いません（${r.reason}）`,
           row.line,
         );
       }

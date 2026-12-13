@@ -132,19 +132,19 @@ npm run check-vendored   # 輸入物と輸入の記録の照合だけ（CI と�
 前提:
 
 - 雛形の種類によらない CI の検査（`core-lock`、`gate-check`、`stage-issues`、`pr-body`、`close-issues`）を変えるとき。部品は [actions](https://github.com/k3-ccsdd-ecosystem/actions) にあり、雛形の workflow が 40 桁のコミット SHA で参照する（機能仕様書の F5-6）
-- 部品が新しい gate-checker か配布スクリプトの動き（オプションなど）を使うときは、先に core の実装 PR をマージし、3 つの雛形へ配っておく（「配布」）
+- 部品が新しい gate-checker か配布スクリプトの動き（オプションなど）を使うときは、先に core の実装 PR をマージし、4 つの雛形へ配っておく（「配布」）
 
 手順:
 
 1. actions でブランチを切って部品を直し、PR を作る。actions の CI の合格を確かめてマージする
 2. actions の main の先端の 40 桁の SHA を読む: `gh api repos/k3-ccsdd-ecosystem/actions/commits/main --jq .sha`
-3. template-spec、template-fe、template-be のそれぞれでブランチを切り、`.github/workflows/` の `uses: k3-ccsdd-ecosystem/actions/<部品名>@<SHA>` の SHA をすべて 2 の値に置き換えて、PR を作る
+3. template-spec、template-fe、template-be、template-infra のそれぞれでブランチを切り、`.github/workflows/` の `uses: k3-ccsdd-ecosystem/actions/<部品名>@<SHA>` の SHA をすべて 2 の値に置き換えて、PR を作る
 4. 3 の PR ごとに、チェックの名前が変わらず、すべて合格することを確かめてマージする（`gh pr checks`）
 5. 作った製品リポジトリへは、core への追従で届ける（[段階に共通の操作](./common.md) の「core への追従」。core を変えていなくても同じ手順で、雛形から写すファイルに `.github/workflows/` が含まれる）
 
 確かめ方:
 
-- 3 つの雛形の main で、`.github/workflows/` の `k3-ccsdd-ecosystem/actions/` の参照がすべて 2 の SHA になっている（`git grep -n 'k3-ccsdd-ecosystem/actions/' origin/main -- .github/workflows`）
+- 4 つの雛形の main で、`.github/workflows/` の `k3-ccsdd-ecosystem/actions/` の参照がすべて 2 の SHA になっている（`git grep -n 'k3-ccsdd-ecosystem/actions/' origin/main -- .github/workflows`）
 - 4 の PR のチェックの名前が、雛形の `.github/rulesets/main.json` の必須のステータスチェックの名前と一致している
 
 ## 6. リポジトリの設定の適用

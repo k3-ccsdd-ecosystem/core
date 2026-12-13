@@ -13,7 +13,7 @@ metadata:
 ## 入力
 
 - 引数: `$ARGUMENTS`。最初の語は小項目 ID（`6-4`）。次の語が `ブランチ:` なら、その次の語が渡されたブランチで、下の「ブランチを渡した起動」を行う。残りが補足
-- 対応表と書く範囲: `.ccsdd/docs/reference/process/stages/stage-06.md`。完了条件: `.ccsdd/docs/reference/process/gates.md` の「段階 3〜6 に共通の検査」と「段階 6 の完了条件」
+- 対応表と書く範囲: `.ccsdd/docs/reference/process/stages/stage-06.md`。完了条件: `.ccsdd/docs/reference/process/gates.md` の「段階 3〜7 に共通の検査」と「段階 6 の完了条件」
 - インプット: 接続済み FE（作業ブランチ）、段階 6 の入力記録 `docs/06-integration/inputs.md`（be の 5-4 実装済みコードと 4-5 openapi.yaml）、段階 3 の入力記録 `docs/03-ui/inputs.md` の 2-2 ストーリー群（`.feature`。固定し直さない）、`docs/03-ui/screens/`（「状態」）、`docs/03-ui/mock-data/`（前提のデータの値）
 - MVP の範囲: 段階 3 と同じ（`gates.md` の「MVP の範囲」）。範囲の外の受け入れ条件を試験しない
 - 構成規約: ルートの `CLAUDE.md`（ステップの定義の置き場と書き方、ストーリーをまたいで共有するファイルの置き場、前提のデータの作り方）
@@ -31,7 +31,7 @@ metadata:
 
 成果物が既にあっても、現在のインプットから作り直して上書きする（`.claude/rules/documents.md` の「作り直し」）。
 
-1. 作業ブランチを用意し、段階の開始を確かめる（`git-issue-pr.md` の「段階 3〜6 の作業ブランチ」）
+1. 作業ブランチを用意し、段階の開始を確かめる（`git-issue-pr.md` の「段階 3〜7 の作業ブランチ」）
 2. `gh issue list --label stage-6 --state open --json number,title` で開いている Issue を確かめ、あれば報告に書く（接続の済んでいない画面の E2E は不合格になる）
 3. MVP の受け入れ条件の `.feature` を、段階 3 の入力記録の固定先から `git show <コミット>:docs/02-ux/stories/US-<n>.feature` で読む。`.feature` を変えず、作業ツリーにコピーしない
 4. ステップの定義を、構成規約の置き場と書き方で書く。Given・When・Then の文のとおりに画面を操作し、Then を確かめる。受け入れ条件に無い操作と確認を足さない

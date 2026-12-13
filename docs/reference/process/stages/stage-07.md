@@ -37,9 +37,9 @@
 | ID | テンプレート | skill | subagent | 機械チェック |
 |---|---|---|---|---|
 | 7-1 | — | —（人が行う） | — | — |
-| 7-2 | `common/inputs.md` | `ccsdd-inputs`（実装前） | infra-designer | 入力記録の検査（必須の入力、固定先、参照する ID） |
-| 7-3 | `infra/07-nfr/requirements.md` | `ccsdd-nfr`（実装前） | infra-designer | 必須節（9 項目の節）、各項目の表か「該当なし」「未決定」、表の全列、要件の EARS の構文、出所、`NFR` の形式・重複・参照 |
-| 7-4 | `common/gate.md` | `ccsdd-gate`（実装前） | reviewer | 段階 7 の完了条件のすべて（9 項目に未決定が無いことを含む）。CI では判定記録も |
+| 7-2 | `common/inputs.md` | `ccsdd-inputs` | infra-designer | 入力記録の検査（必須の入力、固定先、参照する ID） |
+| 7-3 | `infra/07-nfr/requirements.md` | `ccsdd-nfr` | infra-designer | 必須節（9 項目の節）、各項目の表か「該当なし」「未決定」、表の全列、要件の EARS の構文、出所、`NFR` の形式・重複・参照 |
+| 7-4 | `common/gate.md` | `ccsdd-gate` | reviewer | 段階 7 の完了条件のすべて（9 項目に未決定が無いことを含む）。CI では判定記録も |
 
 ### 書く範囲
 

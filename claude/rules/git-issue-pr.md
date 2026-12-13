@@ -1,6 +1,6 @@
 # ブランチ・コミット・Issue・PR
 
-- 段階の作業は作業ブランチ `stage-<段階番号>`（例: `stage-1`）で行う（用意のしかたは下の「段階 1・2 の作業ブランチ」と「段階 3〜6 の作業ブランチ」）。無ければ、`git fetch origin main` の後に `git switch --no-track -c stage-<段階番号> origin/main` でリモートの main の最新から作る（手元の main は古いことがある）。main に直接コミット・push しない
+- 段階の作業は作業ブランチ `stage-<段階番号>`（例: `stage-1`）で行う（用意のしかたは下の「段階 1・2 の作業ブランチ」と「段階 3〜7 の作業ブランチ」）。無ければ、`git fetch origin main` の後に `git switch --no-track -c stage-<段階番号> origin/main` でリモートの main の最新から作る（手元の main は古いことがある）。main に直接コミット・push しない
 - コミットは小項目ごと。メッセージは「`<type>: <要約>`」で、小項目の成果物は「`docs: <小項目 ID> <成果物名>`」（例: `docs: 1-6 制約一覧`）。判定記録は「`docs: GATE-<n> 判定記録`」
 - `git add` はコミットするファイルを指定する（`git add .` や `git add -A` を使わない）
 - Issue のタイトルは「`<ID>: <要約>`」。本文に、背景、依頼内容、参照（リポジトリ、パス、コミット）を書く
@@ -14,7 +14,7 @@
 判定の PR のマージでリモートの作業ブランチが消えた後も、手元に前の `stage-<n>` が残る。`git rev-parse --verify --quiet origin/stage-<n>` が失敗する（リモートに無い）ときは、作業ブランチに切り替えた後に次を行う。
 
 1. `git log --format=%H origin/main..HEAD` が何も出さない（手元のブランチがリモートの main に含まれる）なら、`git pull --ff-only origin main` でリモートの main の最新に進めて使う
-2. 何か出たら、段階 1・2 ではそのまま使う（判定の PR の前は作業ブランチが手元にだけある）。段階 3〜6 では作業せず、リモートの main に無いコミットがあることを報告する（段階 3〜6 の作業ブランチはコミットごとに push するため）
+2. 何か出たら、段階 1・2 ではそのまま使う（判定の PR の前は作業ブランチが手元にだけある）。段階 3〜7 では作業せず、リモートの main に無いコミットがあることを報告する（段階 3〜7 の作業ブランチはコミットごとに push するため）
 
 ## 段階 1・2 の作業ブランチ
 
@@ -24,16 +24,16 @@
 2. `git branch --show-current` が `stage-<n>` でなければ `git switch stage-<n>`。失敗したら `git switch --no-track -c stage-<n> origin/main`（リモートの main の最新から作る）
 3. 「手元にだけ残った作業ブランチ」
 
-## 段階 3〜6 の作業ブランチ
+## 段階 3〜7 の作業ブランチ
 
-段階 3〜6 の成果物の skill と判定の skill は、始める前に次の 1〜4 を順に行い、コミットの後に `git push -u origin stage-<n>` で push する（実装の PR が作業ブランチを base にするため）。
+段階 3〜7 の成果物の skill と判定の skill は、始める前に次の 1〜4 を順に行い、コミットの後に `git push -u origin stage-<n>` で push する（実装の PR が作業ブランチを base にするため）。
 
 1. `git fetch --prune origin`
 2. `git branch --show-current` が `stage-<n>` でなければ `git switch stage-<n>`（リモートにあれば追跡するブランチができる）。失敗したら `git switch --no-track -c stage-<n> origin/main`
 3. `git rev-parse --verify --quiet origin/stage-<n>` が成功したら、`git pull --ff-only origin stage-<n>` で取り込む。失敗したら「手元にだけ残った作業ブランチ」
 4. 段階の開始を確かめる。満たさなければ作業せず報告する
-   - 入力の固定（3-2、4-2、6-1）: その skill の手順で、前段階の判定記録を確かめる
-   - 段階 3・4・6 の他の小項目: 作業ブランチに段階の入力記録（`docs/03-ui/inputs.md`、`docs/04-api/inputs.md`、`docs/06-integration/inputs.md`）がある
+   - 入力の固定（3-2、4-2、6-1、7-2）: その skill の手順で、前段階の判定記録を確かめる
+   - 段階 3・4・6・7 の他の小項目: 作業ブランチに段階の入力記録（`docs/03-ui/inputs.md`、`docs/04-api/inputs.md`、`docs/06-integration/inputs.md`、`docs/07-nfr/inputs.md`）がある
    - 段階 5: `git show origin/main:gates/gate-4.md` の判定が Go か条件付き Go
 
 例外: 6-4 に `ブランチ: <ブランチ>` を渡した起動（段階 6 の判定の後の段階 3 のやり直し）は、`stage-6` に切り替えず、渡された段階 3 のブランチ（`stage-3` か `issue-<Issue 番号>`）で作業して、そのブランチに push する。確かめる条件と手順は `ccsdd-integration` の「ブランチを渡した起動」（L223、L224）

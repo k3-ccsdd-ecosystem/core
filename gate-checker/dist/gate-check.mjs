@@ -7380,6 +7380,48 @@ import { parseArgs } from "node:util";
 // gate-checker/src/artifacts.ts
 import { posix } from "node:path";
 
+// gate-checker/src/ears.ts
+var CONDITIONS = [
+  ["とき", "イベント"],
+  ["間", "状態"],
+  ["場合", "異常"]
+];
+var END = "こと。";
+function checkEars(value) {
+  const text = value.trim();
+  const fail = (reason) => ({ ok: false, reason });
+  if (text === "") return fail("文がありません");
+  if (!text.endsWith(END)) return fail("文が「こと。」で終わっていません");
+  if (text.indexOf("。") !== text.length - 1)
+    return fail("「。」が文の末尾の 1 つだけではありません");
+  const comma = text.indexOf("、");
+  if (comma < 0) return fail("読点（、）がありません");
+  const head = text.slice(0, comma).trim();
+  const rest = text.slice(comma + 1);
+  if (head.endsWith("は")) {
+    return subjectOk(head) ? response(rest, "常時") : fail("主語がありません");
+  }
+  const condition = CONDITIONS.find(([word2]) => head.endsWith(word2));
+  if (!condition) {
+    return fail(
+      "最初の読点の前が「とき」「間」「場合」「は」のどれでも終わっていません（条件と主語には読点を入れない）"
+    );
+  }
+  const [word, type] = condition;
+  if (head.slice(0, -word.length).trim() === "")
+    return fail(`「${word}」の前に${type}の条件がありません`);
+  const next = rest.indexOf("、");
+  const subject = next < 0 ? "" : rest.slice(0, next).trim();
+  if (!subject.endsWith("は") || !subjectOk(subject)) {
+    return fail("条件の後に「<主語>は、」がありません（主語には読点を入れない）");
+  }
+  return response(rest.slice(next + 1), type);
+}
+var subjectOk = (subject) => subject.slice(0, -1).trim() !== "";
+function response(rest, type) {
+  return rest.slice(0, -END.length).trim() === "" ? { ok: false, reason: "「こと。」の前に応答がありません" } : { ok: true, type };
+}
+
 // gate-checker/src/files.ts
 import { existsSync, globSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
@@ -7631,7 +7673,19 @@ function checkTableIn(doc, file, t, section, ctx) {
     if (t.gateOnly) return findings;
     const first = firstContentLine(doc, section)?.replace(/^[-*]\s+/, "");
     if (t.none && first !== void 0 && t.none.some((w) => first.startsWith(w))) return findings;
-    const none = t.none ? `（表を置かないときは「${t.none.join("」か「")}」で始める）` : "";
+    const pending = first === void 0 ? void 0 : t.pending?.find((w) => first.startsWith(w));
+    if (pending !== void 0) {
+      if (ctx.gate) {
+        err(
+          "table.pending",
+          `節「${name}」が「${pending}」です（判定には表${t.none ? `か「${t.none.join("」か「")}」` : ""}が必要）`,
+          section.heading.line
+        );
+      }
+      return findings;
+    }
+    const words = [...t.none ?? [], ...t.pending ?? []];
+    const none = words.length > 0 ? `（表を置かないときは「${words.join("」か「")}」で始める）` : "";
     err(
       "table.missing",
       `節「${name}」に列 ${t.columns.join(" / ")} を持つ表がありません${none}`,
@@ -7721,6 +7775,25 @@ function checkTableIn(doc, file, t, section, ctx) {
         err(
           "table.cell.kind",
           `節「${name}」の表の列「${column}」に ${kinds.join(" / ")} の ID がありません${or}`,
+          row.line
+        );
+      }
+    }
+  }
+  for (const column of t.ears ?? []) {
+    const i = col(column);
+    if (i < 0) {
+      missingColumn(column);
+      continue;
+    }
+    for (const row of table.rows) {
+      const v = row.cells[i] ?? "";
+      if (v === "" || hasPlaceholder(v)) continue;
+      const r = checkEars(v);
+      if (!r.ok) {
+        err(
+          "table.cell.ears",
+          `節「${name}」の表の列「${column}」の値「${v}」が EARS の型に合いません（${r.reason}）`,
           row.line
         );
       }

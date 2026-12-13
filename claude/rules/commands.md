@@ -21,7 +21,7 @@
 | 段階全体の機械チェック | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --no-write` |
 | PR と CI | `gh pr view stage-<n>`、`gh pr checks stage-<n>` |
 
-段階 3〜6 では、加えて次のコマンドを使う（fe・be の settings の allow にある）:
+段階 3〜7 では、加えて次のコマンドを使う（fe・be の settings の allow にある。infra の settings の allow には、段階のラベルと Issue を再び開くコマンドと、`npm run build`・`npm run contract`・`npm run generate:api`・`npm run e2e` が無い。段階 7 はそれらを使わない）:
 
 | すること | コマンド |
 |---|---|
