@@ -1,4 +1,4 @@
-// 機能と資材の対応表（docs/spec/assets.yaml）を、機能仕様書（docs/spec/functions.md）の機能一覧と、core と雛形のファイルに照らして検査する。
+// 機能と資材の対応表（docs/reference/ecosystem/assets.yaml）を、機能仕様書（docs/reference/ecosystem/functions.md）の機能一覧と、core と雛形のファイルに照らして検査する。
 // 実行: npm run check-spec-assets [-- --root <core のパス>] [--repo <リポジトリ名>=<クローンのパス> ...]
 // 検査: (a) 対応表の機能 ID が機能一覧にある (b) 機能一覧の機能 ID が対応表にあり、資材が 1 つ以上ある
 //       (c) 対応表のパスがそのリポジトリに存在する (d) coverage の対象のファイル（exclude を除く）が、いずれかの機能に属する
@@ -13,8 +13,8 @@ import { parse as parseYaml } from "yaml";
 import { globToRegExp } from "../gate-checker/src/files.ts";
 import { parseMarkdown, parseTables } from "../gate-checker/src/markdown.ts";
 
-export const FUNCTIONS_FILE = "docs/spec/functions.md";
-export const ASSETS_FILE = "docs/spec/assets.yaml";
+export const FUNCTIONS_FILE = "docs/reference/ecosystem/functions.md";
+export const ASSETS_FILE = "docs/reference/ecosystem/assets.yaml";
 /** 常に検査するリポジトリ（--root） */
 export const CORE_REPO = "core";
 /** 機能一覧の表の第 1 列の見出し */

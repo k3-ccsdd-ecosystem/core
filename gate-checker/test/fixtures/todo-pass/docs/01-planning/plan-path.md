@@ -28,5 +28,5 @@
 
 ## 選択の基準
 
-- 基準の出典: `.ccsdd/docs/plan-path-criteria.md`
+- 基準の出典: `.ccsdd/docs/reference/process/plan-path-criteria.md`
 - 基準から外れた選択: なし

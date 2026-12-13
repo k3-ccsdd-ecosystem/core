@@ -72,7 +72,7 @@ function readJson<T>(path: string): T {
   }
 }
 
-/** 段階 3〜6 のキー（docs/gate-checker.md の「規則の書き方」）の形を確かめる */
+/** 段階 3〜6 のキー（docs/reference/tools/gate-checker.md の「規則の書き方」）の形を確かめる */
 function validateStageKeys(rules: StageRules, problems: string[]): string[] {
   const kinds: string[] = [];
   const scopes = rules.scopes ?? {};
@@ -319,7 +319,7 @@ function idChecks(
     .map((t) => ({
       code: "id.format",
       severity: "error",
-      message: `ID の形式が不正です: ${t.id}（形式は .ccsdd/docs/ids.md）`,
+      message: `ID の形式が不正です: ${t.id}（形式は .ccsdd/docs/reference/process/ids.md）`,
       file: t.file,
       line: t.line,
     }));
@@ -693,7 +693,7 @@ export function runGate(options: RunOptions): RunOutput {
     const record = checkRecord(root, rules, artifactsPassed);
     checks.push(record.check);
     decision = record.decision;
-    // 保留・No-Go は成果物の合格を前提にしない（docs/gates.md の「判定の値」と「判定記録」）
+    // 保留・No-Go は成果物の合格を前提にしない（docs/reference/process/gates.md の「判定の値」と「判定記録」）
     const requiresPass =
       decision === null || rules.record.decisionsRequiringPass.includes(decision);
     passed = record.check.status !== "fail" && (artifactsPassed || !requiresPass);

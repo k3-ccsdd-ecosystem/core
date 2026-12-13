@@ -178,7 +178,7 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
       }
     }
     const expected = new Map<string, string[]>();
-    const stagesDir = join(CORE_ROOT, "docs", "stages");
+    const stagesDir = join(CORE_ROOT, "docs", "reference", "process", "stages");
     for (const file of readdirSync(stagesDir)) {
       const doc = parseMarkdown(readFileSync(join(stagesDir, file), "utf8"));
       for (const table of parseTables(doc).filter((t) => t.header[0] === "ID")) {
@@ -294,7 +294,10 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
         declared.push(`/${dir} ${id} ${word}`);
       }
     }
-    const functions = readFileSync(join(CORE_ROOT, "docs", "spec", "functions.md"), "utf8");
+    const functions = readFileSync(
+      join(CORE_ROOT, "docs", "reference", "ecosystem", "functions.md"),
+      "utf8",
+    );
     const table = parseTables(parseMarkdown(functions)).find(
       (t) => t.header.includes("入口の行") && t.header.includes("伝える事項"),
     );
@@ -338,7 +341,7 @@ describe.skipIf(!hasBash)("run-stage.sh の段階 3〜6（L94 の skill の担�
   beforeAll(() => {
     fe = mkdtempSync(join(tmpdir(), "run-stage-fe-"));
     execFileSync("git", ["init", "-q", fe]);
-    // 段階 3〜6 の skill の担当小項目の宣言だけを持つ SKILL.md（docs/decisions-local.md の L94）
+    // 段階 3〜6 の skill の担当小項目の宣言だけを持つ SKILL.md（docs/explanation/decisions-local.md の L94）
     const skills: Record<string, string> = {
       "ccsdd-inputs": "3-2 4-2 6-1",
       "ccsdd-issues": "3-5 5-3 6-2",

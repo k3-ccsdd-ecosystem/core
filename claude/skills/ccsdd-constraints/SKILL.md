@@ -14,7 +14,7 @@ metadata:
 
 - 引数: `$ARGUMENTS`。最初の語は小項目 ID（`1-6`）、残りが補足。補足が「外部条件を伝える」なら対話で外部条件を受け取る（下の「対話での受け取り」）。それ以外は、補足を外部条件（法規、予算、契約条件など。観点ごとの値と受領日）として使う（代行と自走）
 - インプット: 外部条件（対話で伝えられたもの、または引数の補足）、`docs/01-planning/concept.md`、既存システムの更改なら `docs/01-planning/as-is.md`
-- 対応表: `.ccsdd/docs/stages/stage-01.md`
+- 対応表: `.ccsdd/docs/reference/process/stages/stage-01.md`
 - テンプレート: `.ccsdd/templates/spec/01-planning/constraints.md` → 出力: `docs/01-planning/constraints.md`
 - 守る規約: `.claude/rules/`（特に documents.md、commands.md、ids.md、git-issue-pr.md）
 
@@ -24,11 +24,11 @@ metadata:
 
 - 書くこと: 与件にある制約と、その制約が影響する段階の番号。与件は、引数の外部条件と、現状調査報告の「制約に当たる事実」
 - 書かないこと: 与件に無い制約・観点の行、構成・方式の案、影響の中身（段階で何を決めるか）
-- 正は `.ccsdd/docs/stages/stage-01.md` の「書く範囲」
+- 正は `.ccsdd/docs/reference/process/stages/stage-01.md` の「書く範囲」
 
 ## 対話での受け取り
 
-補足が「外部条件を伝える」のとき、「手順」の 1 の後に行う。進め方は `.ccsdd/docs/stages/stage-01.md` の「人が伝える事項」。止まるとき（ヘッドレスでの「外部条件を伝える」、作業ディレクトリがルートでない、人がやめたとき）は、「手順」の 2〜7 を行わず、8 の報告だけをする。
+補足が「外部条件を伝える」のとき、「手順」の 1 の後に行う。進め方は `.ccsdd/docs/reference/process/stages/stage-01.md` の「人が伝える事項」。止まるとき（ヘッドレスでの「外部条件を伝える」、作業ディレクトリがルートでない、人がやめたとき）は、「手順」の 2〜7 を行わず、8 の報告だけをする。
 
 1. システムプロンプトにヘッドレス実行の通知（run-stage.sh の起動）があれば、人に尋ねられない。何も変えずに止まり、「クローンのルートで Claude Code を対話で起動し、行頭に `/ccsdd-constraints 1-6 外部条件を伝える` と入力する。代行と自走では `bash .ccsdd/scripts/run-stage.sh 1 1-6 "外部条件（受領日 YYYY-MM-DD）: <観点> = <値>、…"`」と報告する
 2. 作業ディレクトリが製品リポジトリのルートかを確かめる。`git rev-parse --show-prefix` が成功して何も出さず、`ls core.lock` が成功すればルート。ルートでなければ、何も変えずに止まり、「対話を終え、クローンのルートで Claude Code を始め直す（端末ではルートで `claude`、VS Code の拡張ではルートのフォルダを開いたウィンドウ）。ルートの外では製品リポジトリの settings と rules が効かない」と伝える。この skill がコマンドとして読み込まれず、SKILL.md を読んで進めているときも同じ

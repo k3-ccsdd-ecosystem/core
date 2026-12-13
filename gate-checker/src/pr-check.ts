@@ -1,4 +1,4 @@
-// PR ごとの検査（docs/gates.md の「PR ごとの検査」）のうち、成果物と判定記録の検査と、判定の後の成果物の変更の検査。
+// PR ごとの検査（docs/reference/process/gates.md の「PR ごとの検査」）のうち、成果物と判定記録の検査と、判定の後の成果物の変更の検査。
 // 検査する段階と PR が変えた段階を求め、変えた段階の不合格だけを失敗にし、ほかは「再判定が要る段階」の警告にする（L188）。
 // main への PR では、判定記録が base にある段階の成果物を変えて判定記録を変えていなければ失敗にする（L189）。
 
@@ -259,7 +259,7 @@ export function summaryMarkdown(result: PrCheckResult): string {
   if (warned.length > 0) {
     lines.push(
       "",
-      `再判定が要る段階: ${warned.join(", ")}。この PR の失敗にはしない。段階に共通の進め方（.ccsdd/docs/stages/README.md）の「再判定」で再判定する`,
+      `再判定が要る段階: ${warned.join(", ")}。この PR の失敗にはしない。段階に共通の進め方（.ccsdd/docs/reference/process/common.md）の「再判定」で再判定する`,
     );
   }
   return `${lines.join("\n")}\n`;

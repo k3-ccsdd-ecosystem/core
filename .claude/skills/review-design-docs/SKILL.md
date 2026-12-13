@@ -1,19 +1,19 @@
 ---
 name: review-design-docs
-description: エコシステムの設計文書（docs/spec/、docs/stages/、docs/gates.md、docs/ids.md、docs/plan-path-criteria.md）と設計 PR の差分を、決まった観点でレビューする。設計 PR のレビュー、設計文書の見直しを頼まれたときに使う
+description: エコシステムの設計文書（docs/README.md、docs/explanation/overview.md、docs/reference/ecosystem/、docs/reference/process/stages/、docs/reference/process/gates.md、docs/reference/process/ids.md、docs/reference/process/plan-path-criteria.md）と設計 PR の差分を、決まった観点でレビューする。設計 PR のレビュー、設計文書の見直しを頼まれたときに使う
 ---
 
 # 設計文書のレビュー
 
 目的: 設計の変更を、コードではなく設計文書の差分で人がレビューできる状態を保つ（D28）。
 
-この skill の構成: 入力、手順、観点ごとの確かめ方、報告の形。観点と重さの定義は、機能仕様書（`docs/spec/functions.md`）の F8-3 が正。
+この skill の構成: 入力、手順、観点ごとの確かめ方、報告の形。観点と重さの定義は、機能仕様書（`docs/reference/ecosystem/functions.md`）の F8-3 が正。
 
 ## 入力
 
 - 引数: `$ARGUMENTS`。設計 PR の番号、コミットの範囲（`<base>..<head>`）、文書のパスのどれか。無ければ `origin/main` の設計文書の全体を対象にする
-- 観点と重さ: `docs/spec/functions.md` の F8-3 を最初に読む
-- 書き方の正: `docs/spec/README.md`（文書の一覧と扱い）、`claude/rules/language.md`、`docs/decisions-local.md` の「設計文書」の節
+- 観点と重さ: `docs/reference/ecosystem/functions.md` の F8-3 を最初に読む
+- 書き方の正: `docs/README.md`（文書の一覧と扱い）、`claude/rules/language.md`、`docs/explanation/decisions-local.md` の「設計文書」の節
 
 ## 手順
 

@@ -83,11 +83,13 @@ describe("syncCore", () => {
     }
     // core の内部向けのファイルは配布しない
     expect(lock.files.some((f) => f.source.startsWith("gate-checker/src/"))).toBe(false);
-    expect(lock.files.some((f) => f.source === "docs/decisions-local.md")).toBe(false);
-    expect(lock.files.some((f) => f.source.startsWith("docs/spec/"))).toBe(false);
+    expect(lock.files.some((f) => f.source === "docs/explanation/decisions-local.md")).toBe(false);
+    expect(lock.files.some((f) => f.source === "docs/README.md")).toBe(false);
+    expect(lock.files.some((f) => f.source.startsWith("docs/reference/ecosystem/"))).toBe(false);
+    expect(lock.files.some((f) => f.source.startsWith("docs/explanation/"))).toBe(false);
     // 工程定義書の共通の進め方と、gate-checker リファレンスは配布する（L112、L113）
-    expect(lock.files.some((f) => f.source === "docs/stages/README.md")).toBe(true);
-    expect(lock.files.some((f) => f.source === "docs/gate-checker.md")).toBe(true);
+    expect(lock.files.some((f) => f.source === "docs/reference/process/common.md")).toBe(true);
+    expect(lock.files.some((f) => f.source === "docs/reference/tools/gate-checker.md")).toBe(true);
   });
 
   it("再実行: 変更されていないファイルは更新し、ローカルの変更は残して報告する", () => {
@@ -242,7 +244,7 @@ describe("雛形の種類（--type）と core.lock の type", () => {
   });
 });
 
-/** 種類ごとの配布物を確かめる、段階 1〜6 の資材の名前（docs/decisions-local.md の L33、L36、L94）を持つ偽の core */
+/** 種類ごとの配布物を確かめる、段階 1〜6 の資材の名前（docs/explanation/decisions-local.md の L33、L36、L94）を持つ偽の core */
 function fakeCore(): string {
   const root = target();
   const skill = (name: string, stage: string) =>
@@ -297,14 +299,19 @@ function fakeCore(): string {
     "gate-checker/dist/gate-check.mjs": "// dist\n",
     "gate-checker/rules/stage-3.json": "{}\n",
     "gate-checker/src/run.ts": "// src\n",
-    "docs/ids.md": "ids\n",
-    "docs/gates.md": "gates\n",
-    "docs/gate-checker.md": "reference\n",
-    "docs/plan-path-criteria.md": "criteria\n",
-    "docs/stages/README.md": "common\n",
-    "docs/stages/stage-03.md": "stage 3\n",
-    "docs/decisions-local.md": "decisions\n",
-    "docs/spec/overview.md": "overview\n",
+    "docs/reference/process/ids.md": "ids\n",
+    "docs/reference/process/gates.md": "gates\n",
+    "docs/reference/tools/gate-checker.md": "reference\n",
+    "docs/reference/process/plan-path-criteria.md": "criteria\n",
+    "docs/reference/process/common.md": "common\n",
+    "docs/reference/process/stages/stage-03.md": "stage 3\n",
+    "docs/how-to/common.md": "how-to common\n",
+    "docs/how-to/stages/stage-03.md": "how-to stage 3\n",
+    "docs/how-to/maintain.md": "maintain\n",
+    "docs/reference/ecosystem/functions.md": "functions\n",
+    "docs/README.md": "index\n",
+    "docs/explanation/decisions-local.md": "decisions\n",
+    "docs/explanation/overview.md": "overview\n",
     "scripts/run-stage.sh": "#!/usr/bin/env bash\n",
     "scripts/sync-core.ts": "// sync\n",
     // 輸入物（L175）: 置き場のディレクトリ名で種類を決め、輸入の記録は配らない（L176）
@@ -345,12 +352,14 @@ function commitIn(dir: string, message: string): void {
 
 /** 全種類に配る配布物（L90） */
 const COMMON = [
-  ".ccsdd/docs/gate-checker.md",
-  ".ccsdd/docs/gates.md",
-  ".ccsdd/docs/ids.md",
-  ".ccsdd/docs/plan-path-criteria.md",
-  ".ccsdd/docs/stages/README.md",
-  ".ccsdd/docs/stages/stage-03.md",
+  ".ccsdd/docs/reference/tools/gate-checker.md",
+  ".ccsdd/docs/reference/process/gates.md",
+  ".ccsdd/docs/reference/process/ids.md",
+  ".ccsdd/docs/reference/process/plan-path-criteria.md",
+  ".ccsdd/docs/reference/process/common.md",
+  ".ccsdd/docs/reference/process/stages/stage-03.md",
+  ".ccsdd/docs/how-to/common.md",
+  ".ccsdd/docs/how-to/stages/stage-03.md",
   ".ccsdd/gate-checker/dist/gate-check.mjs",
   ".ccsdd/gate-checker/rules/stage-3.json",
   ".ccsdd/scripts/run-stage.sh",
@@ -363,7 +372,7 @@ const COMMON = [
   ".claude/skills/ext-common/LICENSE",
   ".claude/skills/ext-common/SKILL.md",
 ];
-/** 種類ごとに配る配布物（docs/spec/overview.md の「雛形の種類ごとの配布物」） */
+/** 種類ごとに配る配布物（docs/explanation/overview.md の「雛形の種類ごとの配布物」） */
 const BY_TYPE: Record<RepoType, string[]> = {
   spec: [
     ".ccsdd/templates/spec/02-ux/mvp.md",

@@ -70,7 +70,7 @@ describe.each(stages)("段階 %i のテンプレート", (stage) => {
       }
       for (const f of a.fields ?? []) expect(text(a.template ?? "")).toContain(`- ${f.key}:`);
       for (const b of a.blocks ?? []) {
-        // 図の欄は、記入欄をコードブロックの外の 1 行にする（docs/gates.md の「成果物に共通の検査」）
+        // 図の欄は、記入欄をコードブロックの外の 1 行にする（docs/reference/process/gates.md の「成果物に共通の検査」）
         expect(
           findSection(doc, b.section),
           `${a.template} に節「${b.section}」がありません`,
@@ -156,7 +156,14 @@ describe("判定記録の引き渡し物の規則（L190）", () => {
   it.each(stages)(
     "段階 %i の規則が、段階の文書の「判定と引き渡し物」の表のパスと一致する",
     (stage) => {
-      const file = join(CORE_ROOT, "docs", "stages", `stage-${String(stage).padStart(2, "0")}.md`);
+      const file = join(
+        CORE_ROOT,
+        "docs",
+        "reference",
+        "process",
+        "stages",
+        `stage-${String(stage).padStart(2, "0")}.md`,
+      );
       const doc = parseMarkdown(readFileSync(file, "utf8"));
       // 見出しは「<番号>. 判定と引き渡し物」
       const heading = doc.headings.find((h) => /^\d+\. 判定と引き渡し物$/.test(h.text));
@@ -232,7 +239,7 @@ describe("記入前のテンプレート", () => {
 });
 
 describe("評価結果（3-8）の評価の対象（除くパスの指定）", () => {
-  // core の配布物、雛形の CI、README と構成規約、判定記録、評価の前提にならない成果物（docs/decisions-local.md の L131）
+  // core の配布物、雛形の CI、README と構成規約、判定記録、評価の前提にならない成果物（docs/explanation/decisions-local.md の L131）
   const EXCLUDED = [
     ".ccsdd",
     ".claude",
