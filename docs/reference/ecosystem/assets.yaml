@@ -1,13 +1,13 @@
-# 機能と資材の対応表（docs/README.md の文書 5）。
+# 機能と資材の対応表。
 # 機能ごとに、資材のリポジトリとパスを並べる。機能 ID と機能の意味は functions.md の機能一覧。
 #
 # パスの書き方: リポジトリのルートからの相対パス。末尾が / ならそのディレクトリの下のすべて。* と ** は glob。
 # 1 つの資材が複数の機能に属してよい。
-# 検査（npm run check-spec-assets。CI は 3 つの雛形の main を --repo で渡して実行する。L144）:
+# 検査（npm run check-spec-assets。CI は skills-vendored と 3 つの雛形の main を --repo で渡して実行する。L144、L256）:
 #   - 機能 ID が functions.md の機能一覧と一致する
-#   - 対応表のパスが、そのリポジトリに存在する（雛形は --repo で渡したものだけ）
+#   - 対応表のパスが、そのリポジトリに存在する（skills-vendored と雛形は --repo で渡したものだけ）
 #   - coverage.<リポジトリ>.include の下のファイル（exclude を除く）が、いずれかの機能に属する
-#     core は追跡中と無視されていない未追跡のファイル、雛形は追跡中のファイル
+#     core は追跡中と無視されていない未追跡のファイル、skills-vendored と雛形は追跡中のファイル
 
 schemaVersion: 2
 
@@ -27,6 +27,12 @@ coverage:
         reason: gate-checker の試験とフィクスチャ。機能を確かめる側で、実現する資材ではない
       - path: scripts/test/
         reason: スクリプトと settings の試験。機能を確かめる側で、実現する資材ではない
+  skills-vendored:
+    # 全ファイルを対象にする。輸入した skill のフォルダのライセンス（LICENSE.txt）は輸入物の一部で、
+    # 取り込みスクリプトが写しの有無を確かめる（F5-5）ため除かない
+    include:
+      - "**"
+    exclude: []
   template-spec:
     include:
       - "**"
@@ -341,6 +347,8 @@ functions:
       - claude/settings.fe.json # permissions.deny（Read）
       - claude/settings.be.json # permissions.deny（Read）
       - claude/rules/security.md
+      - docs/how-to/maintain.md # 「リポジトリの設定の適用」の secret scanning と push protection の有効化（L234）
+    skills-vendored:
       - README.md # 「リポジトリの設定」の secret scanning と push protection の有効化（L234）
     template-spec:
       - .gitignore
@@ -398,6 +406,11 @@ functions:
       - scripts/import-vendored.ts # 取り込み、ライセンスの写しの有無の確かめ、--check の照合
       - scripts/sync-core.ts # 輸入物の配布と、claude/skills/ との skill 名の重なりの検査（L175）
       - .github/workflows/ci.yml # 輸入物と輸入の記録の照合
+    skills-vendored:
+      - .agents/skills/ # skills の CLI で無改変のまま集めた skill（フォルダのライセンスを含む）
+      - skills-lock.json # 上流の出所（commit）と hash（computedHash）
+      - .gitattributes # 改行を LF に揃える（computedHash の計算と一致させる）
+      - README.md # 「輸入している skill」「skills の CLI の版と実行のしかた」「取り込みと追従の手順」
 
   # F6 リポジトリの生成と保護
   F6-1:
@@ -430,6 +443,9 @@ functions:
   F6-2:
     core:
       - .github/rulesets/main.json # core の main（削除と force push の禁止、PR の必須、必須ステータスチェック。L233）
+      - docs/how-to/maintain.md # 「リポジトリの設定の適用」の ruleset の適用（L233）
+    skills-vendored:
+      - .github/rulesets/main.json # skills-vendored の main（削除と force push の禁止、PR の必須。L233）
       - README.md # 「リポジトリの設定」の ruleset の適用（L233）
     template-spec:
       - .github/rulesets/main.json

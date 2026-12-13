@@ -1,8 +1,8 @@
-// 機能と資材の対応表（docs/reference/ecosystem/assets.yaml）を、機能仕様書（docs/reference/ecosystem/functions.md）の機能一覧と、core と雛形のファイルに照らして検査する。
+// 機能と資材の対応表（docs/reference/ecosystem/assets.yaml）を、機能仕様書（docs/reference/ecosystem/functions.md）の機能一覧と、core と skills-vendored と雛形のファイルに照らして検査する。
 // 実行: npm run check-spec-assets [-- --root <core のパス>] [--repo <リポジトリ名>=<クローンのパス> ...]
 // 検査: (a) 対応表の機能 ID が機能一覧にある (b) 機能一覧の機能 ID が対応表にあり、資材が 1 つ以上ある
 //       (c) 対応表のパスがそのリポジトリに存在する (d) coverage の対象のファイル（exclude を除く）が、いずれかの機能に属する
-// 雛形は --repo で渡したものだけを検査する（L144）。終了コード: 0 = 合格、1 = 不合格、2 = 読めない・形式の誤り。
+// skills-vendored と雛形は --repo で渡したものだけを検査する（L144、L256）。終了コード: 0 = 合格、1 = 不合格、2 = 読めない・形式の誤り。
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
@@ -175,7 +175,7 @@ export interface CheckInput {
   assetsYaml: string;
   /** core のファイル（ルートからの相対パス、区切りは /） */
   coreFiles: string[];
-  /** 雛形のリポジトリ名 → ファイル。渡したリポジトリだけを検査する */
+  /** skills-vendored と雛形のリポジトリ名 → ファイル。渡したリポジトリだけを検査する */
   repoFiles?: Map<string, string[]>;
 }
 
@@ -189,7 +189,9 @@ export function checkSpecAssets(input: CheckInput): CheckResult {
   const filesByRepo = new Map<string, string[]>([[CORE_REPO, input.coreFiles]]);
   for (const [repo, files] of input.repoFiles ?? []) {
     if (repo === CORE_REPO) {
-      throw new SpecFormatError(`${CORE_REPO} は --root で渡してください（--repo には雛形を渡す）`);
+      throw new SpecFormatError(
+        `${CORE_REPO} は --root で渡してください（--repo には skills-vendored と雛形を渡す）`,
+      );
     }
     if (!assets.coverage.has(repo)) {
       throw new SpecFormatError(
@@ -301,7 +303,7 @@ export function listCoreFiles(root: string): string[] {
   return gitFiles(root, ["--cached", "--others", "--exclude-standard"]);
 }
 
-/** 雛形のクローンのファイル: 追跡中だけ。クローンのルートでなければ SpecFormatError */
+/** skills-vendored と雛形のクローンのファイル: 追跡中だけ。クローンのルートでなければ SpecFormatError */
 export function listRepoFiles(repo: string, root: string): string[] {
   try {
     const prefix = execFileSync("git", ["-C", root, "rev-parse", "--show-prefix"], {
@@ -326,7 +328,7 @@ function readFile(root: string, rel: string): string {
   }
 }
 
-/** core のルートと、雛形のリポジトリ名 → クローンのパス */
+/** core のルートと、skills-vendored と雛形のリポジトリ名 → クローンのパス */
 export function checkRoot(root: string, repos: Map<string, string> = new Map()): CheckResult {
   let coreFiles: string[];
   try {
@@ -365,8 +367,8 @@ export function parseRepoOptions(values: string[]): Map<string, string> {
 
 const USAGE = `使い方: check-spec-assets [--root <core のパス>] [--repo <リポジトリ名>=<クローンのパス> ...]
 
-機能と資材の対応表（${ASSETS_FILE}）を、機能仕様書（${FUNCTIONS_FILE}）の機能一覧と、core と雛形のファイルに照らして検査する。
-雛形は --repo で渡したものだけを、追跡中のファイルで検査する（例: --repo template-fe=../template-fe）。
+機能と資材の対応表（${ASSETS_FILE}）を、機能仕様書（${FUNCTIONS_FILE}）の機能一覧と、core と skills-vendored と雛形のファイルに照らして検査する。
+skills-vendored と雛形は --repo で渡したものだけを、追跡中のファイルで検査する（例: --repo template-fe=../template-fe）。
 不合格なら終了コード 1、読めない・形式の誤りは 2。`;
 
 export function main(argv: string[]): number {
