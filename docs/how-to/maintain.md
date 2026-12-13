@@ -51,7 +51,7 @@ npm run build       # gate-checker/dist/gate-check.mjs を作り直す
 npm run gate-check -- --stage 2 --root gate-checker/test/fixtures/todo-pass --no-write
 npm run check-vendored      # 輸入物と輸入の記録を照合する
 npm run check-spec-assets   # 機能と資材の対応表を検査する（core だけ）
-npm run check-spec-assets -- --repo skills-vendored=../skills-vendored --repo template-spec=../template-spec --repo template-fe=../template-fe --repo template-be=../template-be   # skills-vendored と雛形のクローンも照らす（CI と同じ）
+npm run check-spec-assets -- --repo skills-vendored=../skills-vendored --repo actions=../actions --repo template-spec=../template-spec --repo template-fe=../template-fe --repo template-be=../template-be   # skills-vendored と actions と雛形のクローンも照らす（CI と同じ）
 ```
 
 - `gate-checker/src/` を変えたら `npm run build` を実行し、`dist/` も一緒にコミットする（CI が src から作り直したものとの一致を検査する）
@@ -68,7 +68,7 @@ npm run check-spec-assets -- --repo skills-vendored=../skills-vendored --repo te
 
 前提:
 
-- core の CI が、PR ごとと main への push ごとに、core と、skills-vendored と 3 つの雛形の main を対応表と照らす。検査の内容は、機能仕様書の F8-2（機能と資材の対応の検査）にある
+- core の CI が、PR ごとと main への push ごとに、core と、skills-vendored と actions と 3 つの雛形の main を対応表と照らす。検査の内容は、機能仕様書の F8-2（機能と資材の対応の検査）にある
 
 手順:
 
@@ -76,7 +76,7 @@ npm run check-spec-assets -- --repo skills-vendored=../skills-vendored --repo te
 
 ```bash
 npm run check-spec-assets
-npm run check-spec-assets -- --repo skills-vendored=../skills-vendored --repo template-spec=../template-spec --repo template-fe=../template-fe --repo template-be=../template-be
+npm run check-spec-assets -- --repo skills-vendored=../skills-vendored --repo actions=../actions --repo template-spec=../template-spec --repo template-fe=../template-fe --repo template-be=../template-be
 ```
 
 - skills-vendored と雛形で照らすのは、渡したクローンの追跡中のファイル。CI と同じ結果にするには、クローンをそのリポジトリの main の最新にしてから渡す
