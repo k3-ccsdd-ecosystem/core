@@ -83,7 +83,7 @@ node .ccsdd/gate-checker/dist/gate-check.mjs --pr-check --base "$BEFORE" --githu
 
 ### 固定先の取得と取り出し
 
-- 入力記録のある段階（3〜6）では、固定先のコミットが手元の git に無ければ `git fetch https://github.com/<リポジトリ>.git <コミット>` で取得する
+- 入力記録のある段階（3〜7）では、固定先のコミットが手元の git に無ければ `git fetch https://github.com/<リポジトリ>.git <コミット>` で取得する
 - 固定先の更新を検知するため、固定先のリポジトリの main も取得する
 - 取得元の URL の先頭は、環境変数 `CCSDD_INPUTS_BASE_URL` で差し替えられる。試験で使う
 - `--export-inputs <dir>` は、固定先を `<dir>/<入力記録の段階番号 2 桁>/<組織名を除いたリポジトリ名>/<パス>` に取り出す。書く前に、リポジトリごとの置き場（`<dir>/<段階番号 2 桁>/<リポジトリ名>`）を空にする
@@ -148,7 +148,7 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
 
 ### 段階 3〜6 で足したキー
 
-[gates.md](../process/gates.md) の「段階 3〜6 に共通の検査」と段階 3〜6 の完了条件を、宣言で表すためのキー。
+[gates.md](../process/gates.md) の「段階 3〜7 に共通の検査」と段階 3〜6 の完了条件を、宣言で表すためのキー。
 
 | キー | 内容 |
 |---|---|
