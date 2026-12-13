@@ -1,4 +1,4 @@
-// 機能と資材の対応表の検査（check-spec-assets.ts）。core 自身の対応表が合格することと、(a)〜(d) の不合格の例、雛形（--repo）の検査。
+// 機能と資材の対応表の検査（check-spec-assets.ts）。core 自身の対応表が合格することと、(a)〜(d) の不合格の例、skills-vendored と雛形（--repo）の検査。
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -96,8 +96,13 @@ describe("core の対応表", () => {
     expect(covered).toContain("scripts/check-spec-assets.ts");
     expect(covered).toContain("claude/settings.json");
     expect(covered.some((f) => f.startsWith("gate-checker/test/"))).toBe(false);
-    // 雛形は --repo で渡していないので検査しない（CI は渡す）
-    expect(result.skipped).toEqual(["template-be", "template-fe", "template-spec"]);
+    // skills-vendored と雛形は --repo で渡していないので検査しない（CI は渡す）
+    expect(result.skipped).toEqual([
+      "skills-vendored",
+      "template-be",
+      "template-fe",
+      "template-spec",
+    ]);
   });
 
   it("資材を 1 つ外すと、どの機能にも属さない資材として不合格になる", () => {
@@ -217,6 +222,59 @@ describe("雛形（repoFiles）", () => {
     expect(() => codes({ repoFiles: new Map([["template-fe", SPEC_FILES]]) })).toThrow(
       /template-fe の coverage がありません/,
     );
+  });
+});
+
+describe("skills-vendored（repoFiles）", () => {
+  // 全ファイルが対象で、除外は無い（F8-2、L256）
+  const SV_YAML = ASSETS_YAML.replace(
+    "  template-spec:\n    include:",
+    '  skills-vendored:\n    include:\n      - "**"\n    exclude: []\n  template-spec:\n    include:',
+  ).replace(
+    "  F1-2:\n    core:\n",
+    "  F1-2:\n    skills-vendored:\n      - .agents/skills/\n      - skills-lock.json\n    core:\n",
+  );
+  const SV_FILES = [
+    ".agents/skills/a/LICENSE.txt",
+    ".agents/skills/a/SKILL.md",
+    "skills-lock.json",
+  ];
+  const check = (repoFiles?: Map<string, string[]>) =>
+    checkSpecAssets({
+      functionsMarkdown: FUNCTIONS_MD,
+      assetsYaml: SV_YAML,
+      coreFiles: FILES,
+      repoFiles,
+    });
+
+  it("渡した skills-vendored の全ファイルが対応表に属せば合格", () => {
+    const result = check(new Map([["skills-vendored", SV_FILES]]));
+    expect(result.problems).toEqual([]);
+    expect(result.covered.get("skills-vendored")).toEqual(SV_FILES);
+    expect(result.skipped).toEqual(["template-spec"]);
+  });
+
+  it("(c)(d) 対応表に無いファイルと、対応表のパスが無いのは不合格", () => {
+    const files = [...SV_FILES, "README.md", ".gitattributes"];
+    expect(
+      check(new Map([["skills-vendored", files]])).problems.map((p) => [p.code, p.target]),
+    ).toEqual([
+      ["asset.orphan", "skills-vendored:README.md"],
+      ["asset.orphan", "skills-vendored:.gitattributes"],
+    ]);
+    expect(
+      check(new Map([["skills-vendored", [".agents/skills/a/SKILL.md"]]])).problems.map((p) => [
+        p.code,
+        p.target,
+      ]),
+    ).toEqual([["path.missing", "skills-vendored:skills-lock.json"]]);
+  });
+
+  it("渡さなければ検査しない", () => {
+    const result = check();
+    expect(result.problems).toEqual([]);
+    expect([...result.covered.keys()]).toEqual(["core"]);
+    expect(result.skipped).toEqual(["skills-vendored", "template-spec"]);
   });
 });
 
