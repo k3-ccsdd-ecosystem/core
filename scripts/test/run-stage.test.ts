@@ -347,6 +347,7 @@ describe.skipIf(!hasBash)("run-stage.sh の段階 3〜6（L94 の skill の担�
       "ccsdd-issues": "3-5 5-3 6-2",
       "ccsdd-implement": "3-7 5-4 6-3",
       "ccsdd-ui-mock": "3-3 3-4 3-6 3-8 3-9",
+      "ccsdd-api-contract": "4-3 4-4 4-5 4-6",
       "ccsdd-gate": "1-8 2-5 3-10 4-7 5-8 6-5",
     };
     for (const [name, subitems] of Object.entries(skills)) {
@@ -393,6 +394,8 @@ describe.skipIf(!hasBash)("run-stage.sh の段階 3〜6（L94 の skill の担�
     [["3", "3-3", "#18"], "/ccsdd-ui-mock 3-3 #18"],
     [["3", "3-10"], "/ccsdd-gate 3-10"],
     [["4", "4-2", "k3-ccsdd-ecosystem/todo-fe"], "/ccsdd-inputs 4-2 k3-ccsdd-ecosystem/todo-fe"],
+    // 契約の変更を依頼する Issue の番号を 4-5 に渡す（L269。対話の入口の語と一致しない）
+    [["4", "4-5", "#8"], "/ccsdd-api-contract 4-5 #8"],
     [["5", "5-4", "#3"], "/ccsdd-implement 5-4 #3"],
     [["6", "6-3", "#21"], "/ccsdd-implement 6-3 #21"],
     [["6", "6-5"], "/ccsdd-gate 6-5"],

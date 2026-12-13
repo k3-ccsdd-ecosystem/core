@@ -478,6 +478,13 @@ describe("判定でだけ行う検査（gateOnly）", () => {
       expect(errorCodes(gate(root, 3).result)).toEqual(["table.cell.gate"]);
     });
 
+    it("画面仕様への依頼の Issue の番号（#<番号>）の未解消の行は、小項目 3-8 では合格し、判定では不合格（L270）", () => {
+      const root = fe();
+      edit(root, EVAL, row("#3", "解消"), row("#7", "未解消"));
+      expect(errorCodes(sub(root, "3-8"))).toEqual([]);
+      expect(errorCodes(gate(root, 3).result)).toEqual(["table.cell.gate"]);
+    });
+
     it.each([
       ["状態が未解消 / 解消 / 見送りのどれでもない", row("#3", "保留"), ["table.cell.invalid"]],
       ["Issue が #<番号> でも Issue の URL でもない", row("3", "解消"), ["table.cell.invalid"]],
