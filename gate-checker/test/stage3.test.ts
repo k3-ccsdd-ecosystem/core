@@ -441,6 +441,76 @@ describe("判定でだけ行う検査（gateOnly）", () => {
     ]);
   });
 
+  describe("修正点の状態と Issue（L247）", () => {
+    const URL = "https://github.com/k3-ccsdd-ecosystem/todo-spec/issues/2";
+    const warnings = (result: ReturnType<typeof sub>) =>
+      result.checks.flatMap((c) => c.findings.filter((f) => f.severity === "warning"));
+    const row = (issue: string, state: string) => `| ${issue} | ${state} |`;
+
+    it("見送りの行は、判定でも合格し、修正点と Issue を警告に出す。小項目 3-8 では警告を出さない", () => {
+      const root = fe();
+      edit(root, EVAL, row("#3", "解消"), row(URL, "見送り"));
+      const { result } = gate(root, 3);
+      expect(errorCodes(result)).toEqual([]);
+      expect(result.passed).toBe(true);
+      const w = warnings(result);
+      expect(w.map((f) => f.code)).toEqual(["table.row.warning"]);
+      expect(w[0]?.message).toContain("見送った修正点");
+      expect(w[0]?.message).toContain("エラー表示を入力欄の下に移す");
+      expect(w[0]?.message).toContain(URL);
+      expect(result.summary.warnings).toBe(1);
+      const s = sub(root, "3-8");
+      expect(s.passed).toBe(true);
+      expect(warnings(s)).toEqual([]);
+    });
+
+    it("見送りの行の Issue が #<番号> なら、判定でも小項目 3-8 でも不合格", () => {
+      const root = fe();
+      edit(root, EVAL, row("#3", "解消"), row("#2", "見送り"));
+      expect(errorCodes(gate(root, 3).result)).toEqual(["table.cell.invalid"]);
+      expect(errorCodes(sub(root, "3-8"))).toEqual(["table.cell.invalid"]);
+    });
+
+    it("未解消の行は Issue の URL でも小項目 3-8 では合格し、判定では不合格", () => {
+      const root = fe();
+      edit(root, EVAL, row("#3", "解消"), row(URL, "未解消"));
+      expect(errorCodes(sub(root, "3-8"))).toEqual([]);
+      expect(errorCodes(gate(root, 3).result)).toEqual(["table.cell.gate"]);
+    });
+
+    it.each([
+      ["状態が未解消 / 解消 / 見送りのどれでもない", row("#3", "保留"), ["table.cell.invalid"]],
+      ["Issue が #<番号> でも Issue の URL でもない", row("3", "解消"), ["table.cell.invalid"]],
+      [
+        "Issue が Issue の URL でない GitHub の URL",
+        row("https://github.com/k3-ccsdd-ecosystem/todo-spec/pull/2", "解消"),
+        ["table.cell.invalid"],
+      ],
+    ])("%s なら、小項目 3-8 で不合格", (_name, replacement, codes) => {
+      const root = fe();
+      edit(root, EVAL, row("#3", "解消"), replacement);
+      expect(errorCodes(sub(root, "3-8"))).toEqual(codes);
+    });
+
+    it("修正点が「なし」なら、判定で合格し、警告を出さない", () => {
+      const root = fe();
+      edit(root, EVAL, /\| 修正点 \| 受け入れ条件[\s\S]*?\| 解消 \|\n/, "なし\n");
+      const { result } = gate(root, 3);
+      expect(errorCodes(result)).toEqual([]);
+      expect(warnings(result)).toEqual([]);
+    });
+
+    it.each([
+      ["patterns", '"^#[1-9][0-9]*$"', '"^#[1-9"'],
+      ["rowValues[].pattern", '"pattern": "^https', '"pattern": "^https(://'],
+    ])("%s が正規表現として読めなければ設定の誤り", (_key, from, to) => {
+      const dir = tempDir();
+      cpSync(RULES_DIR, dir, { recursive: true });
+      edit(dir, "stage-3.json", from, to);
+      expect(() => loadRules(dir, 3)).toThrow(ConfigError);
+    });
+  });
+
   it("評価の結果が記入欄のまま（評価者が伝える前）なら、小項目 3-8 も不合格", () => {
     const root = fe();
     edit(root, EVAL, "| 充足 | 反応が速い |", "| {{充足 / 不充足}} | {{メモ}} |");

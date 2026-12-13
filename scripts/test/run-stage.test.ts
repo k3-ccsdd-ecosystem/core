@@ -162,6 +162,12 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
     expect(runStage(["3", "3-7", "#12"]).out).toContain('claude -p "/ccsdd-implement 3-7 #12"');
   });
 
+  it("2-2 に受け入れ条件の変更を依頼する Issue の番号を渡せる（L249）", () => {
+    const r = runStage(["2", "2-2", "#8"]);
+    expect(r.status).toBe(0);
+    expect(r.out).toContain('claude -p "/ccsdd-ux-design 2-2 #8"');
+  });
+
   it("段階の対応表の skill 列と、SKILL.md の担当する小項目の宣言が 1 対 1 で一致する", () => {
     const declared = new Map<string, string[]>();
     for (const dir of readdirSync(join(CORE_ROOT, "claude", "skills"))) {

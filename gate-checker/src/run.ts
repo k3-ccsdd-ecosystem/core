@@ -82,12 +82,23 @@ function validateStageKeys(rules: StageRules, problems: string[]): string[] {
     }
     for (const t of a.tables ?? []) {
       kinds.push(...Object.values(t.kinds ?? {}).flat());
-      for (const p of Object.values(t.kindsOrPatterns ?? {}).flat()) {
+      const regexes: [string, string][] = [
+        ...Object.values(t.kindsOrPatterns ?? {})
+          .flat()
+          .map((p): [string, string] => ["kindsOrPatterns", p]),
+        ...Object.values(t.patterns ?? {})
+          .flat()
+          .map((p): [string, string] => ["patterns", p]),
+        ...(t.rowValues ?? []).flatMap((r): [string, string][] =>
+          r.pattern === undefined ? [] : [["rowValues[].pattern", r.pattern]],
+        ),
+      ];
+      for (const [key, p] of regexes) {
         try {
           new RegExp(p, "u");
         } catch {
           problems.push(
-            `成果物 ${a.id} の節 ${t.section} の kindsOrPatterns が正規表現として読めません: ${p}`,
+            `成果物 ${a.id} の節 ${t.section} の ${key} が正規表現として読めません: ${p}`,
           );
         }
       }

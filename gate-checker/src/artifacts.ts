@@ -170,6 +170,22 @@ function checkTableIn(
       }
     }
   }
+  for (const [column, patterns] of Object.entries(t.patterns ?? {})) {
+    const i = col(column);
+    if (i < 0) {
+      missingColumn(column);
+      continue;
+    }
+    for (const row of table.rows) {
+      const v = row.cells[i] ?? "";
+      if (v === "" || patterns.some((p) => new RegExp(p, "u").test(v))) continue;
+      err(
+        "table.cell.invalid",
+        `節「${name}」の表の列「${column}」の値「${v}」が形式 ${patterns.join(" / ")} のどれにも合いません`,
+        row.line,
+      );
+    }
+  }
   for (const [column, kinds] of Object.entries(t.kinds ?? {})) {
     const i = col(column);
     if (i < 0) {
@@ -239,6 +255,27 @@ function checkTableIn(
       if (banned !== undefined) {
         err("table.cell.invalid", `${at}を「${banned}」にできません`, row.line);
       }
+      if (r.pattern !== undefined && !new RegExp(r.pattern, "u").test(v)) {
+        err("table.cell.invalid", `${at}の値「${v}」が形式 ${r.pattern} に合いません`, row.line);
+      }
+    }
+  }
+  for (const w of t.warnRows ?? []) {
+    const ki = col(w.key.column);
+    if (ki < 0) {
+      missingColumn(w.key.column);
+      continue;
+    }
+    for (const row of table.rows) {
+      if (unquoteCell(row.cells[ki] ?? "") !== w.key.equals) continue;
+      const shown = w.columns.map((c) => `${c}「${row.cells[col(c)] ?? ""}」`).join("、");
+      findings.push({
+        code: "table.row.warning",
+        severity: "warning",
+        message: `${w.message}（節「${name}」の表の「${w.key.equals}」の行）: ${shown}`,
+        file,
+        line: row.line,
+      });
     }
   }
   if (t.rowsFrom && ctx.root !== undefined) {
