@@ -25,7 +25,7 @@ core の文書を、読み手と問いから選ぶための索引と、文書の
 | core の保守者、エコシステムを改善する人 | どの資材がどの機能に属するか | 機能と資材の対応表: [assets.yaml](./reference/ecosystem/assets.yaml) |
 | core の保守者、エコシステムを改善する人 | どのリポジトリが何を担い、どう配布されるか | 全体構成書: [overview.md](./explanation/overview.md) |
 | 全員 | 文書で使う語の意味 | [用語](./reference/ecosystem/glossary.md) |
-| core の保守者、エコシステムを改善する人 | なぜそうしたか | 決定記録: D: 管理リポジトリの `decisions.md`、L: [decisions-local.md](./explanation/decisions-local.md)、T: [template-spec の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-spec/blob/main/docs/decisions-local.md)、TF: [template-fe の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-fe/blob/main/docs/decisions-local.md)、TB: [template-be の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-be/blob/main/docs/decisions-local.md) |
+| core の保守者、エコシステムを改善する人 | なぜそうしたか | 決定記録: D: 管理リポジトリの `decisions.md`、L: [decisions-local.md](./explanation/decisions-local.md)、T: [template-spec の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-spec/blob/main/docs/decisions-local.md)、TF: [template-fe の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-fe/blob/main/docs/decisions-local.md)、TB: [template-be の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-be/blob/main/docs/decisions-local.md)、TI: [template-infra の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-infra/blob/main/docs/decisions-local.md) |
 
 ## 2. 文書の種類
 

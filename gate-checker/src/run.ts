@@ -72,7 +72,7 @@ function readJson<T>(path: string): T {
   }
 }
 
-/** 段階 3〜6 のキー（docs/reference/tools/gate-checker.md の「規則の書き方」）の形を確かめる */
+/** 段階 3〜7 のキー（docs/reference/tools/gate-checker.md の「規則の書き方」）の形を確かめる */
 function validateStageKeys(rules: StageRules, problems: string[]): string[] {
   const kinds: string[] = [];
   const scopes = rules.scopes ?? {};

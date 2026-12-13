@@ -199,7 +199,7 @@ describe("雛形の種類（--type）と core.lock の type", () => {
     const dir = target();
     expect(() => syncCore({ coreRoot: CORE_ROOT, target: dir, now })).toThrow(/--type/);
     expect(silent(() => main(["--target", dir]))).toBe(2);
-    expect(silent(() => main(["--target", dir, "--type", "infra"]))).toBe(2);
+    expect(silent(() => main(["--target", dir, "--type", "web"]))).toBe(2);
     expect(silent(() => main(["--target", dir, "--type", "fe", "--dry-run"]))).toBe(0);
     expect(existsSync(join(dir, LOCK_FILE))).toBe(false);
   });
@@ -237,7 +237,7 @@ describe("雛形の種類（--type）と core.lock の type", () => {
   it("core.lock の type が未知なら、配布も照合も誤り", () => {
     const dir = target();
     syncCore({ coreRoot: CORE_ROOT, target: dir, type: "spec", now });
-    writeFileSync(join(dir, LOCK_FILE), JSON.stringify({ ...readLock(dir), type: "infra" }));
+    writeFileSync(join(dir, LOCK_FILE), JSON.stringify({ ...readLock(dir), type: "web" }));
     expect(() => checkTarget(dir)).toThrow(/type が不明/);
     expect(() => syncCore({ coreRoot: CORE_ROOT, target: dir, now })).toThrow(/type が不明/);
     expect(silent(() => main(["--target", dir, "--check"]))).toBe(2);
@@ -255,12 +255,13 @@ function fakeCore(): string {
     "claude/settings.json": '{"type":"spec"}\n',
     "claude/settings.fe.json": '{"type":"fe"}\n',
     "claude/settings.be.json": '{"type":"be"}\n',
+    "claude/settings.infra.json": '{"type":"infra"}\n',
     "claude/rules/language.md": "rule\n",
     // ccsdd-gate は metadata に関わらず全種類に配る（L90）
     "claude/skills/ccsdd-gate/SKILL.md": skill("ccsdd-gate", "1 2"),
     "claude/skills/ccsdd-planning/SKILL.md": skill("ccsdd-planning", "1"),
     "claude/skills/ccsdd-ux-design/SKILL.md": skill("ccsdd-ux-design", "2"),
-    "claude/skills/ccsdd-inputs/SKILL.md": skill("ccsdd-inputs", "3 4 6"),
+    "claude/skills/ccsdd-inputs/SKILL.md": skill("ccsdd-inputs", "3 4 6 7"),
     "claude/skills/ccsdd-issues/SKILL.md": skill("ccsdd-issues", "3 5 6"),
     "claude/skills/ccsdd-implement/SKILL.md": skill("ccsdd-implement", "3 5 6"),
     "claude/skills/ccsdd-implement/plan.md": "skill の補助ファイル\n",
@@ -268,7 +269,8 @@ function fakeCore(): string {
     "claude/skills/ccsdd-api-contract/SKILL.md": skill("ccsdd-api-contract", "4"),
     "claude/skills/ccsdd-backend/SKILL.md": skill("ccsdd-backend", "5"),
     "claude/skills/ccsdd-integration/SKILL.md": skill("ccsdd-integration", "6"),
-    "claude/skills/ccsdd-infra/SKILL.md": skill("ccsdd-infra", "7"),
+    "claude/skills/ccsdd-nfr/SKILL.md": skill("ccsdd-nfr", "7"),
+    "claude/skills/ccsdd-later/SKILL.md": skill("ccsdd-later", "8"),
     "claude/agents/reviewer.md": agent("reviewer", []),
     "claude/agents/planner.md": agent("planner", ["ccsdd-planning"]),
     "claude/agents/ux-designer.md": agent("ux-designer", ["ccsdd-ux-design"]),
@@ -279,6 +281,7 @@ function fakeCore(): string {
       "ccsdd-implement",
     ]),
     "claude/agents/api-designer.md": agent("api-designer", ["ccsdd-inputs", "ccsdd-api-contract"]),
+    "claude/agents/infra-designer.md": agent("infra-designer", ["ccsdd-inputs", "ccsdd-nfr"]),
     "claude/agents/be-developer.md": agent("be-developer", [
       "ccsdd-issues",
       "ccsdd-implement",
@@ -296,6 +299,7 @@ function fakeCore(): string {
     "templates/spec/02-ux/mvp.md": "mvp\n",
     "templates/fe/03-ui/components.md": "components\n",
     "templates/be/04-api/openapi.yaml": "openapi: 3.1.0\n",
+    "templates/infra/07-nfr/requirements.md": "requirements\n",
     "gate-checker/dist/gate-check.mjs": "// dist\n",
     "gate-checker/rules/stage-3.json": "{}\n",
     "gate-checker/src/run.ts": "// src\n",
@@ -406,6 +410,12 @@ const BY_TYPE: Record<RepoType, string[]> = {
     ".claude/skills/ccsdd-inputs/SKILL.md",
     ".claude/skills/ccsdd-issues/SKILL.md",
   ],
+  infra: [
+    ".ccsdd/templates/infra/07-nfr/requirements.md",
+    ".claude/agents/infra-designer.md",
+    ".claude/skills/ccsdd-inputs/SKILL.md",
+    ".claude/skills/ccsdd-nfr/SKILL.md",
+  ],
 };
 
 describe("種類ごとの配布物（偽の core）", () => {
@@ -437,12 +447,12 @@ describe("種類ごとの配布物（偽の core）", () => {
     },
   );
 
-  it("段階 7 以降だけの skill はどの種類にも配らない", () => {
+  it("段階 7 の skill は infra だけに配り、種類の決まっていない段階（8 以降）だけの skill はどの種類にも配らない", () => {
     const core = fakeCore();
     for (const type of TYPES) {
-      expect(listSources(core, "HEAD", type).some((s) => s.source.includes("ccsdd-infra"))).toBe(
-        false,
-      );
+      const sources = listSources(core, "HEAD", type).map((s) => s.source);
+      expect(sources.some((s) => s.includes("ccsdd-nfr"))).toBe(type === "infra");
+      expect(sources.some((s) => s.includes("ccsdd-later"))).toBe(false);
     }
   });
 
@@ -536,7 +546,7 @@ describe("種類を決める frontmatter の読み方", () => {
     expect(of("claude/agents/a.md")).toEqual(["fe"]);
     expect(of("claude/agents/b.md")).toEqual(["be", "fe"]);
     expect(of("claude/agents/c.md")).toEqual([]);
-    expect(of("claude/agents/d.md")).toEqual(["be", "fe", "spec"]);
+    expect(of("claude/agents/d.md")).toEqual(["be", "fe", "infra", "spec"]);
   });
 });
 

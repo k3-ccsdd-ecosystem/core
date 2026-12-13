@@ -1,5 +1,5 @@
-// core の配布物を、雛形の種類（spec / fe / be）ごとに対象リポジトリへコピーし、core.lock を書く（D5: コピー型 + lockfile、L90）。
-// 実行: scripts/sync-core.sh --target <リポジトリ> [--type spec|fe|be] [--ref <コミット|タグ>] [--force] [--dry-run | --check]
+// core の配布物を、雛形の種類（spec / fe / be / infra）ごとに対象リポジトリへコピーし、core.lock を書く（D5: コピー型 + lockfile、L90）。
+// 実行: scripts/sync-core.sh --target <リポジトリ> [--type spec|fe|be|infra] [--ref <コミット|タグ>] [--force] [--dry-run | --check]
 // Node.js 24 が型を外して直接実行する（依存なし）。
 
 import { execFileSync } from "node:child_process";
@@ -36,8 +36,8 @@ export const MAPPINGS: { from: string; to: string }[] = [
 
 export const LOCK_FILE = "core.lock";
 
-/** 雛形の種類。配布物を分ける単位（L90） */
-export const TYPES = ["spec", "fe", "be"] as const;
+/** 雛形の種類。配布物を分ける単位（L90、L282） */
+export const TYPES = ["spec", "fe", "be", "infra"] as const;
 export type RepoType = (typeof TYPES)[number];
 
 export function isRepoType(value: unknown): value is RepoType {
@@ -52,6 +52,7 @@ export const STAGE_TYPES: Readonly<Record<string, RepoType>> = {
   "4": "be",
   "5": "be",
   "6": "fe",
+  "7": "infra",
 };
 
 /** 段階に依らず全種類に配る skill と subagent（L90） */
@@ -604,12 +605,12 @@ export function checkTarget(targetDir: string, expectedType?: string): CheckResu
   return { lock, type, problems };
 }
 
-const USAGE = `使い方: sync-core.sh --target <リポジトリ> [--type spec|fe|be] [--ref <コミット|タグ>] [--force] [--dry-run | --check]
+const USAGE = `使い方: sync-core.sh --target <リポジトリ> [--type spec|fe|be|infra] [--ref <コミット|タグ>] [--force] [--dry-run | --check]
 
 core の配布物を、雛形の種類（--type）に応じて対象リポジトリへコピーし、core.lock（種類、core のコミット、コピーしたファイルと hash）を書く。
   全種類: claude/rules/、reviewer、ccsdd-gate、templates/common/、gate-checker の dist/ と rules/、docs の工程定義書と gate-checker リファレンス、run-stage.sh
   種類ごと: その種類の段階の skill（SKILL.md の metadata.ccsdd-stage）と subagent、templates/<種類>/、
-            settings（spec は claude/settings.json、fe・be は claude/settings.<種類>.json を .claude/settings.json に）
+            settings（spec は claude/settings.json、fe・be・infra は claude/settings.<種類>.json を .claude/settings.json に）
   輸入物: vendored/<種類>/skills/<skill 名>/ を .claude/skills/<skill 名>/ に（vendored/common/ は全種類）。
           skill 名が claude/skills/ の skill 名と重なれば誤り（終了コード 2）
 --type は初回（core.lock が無いとき）に必須。2 回目からは省略でき、core.lock の type を使う（type の無い core.lock は spec）。

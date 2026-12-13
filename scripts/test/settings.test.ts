@@ -1,4 +1,4 @@
-// 雛形の種類ごとの settings（claude/settings.json は spec、claude/settings.<種類>.json は fe・be）の allow / deny の意図を確かめる。
+// 雛形の種類ごとの settings（claude/settings.json は spec、claude/settings.<種類>.json は fe・be・infra）の allow / deny の意図を確かめる。
 // 一致の判定は公式ドキュメント（code.claude.com/docs/en/permissions の Wildcard patterns）の規則を写したもので、
 // Claude Code そのものの判定ではない。Claude Code での挙動は、配布先で claude -p を使って確かめる。
 
@@ -19,10 +19,11 @@ const SETTINGS = {
   spec: load("settings.json"),
   fe: load("settings.fe.json"),
   be: load("settings.be.json"),
+  infra: load("settings.infra.json"),
 };
 const settings = SETTINGS.spec;
 
-/** fe・be の settings が spec（共通の allow と deny）に足すもの（L95） */
+/** fe・be・infra の settings が spec（共通の allow と deny）に足すもの（L95、L282） */
 const ISSUE_ALLOW = ["Bash(gh label list *)", "Bash(gh label create *)", "Bash(gh issue reopen *)"];
 const EXTRA_ALLOW = {
   fe: [
@@ -34,6 +35,8 @@ const EXTRA_ALLOW = {
     "Bash(gh api user --jq .login)",
   ],
   be: [...ISSUE_ALLOW, "Bash(npm run build *)", "Bash(npm run contract *)"],
+  // spec・be と同じく判定者の GitHub アカウントの参照を許可しない（判定の skill は得られなければ尋ねる）。段階 7 に実装の Issue は無く、ラベルと Issue の再開も要らない（L282）
+  infra: [],
 };
 /** fe・be に共通の Edit の deny: 構成規約、依存とビルド・試験の設定、入力の取り出し先 */
 const CONFIG_DENY = [
@@ -57,6 +60,8 @@ const EXTRA_DENY = {
     "Edit(src/mock/**)",
   ],
   be: [...CONFIG_DENY, "Edit(scripts/**)", "Edit(test/contract.ts)", "Edit(test/fixtures/**)"],
+  // 構成規約と入力の取り出し先（L282）。依存とビルド・試験の設定は infra に無い
+  infra: ["Edit(CLAUDE.md)", "Edit(.ccsdd/inputs/**)"],
 };
 
 /** Bash(<pattern>) の一致: * は任意の文字列。末尾の「 *」が唯一の * なら、引数なしのコマンドにも一致する */
@@ -206,7 +211,7 @@ describe("settings.json の Bash の規則", () => {
 });
 
 describe("雛形の種類ごとの settings（L95）", () => {
-  it.each(["fe", "be"] as const)(
+  it.each(["fe", "be", "infra"] as const)(
     "%s は spec の allow と deny に、その種類の分だけを足したもの",
     (type) => {
       const { allow, deny } = SETTINGS[type].permissions;
@@ -217,17 +222,20 @@ describe("雛形の種類ごとの settings（L95）", () => {
     },
   );
 
-  it.each(["spec", "fe", "be"] as const)("%s: 共通の deny が allow の追加で崩れない", (type) => {
-    const s = SETTINGS[type];
-    for (const cmd of [
-      "gh pr merge 1",
-      "git push -f origin stage-3",
-      "git push origin --delete issue-7",
-      "gh api -X DELETE repos/a/b",
-    ]) {
-      expect(deniedIn(s, cmd)).toBe(true);
-    }
-  });
+  it.each(["spec", "fe", "be", "infra"] as const)(
+    "%s: 共通の deny が allow の追加で崩れない",
+    (type) => {
+      const s = SETTINGS[type];
+      for (const cmd of [
+        "gh pr merge 1",
+        "git push -f origin stage-3",
+        "git push origin --delete issue-7",
+        "gh api -X DELETE repos/a/b",
+      ]) {
+        expect(deniedIn(s, cmd)).toBe(true);
+      }
+    },
+  );
 
   it.each([
     ["fe", "gh label list --search stage-3"],
@@ -267,6 +275,18 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ],
     ["be", "git pull --ff-only origin stage-5"],
     ["be", "git push -u origin issue-7"],
+    // 7-2 の固定先の読み方と、7-4 の入力の取り出しと判定者の既定（L282）
+    [
+      "infra",
+      "git fetch https://github.com/k3-ccsdd-ecosystem/todo-fe.git 0123456789abcdef0123456789abcdef01234567",
+    ],
+    ["infra", "git show 0123456789abcdef0123456789abcdef01234567:docs/06-integration/inputs.md"],
+    [
+      "infra",
+      "node .ccsdd/gate-checker/dist/gate-check.mjs --stage 7 --export-inputs .ccsdd/inputs",
+    ],
+    ["infra", "gh pr list --state merged --search 0123456"],
+    ["infra", "git push -u origin stage-7"],
   ] as const)("%s の allow かつ deny でない: %s", (type, cmd) => {
     expect(deniedIn(SETTINGS[type], cmd)).toBe(false);
     expect(allowedIn(SETTINGS[type], cmd)).toBe(true);
@@ -286,11 +306,17 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["fe", "gh api repos/a/b"],
     ["be", "gh api user --jq .login"],
     ["spec", "gh api user --jq .login"],
+    ["infra", "gh api user --jq .login"],
+    ["infra", "gh api repos/a/b"],
+    // 段階 7 に実装の Issue とコードは無い
+    ["infra", "gh label create stage-7"],
+    ["infra", "gh issue reopen 1"],
+    ["infra", "npm run build"],
   ] as const)("%s の allow に無い: %s", (type, cmd) => {
     expect(allowedIn(SETTINGS[type], cmd)).toBe(false);
   });
 
-  it.each(["spec", "fe", "be"] as const)(
+  it.each(["spec", "fe", "be", "infra"] as const)(
     "%s: 依存の導入（npm ci、npm install）を許可しない",
     (type) => {
       for (const cmd of ["npm ci", "npm install", "npm install left-pad", "npm i left-pad"]) {
@@ -299,8 +325,8 @@ describe("雛形の種類ごとの settings（L95）", () => {
     },
   );
 
-  it.each(["fe", "be"] as const)(
-    "%s: Edit の deny に、構成規約・依存とビルド・試験の設定・入力の取り出し先と、共通の配布物の保護がある",
+  it.each(["fe", "be", "infra"] as const)(
+    "%s: Edit の deny に、構成規約・入力の取り出し先（fe・be は依存とビルド・試験の設定も）と、共通の配布物の保護がある",
     (type) => {
       const { allow, deny } = SETTINGS[type].permissions;
       for (const rule of EXTRA_DENY[type]) expect(deny).toContain(rule);
@@ -328,6 +354,13 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["be", "test/contract.ts", true],
     ["be", "test/fixtures/openapi.yaml", true],
     ["be", "tsconfig.build.json", true],
+    ["infra", "CLAUDE.md", true],
+    ["infra", ".ccsdd/inputs/07/todo-fe/docs/06-integration/inputs.md", true],
+    ["infra", ".ccsdd/templates/infra/07-nfr/requirements.md", true],
+    // 段階 7 の成果物と判定記録は編集できる
+    ["infra", "docs/07-nfr/requirements.md", false],
+    ["infra", "docs/07-nfr/inputs.md", false],
+    ["infra", "gates/gate-7.md", false],
     // 実装ループと試験の小項目が書くファイルは編集できる
     ["fe", "src/screens/SCR-1.tsx", false],
     ["fe", "src/screens/SCR-1.test.tsx", false],
@@ -345,7 +378,7 @@ describe("雛形の種類ごとの settings（L95）", () => {
 });
 
 describe("指示ファイルの範囲（L108）", () => {
-  it.each(["spec", "fe", "be"] as const)(
+  it.each(["spec", "fe", "be", "infra"] as const)(
     "%s: 上位のディレクトリの .claude/CLAUDE.md（ホームの下のリポジトリでの ~/.claude/CLAUDE.md）を除き、auto memory を止める",
     (type) => {
       expect(SETTINGS[type].claudeMdExcludes).toEqual(["**/.claude/CLAUDE.md"]);
@@ -368,7 +401,7 @@ describe("指示ファイルの範囲（L108）", () => {
     expect(re.test("C:/Users/u/repos/todo-fe/.claude/rules/commands.md")).toBe(false);
   });
 
-  it.each(["spec", "fe", "be"] as const)(
+  it.each(["spec", "fe", "be", "infra"] as const)(
     "%s: 自リポジトリの名前を gh repo view --json で読める（ほかの gh repo の操作は許可しない）",
     (type) => {
       const s = SETTINGS[type];

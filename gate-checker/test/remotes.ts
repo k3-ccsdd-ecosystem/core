@@ -22,6 +22,8 @@ export const MARKERS = {
   spec: "1".repeat(40),
   fe: "3".repeat(40),
   be: "4".repeat(40),
+  /** fe の GATE-6 の時点（段階 7 の入力記録が固定する） */
+  fe6: "6".repeat(40),
 } as const;
 
 export const REPOS = {
@@ -37,7 +39,9 @@ export interface Remotes {
   spec: string;
   fe: string;
   be: string;
-  /** 3 つのコミットを取得済みの .git（製品リポジトリの試験で複製して、取得を省く） */
+  /** fe の GATE-6 の時点のコミット（main の子。ブランチ gate-6 に置き、main は進めない） */
+  fe6: string;
+  /** 4 つのコミットを取得済みの .git（製品リポジトリの試験で複製して、取得を省く） */
   seed: string;
 }
 
@@ -128,17 +132,25 @@ export function createRemotes(): Remotes {
   gitInit(beDir);
   const be = commitAll(beDir, "be: GATE-5");
 
+  // fe の GATE-6 の時点: 段階 6 の成果物と判定記録を足したコミット
+  gitIn(feDir, ["checkout", "-q", "-b", "gate-6"]);
+  cpSync(join(FIXTURES_DIR, "todo-fe-pass"), feDir, { recursive: true });
+  substitute(feDir, { spec, be });
+  const fe6 = commitAll(feDir, "fe: GATE-6");
+  gitIn(feDir, ["checkout", "-q", "main"]);
+
   const seed = join(base, "seed");
   mkdirSync(seed);
   gitInit(seed);
   for (const [name, commit] of [
     [REPOS.spec, spec],
     [REPOS.fe, fe],
+    [REPOS.fe, fe6],
     [REPOS.be, be],
   ] as const) {
     gitIn(seed, ["fetch", "-q", "--no-tags", repo(name), commit]);
   }
-  return { base: `${base.replace(/\\/g, "/")}/`, spec, fe, be, seed: join(seed, ".git") };
+  return { base: `${base.replace(/\\/g, "/")}/`, spec, fe, be, fe6, seed: join(seed, ".git") };
 }
 
 /** 固定先のリポジトリのディレクトリ */
@@ -165,7 +177,7 @@ export function useRemotes(remotes: Remotes): () => void {
  */
 export function productRoot(fixture: string, remotes: Remotes, fetched = true): string {
   const dir = copyFixture(fixture);
-  substitute(dir, { spec: remotes.spec, fe: remotes.fe, be: remotes.be });
+  substitute(dir, { spec: remotes.spec, fe: remotes.fe, be: remotes.be, fe6: remotes.fe6 });
   if (fetched) cpSync(remotes.seed, join(dir, ".git"), { recursive: true });
   else gitInit(dir);
   return dir;

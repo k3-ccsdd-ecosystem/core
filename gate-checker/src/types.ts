@@ -47,6 +47,10 @@ export interface TableRule {
   patterns?: Record<string, string[]>;
   /** 表を置かず、節の本文をこれらの語のどれかで始めてもよい（例: 「該当なし」） */
   none?: string[];
+  /** none と同じく表を置かない節の本文の始まりの語。--subitem では受け付け、判定では不合格にする（例: 「未決定」） */
+  pending?: string[];
+  /** 列ごとに、値が EARS の型（docs/reference/process/gates.md の「EARS の型」）に合うこと */
+  ears?: string[];
   /** 判定でだけ行い、--subitem では行わない */
   gateOnly?: boolean;
   /** 列 key.column の値が key.equals の行で、列 column の値を検査する（行の欠けは coverage が報告する） */

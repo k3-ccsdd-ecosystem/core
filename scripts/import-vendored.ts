@@ -2,7 +2,7 @@
 // core の vendored/<種類>/skills/<skill 名>/ へ無改変で写し、輸入の記録 vendored/vendored.lock を書く（L175〜L177）。
 // --check は、vendored/ の下のファイルを輸入の記録と照合する（L176。core の CI が実行する）。
 // 実行: node scripts/import-vendored.ts --from <skills-vendored のクローン> --ref <コミット> --skill <skill 名> \
-//         --type common|spec|fe|be --license <SPDX の識別子>
+//         --type common|spec|fe|be|infra --license <SPDX の識別子>
 //       node scripts/import-vendored.ts --check
 // 終了コード: 0 = 成功・合格、1 = 照合の不一致、2 = 引数・入力の誤り。
 
@@ -25,7 +25,7 @@ export const VENDORED_LOCK = "vendored/vendored.lock";
 /** skills-vendored の lockfile と、skills の CLI が skill を置くディレクトリ */
 export const SKILLS_LOCK = "skills-lock.json";
 export const SKILLS_DIR = ".agents/skills";
-/** 輸入物の種類: common は全種類、spec・fe・be はその種類（L175） */
+/** 輸入物の種類: common は全種類、spec・fe・be・infra はその種類（L175） */
 export const VENDORED_TYPES = ["common", ...TYPES] as const;
 export type VendoredType = (typeof VENDORED_TYPES)[number];
 
@@ -345,13 +345,13 @@ export function checkVendored(coreRoot: string): { lock: VendoredLock; problems:
 }
 
 const USAGE = `使い方:
-  node scripts/import-vendored.ts --from <skills-vendored のクローン> --ref <コミット> --skill <skill 名> --type common|spec|fe|be --license <SPDX の識別子>
+  node scripts/import-vendored.ts --from <skills-vendored のクローン> --ref <コミット> --skill <skill 名> --type common|spec|fe|be|infra --license <SPDX の識別子>
   node scripts/import-vendored.ts --check
 
 取り込み: skills-vendored のクローンの --ref の時点の git の内容（作業ツリーではない）から、
 ${SKILLS_DIR}/<skill 名>/ を core の ${VENDORED_DIR}/<種類>/skills/<skill 名>/ へ無改変で写し、
 ${VENDORED_LOCK} に skill 名、種類、skills-vendored の URL とコミット、上流（${SKILLS_LOCK} の記録）、ライセンス、
-ファイルごとの hash を書く。種類 common は全種類、spec・fe・be はその種類の雛形に配る（sync-core）。
+ファイルごとの hash を書く。種類 common は全種類、spec・fe・be・infra はその種類の雛形に配る（sync-core）。
 ライセンスの写し（LICENSE など）の無い skill、core の claude/skills/ と名前が重なる skill は取り込まない（終了コード 2）。
 --check: ${VENDORED_DIR}/ の下のファイルを ${VENDORED_LOCK} と照合し、hash の違い、記録のファイルが無い、記録に無いファイルを報告する
 （不一致なら終了コード 1）。`;

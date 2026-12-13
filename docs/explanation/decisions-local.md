@@ -366,9 +366,9 @@ how-to の机上の読み通し（#76）で、進め方が決まっていなか�
 - 変える
   - skill と rule: `claude/skills/ccsdd-inputs/SKILL.md`（7-2。段階と小項目の宣言、固定するコミットの決め方）、`claude/skills/ccsdd-gate/SKILL.md`（7-4）、`claude/rules/git-issue-pr.md`・`documents.md`・`commands.md`、`claude/agents/reviewer.md`（節の名前「段階 3〜7 に共通の検査」と段階 7 の作業ブランチ）
   - テンプレート: `templates/common/inputs.md`（7-2 の書くこと）
-  - gate-checker: `gate-checker/src/types.ts`・`artifacts.ts`（`tables[].ears`）、全制約の対応に要るなら `scopes.ts`、`gate-checker/test/templates.test.ts` ほかの試験、`gate-checker/dist/`
+  - gate-checker: `gate-checker/src/types.ts`・`artifacts.ts`（`tables[].ears`。判定でだけ不合格にする「未決定」は `tables[].pending`）と `ears.ts`（全制約の対応は既存の `scopes` の `where` で表し、`scopes.ts` は変えない）、`gate-checker/test/templates.test.ts` ほかの試験、`gate-checker/dist/`
   - スクリプト: `scripts/sync-core.ts`（種類 `infra`、段階 7 の振り分け、`templates/infra/`、settings）、`scripts/test/sync-core.test.ts`・`run-stage.test.ts`（入口の表の行）・`settings.test.ts`
-  - 文書: 段階 7 の文書の skill 列の「（実装前）」を消す。機能仕様書の F1-7 の入口の表に 7-3 の行、F5-1。sync-core リファレンス、gate-checker リファレンス（`tables[].ears`）、`docs/how-to/maintain.md` と F5-6・F8-2 の雛形の数、`docs/README.md`（TI の決定記録）、`docs/reference/ecosystem/assets.yaml`（足したファイル）、`.github/workflows/ci.yml`（対応表の検査に template-infra を渡す）
+  - 文書: 段階 7 の文書の skill 列の「（実装前）」を消す。機能仕様書の F1-7 の入口の表に 7-3 の行、F5-1。sync-core リファレンス、gate-checker リファレンス（`tables[].ears`）、`docs/how-to/maintain.md`（CI の部品の更新）と F5-6 の雛形の数、`docs/README.md`（TI の決定記録）、`docs/reference/ecosystem/assets.yaml`（足したファイル）、`.github/workflows/ci.yml`（対応表の検査に template-infra を渡す。template-infra の資材をそろえた後の PR で、F8-2 と `docs/how-to/maintain.md` の「core の変更」「対応表の検査」の雛形の数、対応表の template-infra の資材と合わせて行う）
 
 実装で変える・足すファイル（template-infra）: `CLAUDE.md`、`README.md`、`.github/workflows/ci.yml`・`pr-body.yml`・`close-issues.yml`、`.github/rulesets/main.json`・`stage.json`、`.gitignore`、`.gitattributes`、`docs/07-nfr/.gitkeep`、`gates/.gitkeep`、`docs/decisions-local.md`、`LICENSE`、core の配布物（`.ccsdd/`、`.claude/`、`core.lock`。`sync-core.sh --type infra`）
 

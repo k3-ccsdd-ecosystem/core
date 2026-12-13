@@ -202,6 +202,17 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
 - `openapi[]` の項目: `path`、`idKind`（操作の `x-ccsdd-id` の ID の種類。全操作にちょうど 1 つ）、`refKinds`（`x-ccsdd-refs` に 1 つ以上要る ID の種類）、`requiredResponses`（全操作の `responses` に要るステータス。例: `"500"`）。`x-ccsdd-id` を定義、`x-ccsdd-refs` を参照として読み、操作が定義の範囲になる（`consistency[]` で使う）
 - `gateOnly` を付けられるのは、`artifacts[]`、`tables[]`、`fields[]`、`coverage[]`、`consistency[]`
 
+### 段階 7 で足したキー
+
+[gates.md](../process/gates.md) の「段階 7 の完了条件」を、宣言で表すためのキー。
+
+| キー | 内容 |
+|---|---|
+| `tables[].ears` | 列ごとに、値が EARS の型（gates.md の「EARS の型」）に合うこと。合わない値は `table.cell.ears`（エラー）で、合わない理由を添える。空欄と記入欄の残りは、この検査では報告しない |
+| `tables[].pending` | `none` と同じく、表を置かず節の本文をこれらの語のどれかで始めてよい。`--subitem` では受け付け、判定では `table.pending`（エラー）にする（例: 非機能要件書の「未決定」） |
+
+- 表を置かない節の判定でだけの不合格を `pending` で表すのは、`gateOnly` の表の規則が表の無い節を検査しない（表の欠落は通常の検査が報告する）ため。`perSubsection` と合わせると、`none` と `pending` は直下の各節で見る
+
 ### 規則を変えるとき
 
 1. [gates.md](../process/gates.md) の完了条件を、設計 PR で直す

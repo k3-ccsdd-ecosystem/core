@@ -91,6 +91,7 @@ functions:
       - claude/settings.json # claudeMdExcludes、autoMemoryEnabled（L108）
       - claude/settings.fe.json
       - claude/settings.be.json
+      - claude/settings.infra.json
   F1-2:
     core:
       - claude/skills/ccsdd-planning/SKILL.md
@@ -104,6 +105,7 @@ functions:
       - claude/agents/api-designer.md
       - claude/agents/be-developer.md
       - claude/agents/fe-developer.md
+      - claude/agents/infra-designer.md
       - claude/skills/ccsdd-inputs/SKILL.md
       - claude/skills/ccsdd-ui-mock/SKILL.md
       - claude/skills/ccsdd-issues/SKILL.md
@@ -111,6 +113,7 @@ functions:
       - claude/skills/ccsdd-api-contract/SKILL.md
       - claude/skills/ccsdd-backend/SKILL.md
       - claude/skills/ccsdd-integration/SKILL.md
+      - claude/skills/ccsdd-nfr/SKILL.md
       - claude/rules/delegation.md
   F1-3:
     core:
@@ -126,6 +129,7 @@ functions:
       - claude/skills/ccsdd-api-contract/SKILL.md
       - claude/skills/ccsdd-backend/SKILL.md
       - claude/skills/ccsdd-integration/SKILL.md # ブランチを渡した起動（L223、L224）
+      - claude/skills/ccsdd-nfr/SKILL.md
       - claude/rules/git-issue-pr.md # 段階 3 のブランチでの 6-4 の例外（L224）
   F1-4:
     core:
@@ -133,7 +137,7 @@ functions:
       - claude/skills/ccsdd-inputs/SKILL.md
       - claude/skills/ccsdd-backend/SKILL.md # GATE-4 の確認
       - claude/rules/commands.md
-      - claude/rules/git-issue-pr.md # 段階 3〜6 の作業ブランチ（段階の開始）
+      - claude/rules/git-issue-pr.md # 段階 3〜7 の作業ブランチ（段階の開始）
   F1-5:
     core:
       - claude/settings.fe.json # gh label list / create の allow
@@ -190,6 +194,7 @@ functions:
       - claude/skills/ccsdd-planning/SKILL.md # 1-2 の「着想を伝える」（L198）
       - claude/skills/ccsdd-constraints/SKILL.md # 1-6 の「外部条件を伝える」（L198）
       - claude/skills/ccsdd-ui-mock/SKILL.md # 3-3 の「要件を伝える」「デザインを選ぶ」、3-8 の「結果を伝える」
+      - claude/skills/ccsdd-nfr/SKILL.md # 7-3 の「要件を伝える」（L280）
       - claude/skills/ccsdd-gate/SKILL.md # 判定の小項目の「判定を伝える」（L194）
       - templates/fe/03-ui/evaluation.md # 結果の渡し方（対話の始め方）
       - templates/fe/03-ui/design.md # 案の見方と選び方（対話の始め方）
@@ -204,8 +209,10 @@ functions:
       - templates/spec/
       - templates/fe/
       - templates/be/
+      - templates/infra/
       - claude/rules/documents.md
-      - gate-checker/src/artifacts.ts # 表の出所の ID の代わりの値（kindsOrValues）
+      - gate-checker/src/artifacts.ts # 表の出所の ID の代わりの値（kindsOrValues）、EARS の型の列（ears）、判定でだけ不合格にする表を置かない節（pending。L277、L278）
+      - gate-checker/src/ears.ts # 要件の文の EARS の型（L278）
       - gate-checker/src/markdown.ts
       - gate-checker/src/json.ts # JSON の成果物（モックデータ）
       - gate-checker/src/openapi.ts # OpenAPI の成果物
@@ -225,9 +232,11 @@ functions:
       - claude/skills/ccsdd-api-contract/SKILL.md
       - claude/skills/ccsdd-backend/SKILL.md
       - claude/skills/ccsdd-integration/SKILL.md
+      - claude/skills/ccsdd-nfr/SKILL.md
       - templates/spec/
       - templates/fe/
       - templates/be/
+      - templates/infra/
   F2-3:
     core:
       - claude/rules/ids.md
@@ -244,6 +253,7 @@ functions:
       - scripts/sync-core.ts # --check で .ccsdd/inputs/ を除く
       - claude/settings.fe.json # Edit(.ccsdd/inputs/**) の deny
       - claude/settings.be.json # Edit(.ccsdd/inputs/**) の deny
+      - claude/settings.infra.json # Edit(.ccsdd/inputs/**) の deny
       - claude/rules/commands.md # 固定先の読み方
       - claude/rules/documents.md # 参照元の（入力）
       - gate-checker/src/inputs.ts # 入力記録の検査、固定先の取得、更新の検知、取り出し
@@ -290,6 +300,7 @@ functions:
       - claude/skills/ccsdd-api-contract/SKILL.md
       - claude/skills/ccsdd-backend/SKILL.md
       - claude/skills/ccsdd-integration/SKILL.md
+      - claude/skills/ccsdd-nfr/SKILL.md
   F3-3:
     core:
       - claude/skills/ccsdd-gate/SKILL.md # 構成規約と段階のコードの受け渡し
@@ -313,6 +324,7 @@ functions:
       - claude/settings.json # gh pr merge の deny
       - claude/settings.fe.json # gh pr merge の deny
       - claude/settings.be.json # gh pr merge の deny
+      - claude/settings.infra.json # gh pr merge の deny
     template-spec:
       - .github/workflows/ci.yml # job gate-check
       - .github/rulesets/main.json # required_status_checks
@@ -337,6 +349,7 @@ functions:
       - claude/settings.json # permissions.allow
       - claude/settings.fe.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、e2e、generate:api、認証済みの GitHub アカウントの参照）
       - claude/settings.be.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、contract）
+      - claude/settings.infra.json # permissions.allow（spec と同じ）
       - claude/rules/commands.md
       - scripts/run-stage.sh # --setting-sources project --settings
   F4-2:
@@ -344,6 +357,7 @@ functions:
       - claude/settings.json # permissions.deny（Bash）
       - claude/settings.fe.json # permissions.deny（Bash）
       - claude/settings.be.json # permissions.deny（Bash）
+      - claude/settings.infra.json # permissions.deny（Bash）
       - claude/rules/security.md
       - claude/rules/git-issue-pr.md
     template-spec:
@@ -360,6 +374,7 @@ functions:
       - claude/settings.json # permissions.deny（Read）
       - claude/settings.fe.json # permissions.deny（Read）
       - claude/settings.be.json # permissions.deny（Read）
+      - claude/settings.infra.json # permissions.deny（Read）
       - claude/rules/security.md
       - docs/how-to/maintain.md # 「リポジトリの設定の適用」の secret scanning と push protection の有効化（L234）
     skills-vendored:
@@ -380,6 +395,7 @@ functions:
       - claude/settings.json # permissions.deny（Edit）
       - claude/settings.fe.json # permissions.deny（Edit）。構成規約、依存とビルド・試験の設定、検査のコマンド（scripts/）、試験の基盤（src/test/）、API の型の生成物（src/api/schema.d.ts）、.ccsdd/inputs/、雛形の部品（src/mock/）も
       - claude/settings.be.json # permissions.deny（Edit）。構成規約、依存とビルド・試験の設定、検査のコマンド（scripts/）、試験の基盤（test/contract.ts、test/fixtures/）、.ccsdd/inputs/ も
+      - claude/settings.infra.json # permissions.deny（Edit）。構成規約、.ccsdd/inputs/ も（L282）
       - claude/rules/security.md # 完了条件・テンプレート・CI は Issue、.claude/ の設定は報告（L143）
       - claude/rules/commands.md # 依存の導入とビルド・試験の設定の変更はしない。依存の不足は報告（L143）
       - claude/rules/git-issue-pr.md # Issue の範囲の外（依存とビルド・試験の設定、CI）は変えずに報告（L143）
