@@ -13,7 +13,7 @@ description: エコシステムの設計文書（docs/README.md、docs/explanati
 
 - 引数: `$ARGUMENTS`。設計 PR の番号、コミットの範囲（`<base>..<head>`）、文書のパスのどれか。無ければ `origin/main` の設計文書の全体を対象にする
 - 観点と重さ: `docs/reference/ecosystem/functions.md` の F8-3 を最初に読む
-- 書き方の正: `docs/README.md`（文書の一覧と扱い）、`claude/rules/language.md`、`docs/explanation/decisions-local.md` の「設計文書」の節
+- 書き方の正: `docs/README.md`（文書の種類と書き方の決まり）、`claude/rules/language.md`、`docs/explanation/decisions-local.md` の「設計文書」の節
 
 ## 手順
 

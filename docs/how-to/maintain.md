@@ -1,0 +1,178 @@
+# core の保守
+
+core の保守者が、core を変更し、検査し、配り、輸入物を取り込み、リポジトリを設定し、文書に指摘と変更を反映する手順。
+
+結論: 振る舞いを変える変更は、設計文書の差分を先にレビューしてマージし、その後で資材を直す（D28）。配布と輸入物の取り込みは core のクローンで人が実行し、照合のコマンドで不一致が 0 件であることを確かめる。
+
+この文書の構成（操作ごとに、前提 → 手順 → 確かめ方）:
+
+1. core の変更
+2. 対応表の検査
+3. 配布
+4. 輸入物の取り込み
+5. リポジトリの設定の適用
+6. 文書に指摘と変更を反映する
+
+読む順: 変更するときは 1 を読み、手順の中で要る操作（2〜6）へ進む。ほかの操作は単独で読める。
+
+## 1. core の変更
+
+前提:
+
+- 振る舞いを変える変更は、変更要求、設計 PR、実装 PR の順に進める（D28）
+- core のクローンで `npm ci` を実行してある
+
+手順:
+
+| 手順 | 置き場所 | 差分 | マージの条件 |
+|---|---|---|---|
+| 1. 変更要求 | 変える資材のリポジトリの Issue（設計文書を変えるものは core） | — | — |
+| 2. 設計 PR | core（決定記録の D は管理リポジトリ、T・TF・TB は雛形） | 全体構成書、工程定義書、機能仕様書、決定記録 | 人が承認してマージする |
+| 3. 実装 PR | 資材のあるリポジトリ | 資材と、機能と資材の対応表 | CI が対応表を検査する（「対応表の検査」） |
+
+- 改善提案の受け口は、管理リポジトリの Issue（ラベル `backlog`。D17）。人が選んだ提案を、手順 1 の変更要求の Issue にする
+- 設計 PR と実装 PR は、本文で変更要求の Issue を参照する
+- 振る舞いを変えない修正（全体構成書、工程定義書、機能仕様書、決定記録の記述が変わらない修正）は、手順 3 だけを行う
+- 機能を足す・消すとき
+  - 設計 PR: 機能仕様書の節を足す・消す
+  - 実装 PR: 機能一覧の行を、対応表と一緒に足す・消す。機能一覧と対応表の機能 ID の一致を CI が検査するため（L71）
+- 完了条件を変えるときは、設計 PR で gates.md を直し、実装 PR で gate-checker の規則とテンプレートを直す
+- 資材が core 以外のリポジトリ（例: template-spec）にあるときは、そのリポジトリに実装 PR を出し、マージの後で機能と資材の対応表の変更を core に PR で出す。core の CI が雛形の main と機能と資材の対応表を照らすため（L144）
+
+実装 PR で使うコマンド:
+
+```bash
+npm ci
+npm run lint        # Biome（lint と整形の検査。Markdown は対象外）
+npm run format      # Biome で整形する
+npm run typecheck   # tsc
+npm test            # Vitest（gate-checker と scripts）
+npm run build       # gate-checker/dist/gate-check.mjs を作り直す
+npm run gate-check -- --stage 2 --root gate-checker/test/fixtures/todo-pass --no-write
+npm run check-vendored      # 輸入物と輸入の記録を照合する
+npm run check-spec-assets   # 機能と資材の対応表を検査する（core だけ）
+npm run check-spec-assets -- --repo template-spec=../template-spec --repo template-fe=../template-fe --repo template-be=../template-be   # 雛形のクローンも照らす（CI と同じ）
+```
+
+- `gate-checker/src/` を変えたら `npm run build` を実行し、`dist/` も一緒にコミットする（CI が src から作り直したものとの一致を検査する）
+- 完了条件を変えるときは、先に設計 PR で [docs/reference/process/gates.md](../reference/process/gates.md) を直し、実装 PR で規則（`gate-checker/rules/`）、テンプレート（`templates/`）、フィクスチャ（`gate-checker/test/fixtures/`）を合わせて直す。規則のキーを足したら [docs/reference/tools/gate-checker.md](../reference/tools/gate-checker.md) も直す。テンプレートと完了条件のずれは `gate-checker/test/templates.test.ts` が検出する
+- 段階を足すときは、`gate-checker/rules/stage-<n>.json`、`templates/<リポジトリ>/`、`docs/reference/process/stages/stage-<n を 2 桁>.md`、`claude/skills/` をそろえる。skill の `metadata.ccsdd-stage` と、`scripts/sync-core.ts` の `STAGE_TYPES`（段階と雛形の種類の対応）で、配る種類が決まる
+- 資材（`claude/`、`templates/`、`scripts/`、`gate-checker/`、`.github/workflows/`、`.github/rulesets/`、`.claude/skills/`、`vendored/` の下のファイル）を足す・消す・移したら、[docs/reference/ecosystem/assets.yaml](../reference/ecosystem/assets.yaml) を合わせて直す。雛形の資材は、雛形の実装 PR をマージしてから core で直す（CI が雛形の main と照らす）
+- コミットメッセージは「`<type>: <要約>`」（type は docs / feat / fix / chore / test / ci）
+
+確かめ方:
+
+- PR は、CI（`lint / typecheck / test / build`）の合格を確かめてマージする。main は ruleset `main` で PR と CI の合格が要る（「リポジトリの設定の適用」）
+
+## 2. 対応表の検査
+
+前提:
+
+- core の CI が、PR ごとと main への push ごとに、core と 3 つの雛形の main を対応表と照らす。検査の内容は、機能仕様書の F8-2（機能と資材の対応の検査）にある
+
+手順:
+
+手元でも、core のクローンで同じ検査を行う。雛形も照らすときは、雛形のクローンを `--repo <リポジトリ名>=<クローンのパス>` で渡す。渡さない雛形は検査しない。
+
+```bash
+npm run check-spec-assets
+npm run check-spec-assets -- --repo template-spec=../template-spec --repo template-fe=../template-fe --repo template-be=../template-be
+```
+
+- 雛形で照らすのは、渡したクローンの追跡中のファイル。CI と同じ結果にするには、クローンを雛形の main の最新にしてから渡す
+
+確かめ方:
+
+- 最後の行が「不一致 0 件」を示し、終了コードが 0
+
+## 3. 配布
+
+前提:
+
+- 雛形（template-spec など）を作るとき、または製品リポジトリを core の新しい版に更新するときに、core のクローンで実行する。前提は Node.js 24 以上と git。
+
+手順:
+
+1. 配布スクリプトを実行する。コマンドとオプションは [sync-core リファレンス](../reference/ecosystem/sync-core.md) の「使い方」
+2. コピーした結果は対象リポジトリでコミットする
+3. 対象リポジトリで `git add` してから、`scripts/sync-core.sh --target <対象リポジトリ> --check` で照合する
+
+- ローカルの改変は core へ PR して取り込み、再配布する（D5）
+
+確かめ方:
+
+- 手順 3 の照合が「不一致 0 件」を示し、終了コードが 0
+
+## 4. 輸入物の取り込み
+
+前提:
+
+- 外部の skill を、[skills-vendored](https://github.com/k3-ccsdd-ecosystem/skills-vendored) を経て無改変で `vendored/` に取り込み、輸入の記録 `vendored/vendored.lock` を書く（機能仕様書の F5-5、L175〜L178）。前提は Node.js 24 以上と git、skills-vendored のクローン。
+
+手順:
+
+```bash
+node scripts/import-vendored.ts --from ../skills-vendored --ref <skills-vendored のコミット> --skill frontend-design --type fe --license Apache-2.0
+npm run check-vendored   # 輸入物と輸入の記録の照合だけ（CI と同じ）
+```
+
+1. skills-vendored で skill を取り込むか上流の更新を取り込み、PR でマージする（手順は skills-vendored の README）
+2. core でブランチを切り、skills-vendored の main のコミットを `--ref` に渡して取り込みスクリプトを実行する
+3. `vendored/` の差分（SKILL.md の変更）を読み、PR でマージする。`ccsdd-ui-mock`（3-3）と `ccsdd-implement`（3-7）が指定する指針の節が変わったら、その指定を同じ PR で直す
+4. 雛形と製品リポジトリへ配り直す（「配布」）
+
+- オプション、取り込まない skill、輸入の記録の中身は [import-vendored リファレンス](../reference/ecosystem/import-vendored.md)
+
+確かめ方:
+
+- `npm run check-vendored` が「不一致 0 件」を示し、終了コードが 0
+
+## 5. リポジトリの設定の適用
+
+前提:
+
+- core の main の ruleset と、secret scanning と push protection は、リポジトリの設定でファイルからは効かない。所有者（リポジトリの管理者）が、core のクローンのルートで 1 回だけ適用する（L233、L234）。
+
+手順:
+
+```bash
+gh api -X POST repos/k3-ccsdd-ecosystem/core/rulesets --input .github/rulesets/main.json
+gh api repos/k3-ccsdd-ecosystem/core/rulesets --jq '.[].name'   # main が出る
+gh api -X PATCH repos/k3-ccsdd-ecosystem/core -f 'security_and_analysis[secret_scanning][status]=enabled' -f 'security_and_analysis[secret_scanning_push_protection][status]=enabled' --jq '.security_and_analysis | [.secret_scanning.status, .secret_scanning_push_protection.status]'   # ["enabled","enabled"] が出る
+```
+
+- 設定の中身は、ruleset `main` が [機能仕様書](../reference/ecosystem/functions.md) の F6-2（ブランチの保護）、secret scanning と push protection が F4-3（秘密情報の保護）にある
+- 機能仕様書に無い中身: ruleset `main` の定義のファイルは `.github/rulesets/main.json`、必須のステータスチェックの名前は `lint / typecheck / test / build`
+- 必須のステータスチェックの名前は、CI（`.github/workflows/ci.yml`）の job の `name`。job の名前を変えるときは、`main.json` も直して適用し直す。直さないと、どの PR もマージできなくなる
+
+確かめ方:
+
+- 2 行目と 3 行目のコマンドが、行末の注釈の出力を出す
+
+## 6. 文書に指摘と変更を反映する
+
+前提:
+
+- 反映するものは、文書への指摘（文脈を持たないエージェントに手順の文書だけを渡す確かめ、人の確認、PoC の所見）か、機能を足す・変える・やめる変更
+- 置き場の基準は、リポジトリの間は管理リポジトリの構成の設計（`doc-structure.md`）のリポジトリごとの役割分担の表、core の `docs/` の中は [索引](../README.md) の「文書の種類」の表だけ
+
+手順:
+
+1. 指摘ごとに、反映の前に「種類、文書、節」を 1 行で決め、変更の PR の本文に書く。置き場は次の表で決める
+
+   | 指摘 | 置き場 |
+   |---|---|
+   | 手順の不足と分かりにくさ（次に何をするか、どのコマンドか、終わりの目印） | how-to の手順の表の該当の行 |
+   | 決まりと条件の不足（書く範囲、検査、止まる条件） | reference の該当の文書 |
+   | 理由の不足 | 決定記録 |
+   | 種類の表のどれにも当たらない | 文書を足さずに、索引の「文書の種類」の表を先に直す |
+
+2. 機能を足す・変える・やめる変更なら、機能仕様書と対応表を先に変える（「core の変更」の設計 PR と実装 PR）
+3. 手順 1 で決めた置き場に反映する。手順は how-to の手順の表の 1 か所に書き、同じ手順をほかの文書に書かずにリンクで渡す。新しい節やファイルに手順を足さない
+4. 複数の段階かリポジトリにまたがる手順は、段階ごとの how-to に分けずに `how-to/common.md` に通しの手順として置く
+5. 変更の PR を「core の変更」の手順で出す
+
+確かめ方:
+
+- PR の本文の「種類、文書、節」の行と、差分の文書と節が一致する
+- 反映した手順が、how-to の手順の表のほかに書かれていない
