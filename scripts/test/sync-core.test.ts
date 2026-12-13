@@ -372,7 +372,7 @@ const COMMON = [
   ".claude/skills/ext-common/LICENSE",
   ".claude/skills/ext-common/SKILL.md",
 ];
-/** 種類ごとに配る配布物（docs/explanation/overview.md の「雛形の種類ごとの配布物」） */
+/** 種類ごとに配る配布物（docs/reference/ecosystem/sync-core.md の「配布物」） */
 const BY_TYPE: Record<RepoType, string[]> = {
   spec: [
     ".ccsdd/templates/spec/02-ux/mvp.md",
