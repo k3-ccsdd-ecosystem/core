@@ -96,8 +96,9 @@ describe("core の対応表", () => {
     expect(covered).toContain("scripts/check-spec-assets.ts");
     expect(covered).toContain("claude/settings.json");
     expect(covered.some((f) => f.startsWith("gate-checker/test/"))).toBe(false);
-    // skills-vendored と雛形は --repo で渡していないので検査しない（CI は渡す）
+    // skills-vendored、actions、雛形は --repo で渡していないので検査しない（CI は渡す）
     expect(result.skipped).toEqual([
+      "actions",
       "skills-vendored",
       "template-be",
       "template-fe",

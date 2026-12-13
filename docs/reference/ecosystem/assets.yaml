@@ -3,11 +3,11 @@
 #
 # パスの書き方: リポジトリのルートからの相対パス。末尾が / ならそのディレクトリの下のすべて。* と ** は glob。
 # 1 つの資材が複数の機能に属してよい。
-# 検査（npm run check-spec-assets。CI は skills-vendored と 3 つの雛形の main を --repo で渡して実行する。L144、L256）:
+# 検査（npm run check-spec-assets。CI は skills-vendored と actions と 3 つの雛形の main を --repo で渡して実行する。L144、L256、L266）:
 #   - 機能 ID が functions.md の機能一覧と一致する
-#   - 対応表のパスが、そのリポジトリに存在する（skills-vendored と雛形は --repo で渡したものだけ）
+#   - 対応表のパスが、そのリポジトリに存在する（skills-vendored、actions、雛形は --repo で渡したものだけ）
 #   - coverage.<リポジトリ>.include の下のファイル（exclude を除く）が、いずれかの機能に属する
-#     core は追跡中と無視されていない未追跡のファイル、skills-vendored と雛形は追跡中のファイル
+#     core は追跡中と無視されていない未追跡のファイル、skills-vendored、actions、雛形は追跡中のファイル
 
 schemaVersion: 2
 
@@ -33,6 +33,12 @@ coverage:
     include:
       - "**"
     exclude: []
+  actions:
+    include:
+      - "**"
+    exclude:
+      - path: LICENSE
+        reason: actions のライセンス。機能を実現する資材ではない（L56、L265）
   template-spec:
     include:
       - "**"
@@ -176,6 +182,9 @@ functions:
       - .github/workflows/ci.yml # job code-check
       - .github/workflows/pr-body.yml # PR 本文の検査
       - .github/workflows/close-issues.yml # マージの後の Issue のクローズ
+    actions:
+      - pr-body/action.yml # PR 本文の検査の部品
+      - close-issues/action.yml # マージの後の Issue のクローズの部品
   F1-7:
     core:
       - claude/skills/ccsdd-planning/SKILL.md # 1-2 の「着想を伝える」（L198）
@@ -257,6 +266,8 @@ functions:
       - .github/workflows/pr-body.yml
     template-be:
       - .github/workflows/pr-body.yml
+    actions:
+      - pr-body/action.yml # 実装の PR の本文の検査の部品
 
   # F3 判定
   F3-1:
@@ -311,6 +322,9 @@ functions:
     template-be:
       - .github/workflows/ci.yml # job gate-check、stage-issues
       - .github/rulesets/main.json # required_status_checks
+    actions:
+      - gate-check/action.yml # PR ごとの成果物と判定記録の検査の部品
+      - stage-issues/action.yml # 段階の実装の Issue の完了の検査の部品
   F3-6:
     core:
       - gate-checker/src/run.ts # decisionsRequiringPass
@@ -350,6 +364,8 @@ functions:
       - docs/how-to/maintain.md # 「リポジトリの設定の適用」の secret scanning と push protection の有効化（L234）
     skills-vendored:
       - README.md # 「リポジトリの設定」の secret scanning と push protection の有効化（L234）
+    actions:
+      - README.md # 「リポジトリの設定」の secret scanning と push protection の有効化（L234、L268）
     template-spec:
       - .gitignore
       - README.md # 「製品リポジトリの作り方」の secret scanning と push protection の有効化（L234）
@@ -397,6 +413,8 @@ functions:
     template-be:
       - .github/workflows/ci.yml # job core-lock（--type be）
       - .github/rulesets/main.json # required_status_checks
+    actions:
+      - core-lock/action.yml # 配布物と core.lock の照合の部品
   F5-4:
     core:
       - scripts/sync-core.ts
@@ -411,6 +429,27 @@ functions:
       - skills-lock.json # 上流の出所（commit）と hash（computedHash）
       - .gitattributes # 改行を LF に揃える（computedHash の計算と一致させる）
       - README.md # 「輸入している skill」「skills の CLI の版と実行のしかた」「取り込みと追従の手順」
+  F5-6:
+    actions:
+      - core-lock/action.yml
+      - gate-check/action.yml
+      - stage-issues/action.yml
+      - pr-body/action.yml
+      - close-issues/action.yml
+      - scripts/check-actions.sh # 部品が composite action で、uses が 40 桁のコミット SHA であることの検査
+      - .github/workflows/ci.yml # job check-actions
+      - .gitattributes # 改行を LF に揃える
+      - README.md # 部品の一覧、呼び出し方、入力、版の上げ方、未実装の部品、このリポジトリの CI
+    template-spec:
+      - .github/workflows/ci.yml # 部品の呼び出しと版（SHA）
+    template-fe:
+      - .github/workflows/ci.yml # 部品の呼び出しと版（SHA）
+      - .github/workflows/pr-body.yml
+      - .github/workflows/close-issues.yml
+    template-be:
+      - .github/workflows/ci.yml # 部品の呼び出しと版（SHA）
+      - .github/workflows/pr-body.yml
+      - .github/workflows/close-issues.yml
 
   # F6 リポジトリの生成と保護
   F6-1:
@@ -447,6 +486,9 @@ functions:
     skills-vendored:
       - .github/rulesets/main.json # skills-vendored の main（削除と force push の禁止、PR の必須。L233）
       - README.md # 「リポジトリの設定」の ruleset の適用（L233）
+    actions:
+      - .github/rulesets/main.json # actions の main（削除と force push の禁止、PR の必須、必須ステータスチェック check-actions。L265）
+      - README.md # 「リポジトリの設定」の ruleset の適用（L268）
     template-spec:
       - .github/rulesets/main.json
       - .github/rulesets/stage.json

@@ -32,13 +32,20 @@ jobs:
       - name: 輸入物が輸入の記録と一致する
         # 検査の内容は docs/reference/ecosystem/functions.md の F5-5（輸入物の取り込み）。vendored/ の下の hash と過不足を照合する（L176）
         run: npm run check-vendored
-      # 対応表の検査に使う skills-vendored と雛形の main（L144、L256）。公開リポジトリのため認証情報を残さない
+      # 対応表の検査に使う skills-vendored と actions と雛形の main（L144、L256、L266）。公開リポジトリのため認証情報を残さない
       - name: skills-vendored の main を取得する
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: k3-ccsdd-ecosystem/skills-vendored
           ref: main
           path: skills-vendored
+          persist-credentials: false
+      - name: actions の main を取得する
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: k3-ccsdd-ecosystem/actions
+          ref: main
+          path: actions
           persist-credentials: false
       - name: template-spec の main を取得する
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,12 +68,13 @@ jobs:
           ref: main
           path: template-be
           persist-credentials: false
-      - name: 機能と資材の対応表が機能仕様書と core・skills-vendored・雛形のファイルに一致する
+      - name: 機能と資材の対応表が機能仕様書と core・skills-vendored・actions・雛形のファイルに一致する
         # 検査の内容は docs/reference/ecosystem/functions.md の F8-2（機能と資材の対応の検査）。
-        # skills-vendored か雛形の main に対応表に無いファイルがあれば不合格。そのリポジトリの実装 PR の後で、対応表を core に PR で直す
+        # skills-vendored、actions、雛形の main に対応表に無いファイルがあれば不合格。そのリポジトリの実装 PR の後で、対応表を core に PR で直す
         run: >-
           npm run check-spec-assets --
           --repo skills-vendored=../skills-vendored
+          --repo actions=../actions
           --repo template-spec=../template-spec
           --repo template-fe=../template-fe
           --repo template-be=../template-be
