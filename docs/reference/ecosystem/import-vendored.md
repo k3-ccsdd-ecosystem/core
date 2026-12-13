@@ -22,7 +22,7 @@ node scripts/import-vendored.ts --from <skills-vendored のクローン> --ref <
 node scripts/import-vendored.ts --check   # npm run check-vendored と同じ
 ```
 
-- 輸入物を手で変えない。改変が要るときは、上流を fork し、fork から skills-vendored に取り込む（L178）
+- 輸入物を手で変えない。改変が要るときは、上流を fork し、fork から skills-vendored に取り込む
 
 ## 2. 入力
 

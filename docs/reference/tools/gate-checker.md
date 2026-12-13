@@ -47,7 +47,7 @@ node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --root .
 - `--pr-body`、`--export-inputs`、`--record`、`--subitem` は同時に指定できない
 - `--pr-check` は `--base` が必須で、`--stage`、`--record`、`--subitem`、`--no-write`、`--export-inputs`、`--pr-body`、`--issue` と同時に指定できない。`--base`、`--branch`、`--main`、`--github` は `--pr-check` とだけ使う
 - `--subitem` では結果 JSON を書かない。各小項目の skill が自分の成果物を確かめるのに使う
-- `--record-state` は `--stage` と `--root` とだけ使う。`origin/main` と `HEAD` の `gates/gate-<n>.md` を比べ、`none`（どちらにも無い）、`merged`（`origin/main` にあり、`HEAD` と同じ）、`changed`（`HEAD` にあり、`origin/main` に無いか違う）、`removed`（`origin/main` にあり、`HEAD` に無い）のどれかを出す。取得はしない（L220）
+- `--record-state` は `--stage` と `--root` とだけ使う。`origin/main` と `HEAD` の `gates/gate-<n>.md` を比べ、`none`（どちらにも無い）、`merged`（`origin/main` にあり、`HEAD` と同じ）、`changed`（`HEAD` にあり、`origin/main` に無いか違う）、`removed`（`origin/main` にあり、`HEAD` に無い）のどれかを出す。取得はしない
 - `--issue` の `<file>` は、`gh issue view <番号> --json number,title,body` の出力
 
 ### 終了コード
@@ -64,7 +64,7 @@ node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --root .
 
 ### PR ごとの検査
 
-`--pr-check` は、[gates.md](../process/gates.md) の「PR ごとの検査」の成果物と判定記録の検査（L188）と、判定の後の成果物の変更の検査（L189）を行う。雛形の CI は、差分の起点、PR を出すブランチ、main への PR かを渡して呼ぶ。
+`--pr-check` は、[gates.md](../process/gates.md) の「PR ごとの検査」の成果物と判定記録の検査と、判定の後の成果物の変更の検査を行う。雛形の CI は、差分の起点、PR を出すブランチ、main への PR かを渡して呼ぶ。
 
 ```bash
 # PR（actions/checkout は refs/pull/<n>/merge を取り出し、HEAD^1 が base の先端。履歴が要るので fetch-depth: 0）
@@ -169,7 +169,7 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
 | `tokens[]` | デザイントークン（Design Tokens Community Group の Format Module 2025.10 の JSON） |
 | `tables[].patterns` | 列ごとに、値が合うべき形（正規表現。どれか 1 つに合えばよい。例: 評価結果の修正点の「Issue」の `#<番号>` か Issue の URL） |
 | `tables[].rowValues` | 列の値で選んだ行の、別の列の値の候補と形、始めてはいけない語 |
-| `tables[].warnRows` | 列の値で選んだ行ごとに、別の列の値を添えて警告を出す（例: 評価結果の見送った修正点。L247） |
+| `tables[].warnRows` | 列の値で選んだ行ごとに、別の列の値を添えて警告を出す（例: 評価結果の見送った修正点） |
 | `tables[].rowsFrom` | 表の行の数を、別ファイルの表のセルの数とそろえる |
 | `tables[].paths` | 列の値（インラインコードで書いたものを含む）のパスが存在すること |
 | `fields[].inColumn` | フィールドの値が、同じ文書の節の表の列の値のどれかであること |

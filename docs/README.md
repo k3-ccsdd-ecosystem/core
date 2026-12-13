@@ -14,6 +14,7 @@ core の文書を、読み手と問いから選ぶための索引と、文書の
 
 | 読み手 | 問い | 文書 |
 |---|---|---|
+| 製品の開発者 | いま何をするか。どのコマンドをいつ実行するか | [how-to/stages/](./how-to/stages/)（段階ごとの手順の表）、[how-to/common.md](./how-to/common.md)（段階に共通の操作） |
 | 製品の開発者、製品で動く AI | 12 段階で何を作り、どこで人が判定するか | 工程定義書: [stages/](./reference/process/stages/)（[段階に共通の進め方](./reference/process/common.md) と段階ごとの文書）、[gates.md](./reference/process/gates.md)、[ids.md](./reference/process/ids.md)、[plan-path-criteria.md](./reference/process/plan-path-criteria.md) |
 | 製品の開発者 | 段階の skill をどう起動し、結果をどう読むか | [run-stage リファレンス](./reference/tools/run-stage.md) |
 | 製品で動く AI、core の保守者 | gate-checker の使い方、結果の形式、完了条件の規則の書き方 | [gate-checker リファレンス](./reference/tools/gate-checker.md) |
@@ -32,10 +33,10 @@ core の文書を、読み手と問いから選ぶための索引と、文書の
 
 | 種類 | 置き場 | 答える問い | 書くこと | 書かないこと |
 |---|---|---|---|---|
-| 索引 | `docs/README.md` | どの文書を読むか | 読み手、問い、文書へのリンク | 中身の要約 |
+| 索引 | `docs/README.md` | どこに何があるか | 読み手、問い、文書へのリンク | 中身の要約 |
 | how-to | `how-to/` | いま何をするか | 順、行う人、コマンド、終わりの目印、次の操作 | 理由、経緯、決定の番号、skill の中の動き |
-| reference | `reference/` | 何を守り、何を入れて何が出るか | 規約、入力と出力、条件、結果、終了コード | 手順、理由、経緯、実測の日付と版 |
-| explanation | `explanation/` | なぜそうなっているか | 全体像、部品の関係、決定、理由、代わりの案、経緯、実測の記録 | 手順と規約の本文の写し |
+| reference | `reference/` | 決まりと仕様は何か | 規約、入力と出力、条件、結果、終了コード | 手順、理由、経緯、実測の日付と版 |
+| explanation | `explanation/` | 全体はどうなっていて、なぜそうか | 全体像、部品の関係、決定、理由、代わりの案、経緯、実測の記録 | 手順と規約の本文の写し |
 
 - 製品の `.ccsdd/docs/` には、`how-to/stages/`、`how-to/common.md`、`reference/process/`、`reference/tools/` を、core の `docs/` と同じ相対パスで配る。索引、`how-to/maintain.md`、`reference/ecosystem/`、`explanation/` は配らない
 - 種類の表のどれにも当たらない文書が要るときは、文書を足さずにこの表を先に直す（[core の保守](./how-to/maintain.md) の「文書に指摘と変更を反映する」）
