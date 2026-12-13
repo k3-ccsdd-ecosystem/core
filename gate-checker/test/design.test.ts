@@ -1,5 +1,5 @@
 // 小項目 3-3 のデザインの成果物（デザイン指示書、画面仕様の「見た目」、デザイン方針、デザイントークン）の検査
-// （docs/gates.md の「段階 3 の完了条件」の追加の検査と配色の組、L133〜L140）。
+// （docs/reference/process/gates.md の「段階 3 の完了条件」の追加の検査と配色の組、L133〜L140）。
 
 import { rmSync } from "node:fs";
 import { join } from "node:path";
@@ -543,7 +543,7 @@ describe("コントラスト比（WCAG 2.2 の相対輝度）", () => {
   });
 });
 
-describe("完了条件の配色の組と必須の名前（docs/gates.md の「配色の組」、L137）", () => {
+describe("完了条件の配色の組と必須の名前（docs/reference/process/gates.md の「配色の組」、L137）", () => {
   it("配色の組の表の 7 組と基準", () => {
     expect(tokenRule().contrast).toEqual([
       { foreground: "color.text", background: "color.background", min: 4.5 },

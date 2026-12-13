@@ -26,7 +26,7 @@ CCSDD エコシステムを構成するリポジトリの役割、配布の関�
 | 管理 | 管理リポジトリ | エコシステム自身の企画と検証、改善提案の Issue、上位の決定（D 系） |
 
 - 配布元・雛形・製品は GitHub 組織 `k3-ccsdd-ecosystem` に置く（D16）
-- 各段階をどのリポジトリで行うかは、工程定義書の各段階の冒頭（[docs/stages/](../stages/)）と D7
+- 各段階をどのリポジトリで行うかは、工程定義書の各段階の冒頭（[docs/reference/process/stages/](../reference/process/stages/)）と D7
 - core の中のディレクトリと配布先は、core の [README](../../README.md) の「構成」
 - リポジトリの保護
   - main: 製品リポジトリと雛形は ruleset `main` と `stage`（作業ブランチ）、core と skills-vendored は ruleset `main` で守る（機能仕様書の F6-2。L233）
@@ -47,9 +47,9 @@ flowchart LR
 ```
 
 - 受け渡す成果物と受け取る小項目は、工程定義書の各段階の文書の「判定と引き渡し物」と、入力の固定の小項目（3-2、4-2、6-1）のインプットにある
-- 固定先の読み方、検査、更新は、機能仕様書の F2-4（段階をまたぐ参照の固定。[functions.md](./functions.md)）
-- 前段階の成果物の変更の依頼は、工程定義書の「段階に共通の進め方」（[docs/stages/README.md](../stages/README.md)）の「前段階の成果物の変更」
-  - fe の評価の修正点が spec の受け入れ条件の変更を要るときに、spec の変更から fe の再評価・再判定までを進める順序（今入れる道）と、spec への依頼を残して判定へ進む順序（見送る道）は、工程定義書の段階 3 の文書（[docs/stages/stage-03.md](../stages/stage-03.md)）の「受け入れ条件の変更が要る修正点」
+- 固定先の読み方、検査、更新は、機能仕様書の F2-4（段階をまたぐ参照の固定。[functions.md](../reference/ecosystem/functions.md)）
+- 前段階の成果物の変更の依頼は、工程定義書の「段階に共通の進め方」（[docs/reference/process/common.md](../reference/process/common.md)）の「前段階の成果物の変更」
+  - fe の評価の修正点が spec の受け入れ条件の変更を要るときに、spec の変更から fe の再評価・再判定までを進める順序（今入れる道）と、spec への依頼を残して判定へ進む順序（見送る道）は、工程定義書の段階 3 の文書（[docs/reference/process/stages/stage-03.md](../reference/process/stages/stage-03.md)）の「受け入れ条件の変更が要る修正点」
 - 段階 6 の E2E で fe が be を起動するため、fe と be の雛形は次の形をそろえる（L97）
   - be: 依存の導入と起動を決まったコマンドで行い、待ち受けるポートと許可する送り元（CORS）を設定値で受け取る。Node.js と npm のほかにミドルウェアを要らない
   - fe: BE の URL を設定値で受け取り、その URL へ API の要求を送る
@@ -78,7 +78,7 @@ flowchart LR
 | 製品リポジトリ → core・雛形 | 配布物の変更の依頼 | Issue | 利用者、AI |
 
 - 配布で届くもの
-  - 配布物: `.claude/`（AI 設定）と `.ccsdd/`（テンプレート、機械チェック、工程定義書、起動スクリプト）の下のファイル。一覧は core の README の「構成」（L22）。`docs/spec/` と core のライセンスは配らない
+  - 配布物: `.claude/`（AI 設定）と `.ccsdd/`（テンプレート、機械チェック、工程定義書、起動スクリプト）の下のファイル。一覧は core の README の「構成」（L22）。索引（`docs/README.md`）、`docs/explanation/`、`docs/reference/ecosystem/` と core のライセンスは配らない
   - 輸入物: AI 設定の skill と同じ置き場に、ライセンスの写しと一緒に届く。ほかの配布物と同じく版の記録に載る（L175、L177）
   - 版の記録: 対象リポジトリのルートの `core.lock`。core のコミットと、ファイルごとの hash を持つ（L24）
 - 配布で届かないもの
@@ -144,8 +144,8 @@ flowchart LR
 | 判定の PR のマージ（判定の確定） | 人 |
 
 - 分担の原則は D9 と、core の `claude/rules/delegation.md`
-- 判定の流れの詳細は、工程定義書の [gates.md](../gates.md) の「判定の流れ」
-- AI が行わない操作（判定、マージ、取り消せない操作、配布物の編集）の止め方は、機能仕様書の F4（権限の統制。[functions.md](./functions.md)）
+- 判定の流れの詳細は、工程定義書の [gates.md](../reference/process/gates.md) の「判定の流れ」
+- AI が行わない操作（判定、マージ、取り消せない操作、配布物の編集）の止め方は、機能仕様書の F4（権限の統制。[functions.md](../reference/ecosystem/functions.md)）
 
 ## 4. 用語
 

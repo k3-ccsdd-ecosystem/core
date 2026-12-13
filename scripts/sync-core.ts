@@ -24,11 +24,11 @@ export const MAPPINGS: { from: string; to: string }[] = [
   { from: "templates/", to: ".ccsdd/templates/" },
   { from: "gate-checker/dist/", to: ".ccsdd/gate-checker/dist/" },
   { from: "gate-checker/rules/", to: ".ccsdd/gate-checker/rules/" },
-  { from: "docs/ids.md", to: ".ccsdd/docs/ids.md" },
-  { from: "docs/gates.md", to: ".ccsdd/docs/gates.md" },
-  { from: "docs/gate-checker.md", to: ".ccsdd/docs/gate-checker.md" },
-  { from: "docs/plan-path-criteria.md", to: ".ccsdd/docs/plan-path-criteria.md" },
-  { from: "docs/stages/", to: ".ccsdd/docs/stages/" },
+  // 文書は core の docs/ と同じ相対パスで配る（L252）。how-to は無ければ配る物が無いだけ
+  { from: "docs/how-to/stages/", to: ".ccsdd/docs/how-to/stages/" },
+  { from: "docs/how-to/common.md", to: ".ccsdd/docs/how-to/common.md" },
+  { from: "docs/reference/process/", to: ".ccsdd/docs/reference/process/" },
+  { from: "docs/reference/tools/", to: ".ccsdd/docs/reference/tools/" },
   { from: "scripts/run-stage.sh", to: ".ccsdd/scripts/run-stage.sh" },
   // 輸入物（L175）。vendored/<種類>/skills/<skill 名>/ を .claude/skills/<skill 名>/ へ（vendoredDest）
   { from: "vendored/", to: ".claude/skills/" },

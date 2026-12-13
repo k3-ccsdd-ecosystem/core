@@ -1,6 +1,6 @@
 ---
 name: ccsdd-plan-path
-description: 段階 1 の中項目「計画」を行う。小項目 1-7 適用する段階と深さの選択（計画パス）。選択基準（.ccsdd/docs/plan-path-criteria.md）を企画書と制約一覧に当てはめ、12 段階それぞれを実施・縮小・省略のどれにするかを理由付きで決める。計画パスの作成・修正を頼まれたときに使う。
+description: 段階 1 の中項目「計画」を行う。小項目 1-7 適用する段階と深さの選択（計画パス）。選択基準（.ccsdd/docs/reference/process/plan-path-criteria.md）を企画書と制約一覧に当てはめ、12 段階それぞれを実施・縮小・省略のどれにするかを理由付きで決める。計画パスの作成・修正を頼まれたときに使う。
 argument-hint: "1-7 [基準から外れる選択の指示]"
 metadata:
   ccsdd-stage: "1"
@@ -13,8 +13,8 @@ metadata:
 
 - 引数: `$ARGUMENTS`。最初の語は小項目 ID（`1-7`）、残りが基準から外れる選択の指示（人が渡したときだけ）
 - インプット: `docs/01-planning/concept.md`、`docs/01-planning/constraints.md`、既存システムの更改なら `docs/01-planning/as-is.md`
-- 選択基準: `.ccsdd/docs/plan-path-criteria.md`
-- 対応表: `.ccsdd/docs/stages/stage-01.md`
+- 選択基準: `.ccsdd/docs/reference/process/plan-path-criteria.md`
+- 対応表: `.ccsdd/docs/reference/process/stages/stage-01.md`
 - テンプレート: `.ccsdd/templates/spec/01-planning/plan-path.md` → 出力: `docs/01-planning/plan-path.md`
 - 守る規約: `.claude/rules/`（特に documents.md、commands.md、ids.md、git-issue-pr.md）
 
@@ -24,7 +24,7 @@ metadata:
 
 - 書くこと: 開発パターン、12 段階それぞれの適用と理由、基準の出典、基準から外れた選択
 - 書かないこと: 企画書と制約一覧に無い事実を根拠にした理由（例: 構成の推定）、各段階で何を作るか
-- 正は `.ccsdd/docs/stages/stage-01.md` の「書く範囲」
+- 正は `.ccsdd/docs/reference/process/stages/stage-01.md` の「書く範囲」
 
 ## 手順
 

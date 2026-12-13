@@ -137,7 +137,7 @@ describe("段階 1 の不合格例", () => {
         edit(
           r,
           "docs/01-planning/plan-path.md",
-          "`.ccsdd/docs/plan-path-criteria.md`",
+          "`.ccsdd/docs/reference/process/plan-path-criteria.md`",
           "skill の既定",
         ),
       ["field.invalid"],

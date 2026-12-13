@@ -16,20 +16,20 @@ CCSDD エコシステム自体の設計文書の索引と、エコシステム�
 
 | # | 文書 | 答える問い | 置き場所 |
 |---|---|---|---|
-| 1 | 全体構成書 | どのリポジトリが何を担い、どう配布されるか。用語の定義 | [overview.md](./overview.md) |
-| 2 | 工程定義書 | 12 段階で何を作り、どこで人が判定するか | [stages/](../stages/)（[段階に共通の進め方](../stages/README.md) と段階ごとの文書）、[gates.md](../gates.md)、[ids.md](../ids.md)、[plan-path-criteria.md](../plan-path-criteria.md) |
-| 3 | 機能仕様書 | エコシステムが何を保証し、どの手段で実現するか | [functions.md](./functions.md) |
-| 4 | 決定記録 | なぜそうしたか | D: 管理リポジトリの `decisions.md`、L: [decisions-local.md](../decisions-local.md)、T: [template-spec の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-spec/blob/main/docs/decisions-local.md)、TF: [template-fe の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-fe/blob/main/docs/decisions-local.md)、TB: [template-be の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-be/blob/main/docs/decisions-local.md) |
-| 5 | 機能と資材の対応表 | どの資材がどの機能に属するか | [assets.yaml](./assets.yaml) |
+| 1 | 全体構成書 | どのリポジトリが何を担い、どう配布されるか。用語の定義 | [overview.md](./explanation/overview.md) |
+| 2 | 工程定義書 | 12 段階で何を作り、どこで人が判定するか | [stages/](./reference/process/stages/)（[段階に共通の進め方](./reference/process/common.md) と段階ごとの文書）、[gates.md](./reference/process/gates.md)、[ids.md](./reference/process/ids.md)、[plan-path-criteria.md](./reference/process/plan-path-criteria.md) |
+| 3 | 機能仕様書 | エコシステムが何を保証し、どの手段で実現するか | [functions.md](./reference/ecosystem/functions.md) |
+| 4 | 決定記録 | なぜそうしたか | D: 管理リポジトリの `decisions.md`、L: [decisions-local.md](./explanation/decisions-local.md)、T: [template-spec の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-spec/blob/main/docs/decisions-local.md)、TF: [template-fe の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-fe/blob/main/docs/decisions-local.md)、TB: [template-be の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-be/blob/main/docs/decisions-local.md) |
+| 5 | 機能と資材の対応表 | どの資材がどの機能に属するか | [assets.yaml](./reference/ecosystem/assets.yaml) |
 
 リファレンス（設計文書ではない）:
 
-- [gate-checker リファレンス](../gate-checker.md): gate-checker の使い方、結果の形式、完了条件の規則の書き方。完了条件の設計は文書 2 の gates.md が正で、リファレンスはその実装を説明する
+- [gate-checker リファレンス](./reference/tools/gate-checker.md): gate-checker の使い方、結果の形式、完了条件の規則の書き方。完了条件の設計は文書 2 の gates.md が正で、リファレンスはその実装を説明する
 
 文書の扱い:
 
 - 文書 3 は、資材のパスとコード上の識別子を書かない。資材のパスは文書 5 だけに書く
-- 文書 2 と gate-checker リファレンスは、製品リポジトリへ配る（`.ccsdd/docs/`）。`docs/spec/` の文書 1・3・5 とこの索引は配らない
+- 文書 2 と gate-checker リファレンスは、製品リポジトリへ配る（`.ccsdd/docs/`）。文書 1・3・5（`docs/explanation/overview.md`、`docs/reference/ecosystem/`）とこの索引は配らない
 - 書き方は core の `claude/rules/documents.md` と `claude/rules/language.md` に従う。工程の中身は文書 2 を参照し、他の文書で繰り返さない
 - 他の文書の節を指すときは、節の番号ではなく節の名前で指す（L114）
 

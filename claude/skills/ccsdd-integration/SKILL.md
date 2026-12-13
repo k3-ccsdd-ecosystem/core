@@ -13,7 +13,7 @@ metadata:
 ## 入力
 
 - 引数: `$ARGUMENTS`。最初の語は小項目 ID（`6-4`）。次の語が `ブランチ:` なら、その次の語が渡されたブランチで、下の「ブランチを渡した起動」を行う。残りが補足
-- 対応表と書く範囲: `.ccsdd/docs/stages/stage-06.md`。完了条件: `.ccsdd/docs/gates.md` の「段階 3〜6 に共通の検査」と「段階 6 の完了条件」
+- 対応表と書く範囲: `.ccsdd/docs/reference/process/stages/stage-06.md`。完了条件: `.ccsdd/docs/reference/process/gates.md` の「段階 3〜6 に共通の検査」と「段階 6 の完了条件」
 - インプット: 接続済み FE（作業ブランチ）、段階 6 の入力記録 `docs/06-integration/inputs.md`（be の 5-4 実装済みコードと 4-5 openapi.yaml）、段階 3 の入力記録 `docs/03-ui/inputs.md` の 2-2 ストーリー群（`.feature`。固定し直さない）、`docs/03-ui/screens/`（「状態」）、`docs/03-ui/mock-data/`（前提のデータの値）
 - MVP の範囲: 段階 3 と同じ（`gates.md` の「MVP の範囲」）。範囲の外の受け入れ条件を試験しない
 - 構成規約: ルートの `CLAUDE.md`（ステップの定義の置き場と書き方、ストーリーをまたいで共有するファイルの置き場、前提のデータの作り方）
@@ -53,7 +53,7 @@ metadata:
 
 ## ブランチを渡した起動
 
-段階 6 の判定の後に段階 3 をやり直すとき、段階 3 の変更を main に入れる PR の `e2e` を、マージの前に合格させる（`.ccsdd/docs/stages/stage-06.md` の「段階 3 のやり直しでのステップの定義の修正」、L223〜L226）。上の「手順」の代わりに次を行う。
+段階 6 の判定の後に段階 3 をやり直すとき、段階 3 の変更を main に入れる PR の `e2e` を、マージの前に合格させる（`.ccsdd/docs/reference/process/stages/stage-06.md` の「段階 3 のやり直しでのステップの定義の修正」、L223〜L226）。上の「手順」の代わりに次を行う。
 
 1. `git fetch --prune origin` の後に、渡されたブランチを確かめる。どれかを満たさなければ、作業せずに報告する
    - 名前が `stage-3` か `issue-<Issue 番号>`
