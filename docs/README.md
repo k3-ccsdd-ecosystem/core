@@ -1,66 +1,48 @@
-# エコシステムの設計文書
+# core の文書の索引
 
-CCSDD エコシステム自体の設計文書の索引と、エコシステムを変更するときの進め方を示す。
+core の文書を、読み手と問いから選ぶための索引と、文書の種類と書き方の決まり。
 
-結論: エコシステムの設計は「文書の一覧」の文書で表す。振る舞いを変える変更は、設計文書の差分を先にレビューしてマージし、その後で資材を直す（D28）。
+結論: 問いに当たる文書は「読み手と問いから文書へ」の表で選ぶ。文書は種類（how-to、reference、explanation）ごとのフォルダに置き、種類ごとの書くことと書かないことは「文書の種類」の表で決まる。
 
-この文書の構成:
+この文書の構成（文書を探すときは 1 だけ、文書を書くときは 2 と 3 を読む）:
 
-1. 文書の一覧
-2. 変更の進め方
-3. 対応表の検査
+1. 読み手と問いから文書へ
+2. 文書の種類
+3. 書き方の決まり
 
-## 1. 文書の一覧
+## 1. 読み手と問いから文書へ
 
-設計文書ごとに、答える問いと置き場所を示す。
+| 読み手 | 問い | 文書 |
+|---|---|---|
+| 製品の開発者、製品で動く AI | 12 段階で何を作り、どこで人が判定するか | 工程定義書: [stages/](./reference/process/stages/)（[段階に共通の進め方](./reference/process/common.md) と段階ごとの文書）、[gates.md](./reference/process/gates.md)、[ids.md](./reference/process/ids.md)、[plan-path-criteria.md](./reference/process/plan-path-criteria.md) |
+| 製品の開発者 | 段階の skill をどう起動し、結果をどう読むか | [run-stage リファレンス](./reference/tools/run-stage.md) |
+| 製品で動く AI、core の保守者 | gate-checker の使い方、結果の形式、完了条件の規則の書き方 | [gate-checker リファレンス](./reference/tools/gate-checker.md) |
+| core の保守者 | core をどう変更し、検査し、配り、輸入物を取り込み、設定するか | [core の保守](./how-to/maintain.md) |
+| core の保守者 | 配布スクリプトが何をどこへ配り、何を記録するか | [sync-core リファレンス](./reference/ecosystem/sync-core.md) |
+| core の保守者 | 取り込みスクリプトが何を写し、何を記録するか | [import-vendored リファレンス](./reference/ecosystem/import-vendored.md) |
+| core の保守者、エコシステムを改善する人 | エコシステムが何を保証し、どの手段で実現するか | 機能仕様書: [functions.md](./reference/ecosystem/functions.md) |
+| core の保守者、エコシステムを改善する人 | どの資材がどの機能に属するか | 機能と資材の対応表: [assets.yaml](./reference/ecosystem/assets.yaml) |
+| core の保守者、エコシステムを改善する人 | どのリポジトリが何を担い、どう配布されるか | 全体構成書: [overview.md](./explanation/overview.md) |
+| 全員 | 文書で使う語の意味 | [用語](./reference/ecosystem/glossary.md) |
+| core の保守者、エコシステムを改善する人 | なぜそうしたか | 決定記録: D: 管理リポジトリの `decisions.md`、L: [decisions-local.md](./explanation/decisions-local.md)、T: [template-spec の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-spec/blob/main/docs/decisions-local.md)、TF: [template-fe の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-fe/blob/main/docs/decisions-local.md)、TB: [template-be の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-be/blob/main/docs/decisions-local.md) |
 
-| # | 文書 | 答える問い | 置き場所 |
-|---|---|---|---|
-| 1 | 全体構成書 | どのリポジトリが何を担い、どう配布されるか。用語の定義 | [overview.md](./explanation/overview.md) |
-| 2 | 工程定義書 | 12 段階で何を作り、どこで人が判定するか | [stages/](./reference/process/stages/)（[段階に共通の進め方](./reference/process/common.md) と段階ごとの文書）、[gates.md](./reference/process/gates.md)、[ids.md](./reference/process/ids.md)、[plan-path-criteria.md](./reference/process/plan-path-criteria.md) |
-| 3 | 機能仕様書 | エコシステムが何を保証し、どの手段で実現するか | [functions.md](./reference/ecosystem/functions.md) |
-| 4 | 決定記録 | なぜそうしたか | D: 管理リポジトリの `decisions.md`、L: [decisions-local.md](./explanation/decisions-local.md)、T: [template-spec の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-spec/blob/main/docs/decisions-local.md)、TF: [template-fe の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-fe/blob/main/docs/decisions-local.md)、TB: [template-be の decisions-local.md](https://github.com/k3-ccsdd-ecosystem/template-be/blob/main/docs/decisions-local.md) |
-| 5 | 機能と資材の対応表 | どの資材がどの機能に属するか | [assets.yaml](./reference/ecosystem/assets.yaml) |
+## 2. 文書の種類
 
-リファレンス（設計文書ではない）:
+文書は種類ごとのフォルダに置き、フォルダと種類を 1 対 1 にする。
 
-- [gate-checker リファレンス](./reference/tools/gate-checker.md): gate-checker の使い方、結果の形式、完了条件の規則の書き方。完了条件の設計は文書 2 の gates.md が正で、リファレンスはその実装を説明する
+| 種類 | 置き場 | 答える問い | 書くこと | 書かないこと |
+|---|---|---|---|---|
+| 索引 | `docs/README.md` | どの文書を読むか | 読み手、問い、文書へのリンク | 中身の要約 |
+| how-to | `how-to/` | いま何をするか | 順、行う人、コマンド、終わりの目印、次の操作 | 理由、経緯、決定の番号、skill の中の動き |
+| reference | `reference/` | 何を守り、何を入れて何が出るか | 規約、入力と出力、条件、結果、終了コード | 手順、理由、経緯、実測の日付と版 |
+| explanation | `explanation/` | なぜそうなっているか | 全体像、部品の関係、決定、理由、代わりの案、経緯、実測の記録 | 手順と規約の本文の写し |
 
-文書の扱い:
+- 製品の `.ccsdd/docs/` には、`how-to/stages/`、`how-to/common.md`、`reference/process/`、`reference/tools/` を、core の `docs/` と同じ相対パスで配る。索引、`how-to/maintain.md`、`reference/ecosystem/`、`explanation/` は配らない
+- 種類の表のどれにも当たらない文書が要るときは、文書を足さずにこの表を先に直す（[core の保守](./how-to/maintain.md) の「文書に指摘と変更を反映する」）
 
-- 文書 3 は、資材のパスとコード上の識別子を書かない。資材のパスは文書 5 だけに書く
-- 文書 2 と gate-checker リファレンスは、製品リポジトリへ配る（`.ccsdd/docs/`）。文書 1・3・5（`docs/explanation/overview.md`、`docs/reference/ecosystem/`）とこの索引は配らない
-- 書き方は core の `claude/rules/documents.md` と `claude/rules/language.md` に従う。工程の中身は文書 2 を参照し、他の文書で繰り返さない
+## 3. 書き方の決まり
+
+- 機能仕様書は、資材のパスとコード上の識別子を書かない。資材のパスは機能と資材の対応表だけに書く
+- 書き方は core の `claude/rules/documents.md` と `claude/rules/language.md` に従う。工程の中身は工程定義書を参照し、他の文書で繰り返さない
+- 配る文書から配らない文書へは相対リンクを張らず、文書の名前と節の名前で指す
 - 他の文書の節を指すときは、節の番号ではなく節の名前で指す（L114）
-
-## 2. 変更の進め方
-
-振る舞いを変える変更は、変更要求、設計 PR、実装 PR の順に進める（D28）。
-
-| 手順 | 置き場所 | 差分 | マージの条件 |
-|---|---|---|---|
-| 1. 変更要求 | 変える資材のリポジトリの Issue（設計文書を変えるものは core） | — | — |
-| 2. 設計 PR | core（文書 4 の D は管理リポジトリ、T・TF・TB は雛形） | 文書 1〜4 | 人が承認してマージする |
-| 3. 実装 PR | 資材のあるリポジトリ | 資材と文書 5 | CI が対応表を検査する（「対応表の検査」） |
-
-- 改善提案の受け口は、管理リポジトリの Issue（ラベル `backlog`。D17）。人が選んだ提案を、手順 1 の変更要求の Issue にする
-- 設計 PR と実装 PR は、本文で変更要求の Issue を参照する
-- 振る舞いを変えない修正（文書 1〜4 の記述が変わらない修正）は、手順 3 だけを行う
-- 機能を足す・消すとき
-  - 設計 PR: 機能仕様書の節を足す・消す
-  - 実装 PR: 機能一覧の行を、対応表と一緒に足す・消す。機能一覧と対応表の機能 ID の一致を CI が検査するため（L71）
-- 完了条件を変えるときは、設計 PR で gates.md を直し、実装 PR で gate-checker の規則とテンプレートを直す
-- 資材が core 以外のリポジトリ（例: template-spec）にあるときは、そのリポジトリに実装 PR を出し、マージの後で文書 5 の変更を core に PR で出す。core の CI が雛形の main と文書 5 を照らすため（L144）
-
-## 3. 対応表の検査
-
-core の CI が、PR ごとと main への push ごとに、core と 3 つの雛形の main を対応表と照らす。検査の内容は、機能仕様書の F8-2（機能と資材の対応の検査）にある。
-
-手元でも、core のクローンで同じ検査を行う。雛形も照らすときは、雛形のクローンを `--repo <リポジトリ名>=<クローンのパス>` で渡す。渡さない雛形は検査しない。
-
-```bash
-npm run check-spec-assets
-npm run check-spec-assets -- --repo template-spec=../template-spec --repo template-fe=../template-fe --repo template-be=../template-be
-```
-
-- 雛形で照らすのは、渡したクローンの追跡中のファイル。CI と同じ結果にするには、クローンを雛形の main の最新にしてから渡す
