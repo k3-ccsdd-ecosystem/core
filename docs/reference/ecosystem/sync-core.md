@@ -76,9 +76,7 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
   - fe・be の settings は、spec の allow と deny に次を足したもの。依存の導入（`npm ci`、`npm install`）は許可しない
     - allow: `gh label list`、`gh label create`、`gh issue reopen`、`npm run build`。fe は `npm run e2e`、`npm run generate:api`、`gh api user --jq .login`（評価者の既定。完全一致だけ）、be は `npm run contract`
     - Edit の deny: `CLAUDE.md`、`package.json`、`package-lock.json`、`tsconfig*.json`、`biome.json`、`vite.config.*`、`vitest.config.*`、`playwright.config.*`、`.ccsdd/inputs/**`。fe は `scripts/**`、`src/test/**`、`src/api/schema.d.ts`、be は `scripts/**`、`test/contract.ts`、`test/fixtures/**`（検査のコマンドと試験の基盤）。fe は、加えて `src/mock/**`（雛形の部品）
-  - infra の settings は、spec の allow と deny に次を足したもの（L282）。段階 7 に実装の Issue とコードは無く、ラベル、Issue の再開、ビルド・試験のコマンドは許可しない
-    - allow: `gh api user --jq .login`（判定者の既定。完全一致だけ）
-    - Edit の deny: `CLAUDE.md`、`.ccsdd/inputs/**`
+  - infra の settings は、spec の allow と同じで、deny に Edit の `CLAUDE.md`、`.ccsdd/inputs/**` を足したもの（L282）。段階 7 に実装の Issue とコードは無く、ラベル、Issue の再開、ビルド・試験のコマンドは許可しない。判定者の GitHub アカウントの参照（`gh api user --jq .login`）も spec・be と同じく許可せず、判定の skill はアカウントを尋ねる
   - 全種類の settings は、利用者の `~/.claude/CLAUDE.md`（リポジトリがホームの下にあると、上位のディレクトリの `.claude/CLAUDE.md` として読まれる）と auto memory を読まない設定（`claudeMdExcludes: ["**/.claude/CLAUDE.md"]`、`autoMemoryEnabled: false`）を持つ
 - ライセンス: core と雛形（template-*）は MIT（core の [LICENSE](../../../LICENSE)）。製品リポジトリは LICENSE を置かない（全権利保留）。sync-core は LICENSE を配らず、雛形から複製された LICENSE は製品の生成時（1-1）に削除する。輸入物（`vendored/`）は MIT の対象の外で、輸入物ごとのライセンスに従う。輸入物のフォルダのライセンスの写しは一緒に配り、製品の生成時にも消さない
 

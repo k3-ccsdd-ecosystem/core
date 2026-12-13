@@ -35,8 +35,8 @@ const EXTRA_ALLOW = {
     "Bash(gh api user --jq .login)",
   ],
   be: [...ISSUE_ALLOW, "Bash(npm run build *)", "Bash(npm run contract *)"],
-  // 判定者の既定（ccsdd-gate の対話の入口）。段階 7 に実装の Issue は無く、ラベルと Issue の再開は要らない（L282）
-  infra: ["Bash(gh api user --jq .login)"],
+  // spec・be と同じく判定者の GitHub アカウントの参照を許可しない（判定の skill は得られなければ尋ねる）。段階 7 に実装の Issue は無く、ラベルと Issue の再開も要らない（L282）
+  infra: [],
 };
 /** fe・be に共通の Edit の deny: 構成規約、依存とビルド・試験の設定、入力の取り出し先 */
 const CONFIG_DENY = [
@@ -286,7 +286,6 @@ describe("雛形の種類ごとの settings（L95）", () => {
       "node .ccsdd/gate-checker/dist/gate-check.mjs --stage 7 --export-inputs .ccsdd/inputs",
     ],
     ["infra", "gh pr list --state merged --search 0123456"],
-    ["infra", "gh api user --jq .login"],
     ["infra", "git push -u origin stage-7"],
   ] as const)("%s の allow かつ deny でない: %s", (type, cmd) => {
     expect(deniedIn(SETTINGS[type], cmd)).toBe(false);
@@ -307,7 +306,7 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["fe", "gh api repos/a/b"],
     ["be", "gh api user --jq .login"],
     ["spec", "gh api user --jq .login"],
-    ["infra", "gh api user"],
+    ["infra", "gh api user --jq .login"],
     ["infra", "gh api repos/a/b"],
     // 段階 7 に実装の Issue とコードは無い
     ["infra", "gh label create stage-7"],

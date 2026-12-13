@@ -202,7 +202,6 @@ functions:
       - claude/settings.json # claudeMdExcludes、autoMemoryEnabled（対話にも効く。L128）
       - claude/settings.fe.json # 人の GitHub アカウントの参照の許可（L130）
       - claude/settings.be.json
-      - claude/settings.infra.json # 判定者の GitHub アカウントの参照の許可（L282）
 
   # F2 成果物の統制
   F2-1:
@@ -315,7 +314,6 @@ functions:
       - claude/rules/delegation.md
       - claude/rules/git-issue-pr.md # 手元にだけ残った作業ブランチ（再判定。L185）
       - claude/settings.fe.json # gh api user（判定者の既定。L194）
-      - claude/settings.infra.json # gh api user（判定者の既定。L282）
       - gate-checker/src/record-state.ts # --record-state（判定記録の状態。L220）
   F3-5:
     core:
@@ -351,7 +349,7 @@ functions:
       - claude/settings.json # permissions.allow
       - claude/settings.fe.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、e2e、generate:api、認証済みの GitHub アカウントの参照）
       - claude/settings.be.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、contract）
-      - claude/settings.infra.json # permissions.allow（共通に、判定者の GitHub アカウントの参照）
+      - claude/settings.infra.json # permissions.allow（spec と同じ）
       - claude/rules/commands.md
       - scripts/run-stage.sh # --setting-sources project --settings
   F4-2:
