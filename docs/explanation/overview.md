@@ -25,7 +25,7 @@ CCSDD エコシステムの全体像と、構成するリポジトリの役割�
 |---|---|---|
 | 配布元 | core | 工程の定義、テンプレート、ID 規約、機械チェック、AI 設定、起動スクリプトを持ち、雛形と製品リポジトリへ配る |
 | 配布元 | skills-vendored | 輸入する skill を、出所と hash を記録して集める（D4、D5） |
-| 配布元 | actions | 各リポジトリの CI が参照する部品（D4） |
+| 配布元 | actions | 各リポジトリの CI が参照する部品（D4）。雛形の種類によらない CI の検査を composite action として持ち、雛形の CI がコミットの SHA で固定して参照する（機能仕様書の F5-6。L259、L260） |
 | 雛形 | template-spec | spec リポジトリ（段階 1・2）の雛形。配布物、成果物ディレクトリ、CI、ruleset の定義を持つ |
 | 雛形 | template-fe、template-be、template-infra | fe、be、infra の製品リポジトリの雛形（D7） |
 | 製品 | `<製品>-spec`、`<製品>-fe`、`<製品>-be`、`<製品>-infra` | 製品ごとの成果物、判定記録、実装 |
@@ -38,6 +38,10 @@ CCSDD エコシステムの全体像と、構成するリポジトリの役割�
   - main: 製品リポジトリと雛形は ruleset `main` と `stage`（作業ブランチ）、core と skills-vendored は ruleset `main` で守る（機能仕様書の F6-2。L233）
   - 秘密情報の push: 組織のすべてのリポジトリ（core、skills-vendored、雛形、製品）で、GitHub の secret scanning と push protection を有効にする（F4-3。L234）
   - ruleset の定義と、ruleset と設定の適用の手順は、各リポジトリにある（製品リポジトリは雛形から複製される）。適用は人が行う
+- actions の部品
+  - 実装する部品: 配布物と `core.lock` の照合（`core-lock`）、PR ごとの成果物と判定記録の検査（`gate-check`）、段階の実装の Issue の完了の検査（`stage-issues`）、実装の PR の本文の検査（`pr-body`）、既定のブランチ以外へマージした PR の Issue のクローズ（`close-issues`）。部品の名前は、呼び出す job の名前（必須のステータスチェックの名前）と同じ
+  - 未実装の部品: CI 上の AI レビュー（F3-3 の CI での実行）、更新 bot（skills-vendored の上流の更新を PR にする。今は人が更新を確かめる。F5-5）、依存監査（依存ライブラリの脆弱性の検査）
+  - 部品の入力と呼び出し方は actions の README にある
 
 core の役割:
 
@@ -73,12 +77,13 @@ flowchart LR
 
 ### 配布の関係
 
-core の配布物は配布スクリプト（sync-core）で雛形へコピーし、製品リポジトリは雛形から作る。製品リポジトリを作った後の core の更新は、配布スクリプトで製品リポジトリへ直接配る。外部の skill は skills-vendored に集めてから core に取り込み、core の配布物として配る。
+core の配布物は配布スクリプト（sync-core）で雛形へコピーし、製品リポジトリは雛形から作る。製品リポジトリを作った後の core の更新は、配布スクリプトで製品リポジトリへ直接配る。外部の skill は skills-vendored に集めてから core に取り込み、core の配布物として配る。CI の部品は actions に置き、雛形の CI が SHA で参照し、CI の定義と一緒に雛形から製品リポジトリへ届く。
 
 ```mermaid
 flowchart LR
   up["上流（外部の skill）"] -->|"skills の CLI"| sv["skills-vendored"]
   sv -->|"取り込み（輸入物と輸入の記録）"| core
+  act["actions"] -->|"CI の部品（SHA で参照）"| tpl
   core["core"] -->|"配布（配布物と版の記録）"| tpl["雛形"]
   tpl -->|"テンプレートリポジトリからの作成"| prod["製品リポジトリ"]
   core -->|"配布（core の更新）"| prod
@@ -90,6 +95,7 @@ flowchart LR
 | 上流 → skills-vendored | 外部の skill と、出所と hash の lockfile | skills の CLI（`npx skills add`、`npx skills update`） | 人（skills-vendored のクローンで実行） |
 | skills-vendored → core | 輸入物と輸入の記録 | 取り込みスクリプト | 人（core のクローンで実行） |
 | core → 雛形 | 配布物と版の記録 | 配布スクリプト | 人（core のクローンで実行） |
+| actions → 雛形 | CI の部品の版（SHA） | 雛形の CI の SHA を置き換える PR | 人（雛形ごとに PR を作ってマージ） |
 | 雛形 → 製品リポジトリ | 雛形のファイル | GitHub のテンプレートリポジトリからの作成 | 人（小項目 1-1、3-1、4-1） |
 | core → 製品リポジトリ | 配布物と版の記録 | 配布スクリプト | 人（core のクローンで実行） |
 | 製品リポジトリ → core・雛形 | 配布物の変更の依頼 | Issue | 利用者、AI |
@@ -101,6 +107,7 @@ flowchart LR
 - 配布で届かないもの
   - 輸入の記録: core にだけ置く。製品リポジトリからは、版の記録の core のコミットでたどる（L176）
   - CI と ruleset の定義: 雛形にあり、配布スクリプトでは届かない。作った製品リポジトリへは、雛形の変更を手で写す（決まりは工程定義書の「段階に共通の進め方」の「core への追従」、手順は雛形の README の「core への追従」）
+  - CI の部品: actions にあり、配布スクリプトでは届かない。部品の版（SHA）は雛形の CI の定義の中にあり、CI の定義と同じく core への追従で届く。core を変えずに部品の版だけを上げたときも同じ追従を行う（L264）
   - 段階間の成果物: 製品リポジトリの間ではコピーせず、入力記録にパスとコミットを固定して参照する（D20）
   - fe・be のアプリの骨組みと構成規約: 雛形にあり、配布スクリプトでは届かない（下の「core と雛形の線引き」）
 
@@ -109,8 +116,9 @@ flowchart LR
 工程（どの段階で何を作り、どう検査するか）は core が持ち、アプリの技術（フレームワーク、ビルド、試験の基盤、CI の手順）は雛形が持つ。
 
 - core（配る）: AI 設定（rule、skill、subagent、settings）、輸入物、成果物のテンプレート、機械チェック、工程定義書、起動スクリプト
+- actions（雛形の CI が参照する）: 雛形の種類によらない CI の検査の手順（core の機械チェックと配布スクリプトを呼ぶ）。検査の規則は持たない
 - 雛形（作成のときに複製される）
-  - 工程に関わるもの: 成果物ディレクトリ、CI、ruleset の定義、作り方の README
+  - 工程に関わるもの: 成果物ディレクトリ、CI（トリガー、権限、job の名前と、actions の部品の呼び出し）、ruleset の定義、作り方の README
   - アプリの技術: 構成規約（ルートの `CLAUDE.md`）、アプリの骨組み、雛形の部品（fe のモックの状態の選択、見本、部品の型ごとのスタイル）、依存とビルド・試験・lint の設定、試験の基盤（応答と契約の照合）、git の設定
   - コマンド: 契約の検証、モックサーバ、E2E、API クライアントの生成
 - 製品リポジトリ（工程で作る）: 成果物、入力記録、判定記録、アプリのコード

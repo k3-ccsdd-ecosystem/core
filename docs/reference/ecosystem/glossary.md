@@ -79,12 +79,13 @@
 | 配布スクリプト | 配布、版の記録、配布物の照合を行うスクリプト（sync-core） |
 | 取り込みスクリプト | 輸入物を skills-vendored のクローンから core へ写し、輸入の記録を書き、輸入物と輸入の記録を照合するスクリプト |
 | skills-vendored | 輸入する skill を skills の CLI で集め、上流の出所と hash を lockfile に持つリポジトリ |
+| actions | 雛形の種類によらない CI の検査を、GitHub Actions の composite action（部品）として持つリポジトリ。雛形の CI がコミットで固定して参照する |
 | 対応表の検査スクリプト | 機能と資材の対応表を検査するスクリプト |
 | 検査ツール | 機械チェックを行うツール（gate-checker）と、段階ごとの完了条件の規則 |
 | skill | Claude Code の skill。中項目ごとの手順 |
 | subagent | Claude Code の subagent。工程担当と品質担当 |
 | rule | Claude Code がプロジェクトの指示として読み込む規約（`.claude/rules/`） |
 | settings | Claude Code の settings（`.claude/settings.json`）の permissions と、読み込む指示ファイル・auto memory の設定 |
-| CI | GitHub Actions の workflow |
+| CI | GitHub Actions の workflow。workflow が呼ぶ actions の部品の step を含む |
 | ruleset | GitHub の ruleset |
 | リポジトリの設定 | GitHub のリポジトリの設定（Automatically delete head branches、secret scanning と push protection） |

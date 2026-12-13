@@ -79,6 +79,7 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
 - ライセンス: core と雛形（template-*）は MIT（core の [LICENSE](../../../LICENSE)）。製品リポジトリは LICENSE を置かない（全権利保留）。sync-core は LICENSE を配らず、雛形から複製された LICENSE は製品の生成時（1-1）に削除する。輸入物（`vendored/`）は MIT の対象の外で、輸入物ごとのライセンスに従う。輸入物のフォルダのライセンスの写しは一緒に配り、製品の生成時にも消さない
 
 - 製品リポジトリの配置は、[段階に共通の進め方](../process/common.md) の「パスの書き方」にある
+- 雛形の CI の定義（`.github/workflows/`）と、それが参照する actions の部品は配らない。CI の定義は雛形から写し、部品の版は CI の定義の中の SHA で決まる（[段階に共通の進め方](../process/common.md) の「core への追従」）
 
 ## 3. 版の記録（`core.lock`）
 

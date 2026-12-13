@@ -18,7 +18,7 @@ core の文書を、読み手と問いから選ぶための索引と、文書の
 | 製品の開発者、製品で動く AI | 12 段階で何を作り、どこで人が判定するか | 工程定義書: [stages/](./reference/process/stages/)（[段階に共通の進め方](./reference/process/common.md) と段階ごとの文書）、[gates.md](./reference/process/gates.md)、[ids.md](./reference/process/ids.md)、[plan-path-criteria.md](./reference/process/plan-path-criteria.md) |
 | 製品の開発者 | 段階の skill をどう起動し、結果をどう読むか | [run-stage リファレンス](./reference/tools/run-stage.md) |
 | 製品で動く AI、core の保守者 | gate-checker の使い方、結果の形式、完了条件の規則の書き方 | [gate-checker リファレンス](./reference/tools/gate-checker.md) |
-| core の保守者 | core をどう変更し、検査し、配り、輸入物を取り込み、設定するか | [core の保守](./how-to/maintain.md) |
+| core の保守者 | core をどう変更し、検査し、配り、輸入物を取り込み、CI の部品を更新し、設定するか | [core の保守](./how-to/maintain.md) |
 | core の保守者 | 配布スクリプトが何をどこへ配り、何を記録するか | [sync-core リファレンス](./reference/ecosystem/sync-core.md) |
 | core の保守者 | 取り込みスクリプトが何を写し、何を記録するか | [import-vendored リファレンス](./reference/ecosystem/import-vendored.md) |
 | core の保守者、エコシステムを改善する人 | エコシステムが何を保証し、どの手段で実現するか | 機能仕様書: [functions.md](./reference/ecosystem/functions.md) |
