@@ -34,7 +34,7 @@
 
 手順:
 
-- 手順とコマンドは、雛形（template-spec、template-fe、template-be）の main の README の「製品リポジトリの作り方」に従う。作ったリポジトリの README は作った時点の写しで、古いことがある
+- 手順とコマンドは、雛形（template-spec、template-fe、template-be、template-infra）の main の README の「製品リポジトリの作り方」に従う。作ったリポジトリの README は作った時点の写しで、古いことがある
 - 雛形の core が古ければ、README の手順で core を配り直す。2 回目からの配布は `core.lock` に記録された雛形の種類を使うため、種類の指定は要らない
 - 既存のリポジトリに後付けするときは、core のクローンで `scripts/sync-core.sh --target <リポジトリ> --type <種類>` を実行し、`core.lock` とコピーしたファイルをコミットする
 

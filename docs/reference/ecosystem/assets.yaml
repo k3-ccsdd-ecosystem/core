@@ -3,7 +3,7 @@
 #
 # パスの書き方: リポジトリのルートからの相対パス。末尾が / ならそのディレクトリの下のすべて。* と ** は glob。
 # 1 つの資材が複数の機能に属してよい。
-# 検査（npm run check-spec-assets。CI は skills-vendored と actions と 3 つの雛形の main を --repo で渡して実行する。L144、L256、L266）:
+# 検査（npm run check-spec-assets。CI は skills-vendored と actions と 4 つの雛形の main を --repo で渡して実行する。L144、L256、L266）:
 #   - 機能 ID が functions.md の機能一覧と一致する
 #   - 対応表のパスが、そのリポジトリに存在する（skills-vendored、actions、雛形は --repo で渡したものだけ）
 #   - coverage.<リポジトリ>.include の下のファイル（exclude を除く）が、いずれかの機能に属する
@@ -81,6 +81,18 @@ coverage:
         reason: 雛形の決定記録（TB）。設計文書で、機能を実現する資材ではない
       - path: "**/*.test.ts"
         reason: 雛形のスクリプト、アプリの骨組み、契約の照合の試験。機能を確かめる側で、実現する資材ではない
+  template-infra:
+    include:
+      - "**"
+    exclude:
+      - path: .claude/
+        reason: core の配布物の写し。core.lock との照合は雛形の CI の core-lock（F5-3）
+      - path: .ccsdd/
+        reason: core の配布物の写し。core.lock との照合は雛形の CI の core-lock（F5-3）
+      - path: LICENSE
+        reason: 雛形のライセンス。機能を実現する資材ではない
+      - path: docs/decisions-local.md
+        reason: 雛形の決定記録（TI）。設計文書で、機能を実現する資材ではない
 
 functions:
   # F1 工程の実行
@@ -263,6 +275,8 @@ functions:
       - .gitignore # .ccsdd/inputs/
     template-be:
       - .gitignore # .ccsdd/inputs/
+    template-infra:
+      - .gitignore # .ccsdd/inputs/
   F2-5:
     core:
       - claude/rules/git-issue-pr.md
@@ -276,6 +290,8 @@ functions:
       - .github/workflows/pr-body.yml
     template-be:
       - .github/workflows/pr-body.yml
+    template-infra:
+      - .github/workflows/pr-body.yml # 段階 8 以降の実装の PR のため
     actions:
       - pr-body/action.yml # 実装の PR の本文の検査の部品
 
@@ -334,6 +350,9 @@ functions:
     template-be:
       - .github/workflows/ci.yml # job gate-check、stage-issues
       - .github/rulesets/main.json # required_status_checks
+    template-infra:
+      - .github/workflows/ci.yml # job gate-check、stage-issues
+      - .github/rulesets/main.json # required_status_checks
     actions:
       - gate-check/action.yml # PR ごとの成果物と判定記録の検査の部品
       - stage-issues/action.yml # 段階の実装の Issue の完了の検査の部品
@@ -369,6 +388,9 @@ functions:
     template-be:
       - .github/rulesets/main.json
       - .github/rulesets/stage.json
+    template-infra:
+      - .github/rulesets/main.json
+      - .github/rulesets/stage.json
   F4-3:
     core:
       - claude/settings.json # permissions.deny（Read）
@@ -388,6 +410,9 @@ functions:
       - .gitignore # .env 系、.claude/settings.local.json
       - README.md # 「製品リポジトリの作り方」の secret scanning と push protection の有効化（L234）
     template-be:
+      - .gitignore # .env 系、.claude/settings.local.json
+      - README.md # 「製品リポジトリの作り方」の secret scanning と push protection の有効化（L234）
+    template-infra:
       - .gitignore # .env 系、.claude/settings.local.json
       - README.md # 「製品リポジトリの作り方」の secret scanning と push protection の有効化（L234）
   F4-4:
@@ -417,6 +442,9 @@ functions:
     template-be:
       - core.lock
       - .gitattributes
+    template-infra:
+      - core.lock
+      - .gitattributes
   F5-3:
     core:
       - scripts/sync-core.ts # --check
@@ -428,6 +456,9 @@ functions:
       - .github/rulesets/main.json # required_status_checks
     template-be:
       - .github/workflows/ci.yml # job core-lock（--type be）
+      - .github/rulesets/main.json # required_status_checks
+    template-infra:
+      - .github/workflows/ci.yml # job core-lock（--type infra）
       - .github/rulesets/main.json # required_status_checks
     actions:
       - core-lock/action.yml # 配布物と core.lock の照合の部品
@@ -466,6 +497,10 @@ functions:
       - .github/workflows/ci.yml # 部品の呼び出しと版（SHA）
       - .github/workflows/pr-body.yml
       - .github/workflows/close-issues.yml
+    template-infra:
+      - .github/workflows/ci.yml # 部品の呼び出しと版（SHA）
+      - .github/workflows/pr-body.yml
+      - .github/workflows/close-issues.yml
 
   # F6 リポジトリの生成と保護
   F6-1:
@@ -495,6 +530,13 @@ functions:
       - migrations/.gitkeep # マイグレーションの置き場（構成規約）
       - .github/workflows/
       - .github/rulesets/
+    template-infra:
+      - README.md # 「製品リポジトリの作り方」
+      - CLAUDE.md # 構成規約（層とディレクトリ、雛形と core が持つファイル。L283）
+      - docs/07-nfr/.gitkeep
+      - gates/.gitkeep
+      - .github/workflows/
+      - .github/rulesets/
   F6-2:
     core:
       - .github/rulesets/main.json # core の main（削除と force push の禁止、PR の必須、必須ステータスチェック。L233）
@@ -517,6 +559,10 @@ functions:
       - .github/rulesets/main.json
       - .github/rulesets/stage.json # stage-* と issue-*
       - README.md # 「製品リポジトリの作り方」の ruleset の適用
+    template-infra:
+      - .github/rulesets/main.json
+      - .github/rulesets/stage.json # stage-* と issue-*
+      - README.md # 「製品リポジトリの作り方」の ruleset の適用
   F6-3:
     core:
       - claude/rules/git-issue-pr.md
@@ -529,6 +575,9 @@ functions:
     template-be:
       - README.md # 「製品リポジトリの作り方」の delete_branch_on_merge の適用
       - .github/rulesets/stage.json
+    template-infra:
+      - README.md # 「製品リポジトリの作り方」の delete_branch_on_merge の適用
+      - .github/rulesets/stage.json
 
   # F7 実行の記録
   F7-1:
@@ -539,6 +588,8 @@ functions:
     template-fe:
       - .gitignore # .ccsdd/runs/
     template-be:
+      - .gitignore # .ccsdd/runs/
+    template-infra:
       - .gitignore # .ccsdd/runs/
 
   # F8 エコシステムの変更の検証

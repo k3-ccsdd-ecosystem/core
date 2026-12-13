@@ -102,6 +102,7 @@ describe("core の対応表", () => {
       "skills-vendored",
       "template-be",
       "template-fe",
+      "template-infra",
       "template-spec",
     ]);
   });
