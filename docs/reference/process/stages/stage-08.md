@@ -121,6 +121,7 @@
 - IaC の実装の PR（8-6）は、`stage-8` でなく main に出す。apply が main へのマージの後にだけ動くため（plan / apply の決まり）
 - 8-4 の Issue の本文の参照は、push 済みの `stage-8` のコミットを指す
 - IaC の実装の PR の本文の `Refs:` の `RES` は、リモートの `stage-8` の 8-1 の定義で解決する（[判定と完了条件](../gates.md) の「実装の PR の本文の検査」）
+- 8-7・8-8・8-9 の skill は、始める前に `stage-8` にリモートの main（IaC の実装の PR のマージ）をマージコミットで取り込む。競合したら、作業せずに報告する
 
 ### plan と apply
 

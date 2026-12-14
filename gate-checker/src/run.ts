@@ -793,15 +793,14 @@ export interface PrBodyOptions {
   /** PR の本文のファイル（指摘に書く名前） */
   bodyFile: string;
   issue: IssueJson;
+  /** ID の定義も読むディレクトリ（例: 作業ブランチ stage-<n> の取り出し先） */
+  defsRoot?: string;
   now?: Date;
 }
 
-/** 実装の PR の本文を、Issue と照らして検査する（成果物の検査はしない。結果はファイルに書かない） */
-export function runPrBody(options: PrBodyOptions): GateResult {
-  const { stage, root } = options;
-  const p = prepare(options.rulesDir, stage, root);
-  // ID の解決に使う固定先を読めなかった理由（警告として並べる）
-  const loadProblems = p.inputs.records.flatMap((r) =>
+/** ID の解決に使う固定先を読めなかった理由（警告として並べる） */
+function inputProblems(p: Prepared): Finding[] {
+  return p.inputs.records.flatMap((r) =>
     r.rows === null
       ? [
           {
@@ -813,11 +812,27 @@ export function runPrBody(options: PrBodyOptions): GateResult {
         ]
       : r.findings.filter((f) => f.code === "inputs.fetch.failed" || f.code === "inputs.git"),
   );
+}
+
+/** 実装の PR の本文を、Issue と照らして検査する（成果物の検査はしない。結果はファイルに書かない） */
+export function runPrBody(options: PrBodyOptions): GateResult {
+  const { stage, root } = options;
+  const p = prepare(options.rulesDir, stage, root);
+  let loadProblems = inputProblems(p);
+  let isResolved = p.resolver.isResolved;
+  if (options.defsRoot !== undefined) {
+    // 定義も読むディレクトリ（作業ブランチの取り出し先）。どちらかで定義されていれば解決とし、
+    // 固定先を読めなかった警告は、どちらでも読めなかった入力記録の分だけを残す
+    const d = prepare(options.rulesDir, stage, options.defsRoot);
+    const failed = new Set(inputProblems(d).map((f) => f.file));
+    loadProblems = loadProblems.filter((f) => failed.has(f.file));
+    isResolved = (id) => p.resolver.isResolved(id) || d.resolver.isResolved(id);
+  }
   const checks = checkPrBody(
     options.body,
     options.issue,
     p.classifier,
-    p.resolver.isResolved,
+    isResolved,
     loadProblems,
     options.bodyFile,
   );

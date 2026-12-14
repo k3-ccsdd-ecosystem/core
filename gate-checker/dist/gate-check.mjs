@@ -7372,7 +7372,7 @@ var require_dist = __commonJS({
 });
 
 // gate-checker/src/cli.ts
-import { appendFileSync, existsSync as existsSync4, readFileSync as readFileSync3, realpathSync } from "node:fs";
+import { appendFileSync, existsSync as existsSync4, readFileSync as readFileSync3, realpathSync, statSync as statSync2 } from "node:fs";
 import { dirname as dirname2, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -19168,10 +19168,8 @@ function runGate(options) {
 `, "utf8");
   return { result, written: out };
 }
-function runPrBody(options) {
-  const { stage, root } = options;
-  const p = prepare(options.rulesDir, stage, root);
-  const loadProblems = p.inputs.records.flatMap(
+function inputProblems(p) {
+  return p.inputs.records.flatMap(
     (r) => r.rows === null ? [
       {
         code: "inputs.missing",
@@ -19181,11 +19179,23 @@ function runPrBody(options) {
       }
     ] : r.findings.filter((f) => f.code === "inputs.fetch.failed" || f.code === "inputs.git")
   );
+}
+function runPrBody(options) {
+  const { stage, root } = options;
+  const p = prepare(options.rulesDir, stage, root);
+  let loadProblems = inputProblems(p);
+  let isResolved = p.resolver.isResolved;
+  if (options.defsRoot !== void 0) {
+    const d = prepare(options.rulesDir, stage, options.defsRoot);
+    const failed = new Set(inputProblems(d).map((f) => f.file));
+    loadProblems = loadProblems.filter((f) => failed.has(f.file));
+    isResolved = (id) => p.resolver.isResolved(id) || d.resolver.isResolved(id);
+  }
   const checks = checkPrBody(
     options.body,
     options.issue,
     p.classifier,
-    p.resolver.isResolved,
+    isResolved,
     loadProblems,
     options.bodyFile
   );
@@ -19456,6 +19466,7 @@ removed: origin/main にあり HEAD に無い）。取得はしない。出せ�
   --export-inputs <dir>    入力記録の固定先を <dir>/<段階番号 2 桁>/<リポジトリ名>/<パス> に取り出す（検査はしない。取り出せなければ 1）
   --pr-body <file>         実装の PR の本文を検査する（--issue と併せて使う。成果物は検査しない）
   --issue <file>           Issue（gh issue view <番号> --json number,title,body の出力）
+  --defs-root <path>       --pr-body の ID の解決に、このディレクトリの成果物の定義も使う（例: 作業ブランチの取り出し先）
   --pr-check               PR ごとの成果物と判定記録の検査（下の 4 つと併せて使う）
   --base <rev>             差分の起点（PR では base の先端、main への push では push の前のコミット）
   --branch <name>          PR を出すブランチ（stage-<n> ならその段階も検査する）
@@ -19468,6 +19479,7 @@ removed: origin/main にあり HEAD に無い）。取得はしない。出せ�
 function defaultRulesDir() {
   return resolve(dirname2(fileURLToPath(import.meta.url)), "..", "rules");
 }
+var isDir = (path) => existsSync4(path) && statSync2(path).isDirectory();
 function readArgFile(path, option) {
   if (!existsSync4(path)) throw new ConfigError(`${option} のファイルがありません: ${path}`);
   return readFileSync3(path, "utf8");
@@ -19497,6 +19509,12 @@ ${USAGE}`);
   const stage = Number(values.stage);
   if (!values.stage || !Number.isInteger(stage) || stage < 1 || stage > 12) {
     io.err(`--stage に 1〜12 の整数を指定してください
+
+${USAGE}`);
+    return 2;
+  }
+  if (values["defs-root"] !== void 0 && values["pr-body"] === void 0) {
+    io.err(`--defs-root は --pr-body と使います
 
 ${USAGE}`);
     return 2;
@@ -19536,10 +19554,15 @@ ${USAGE}`);
     if (prMode) {
       const bodyFile = values["pr-body"] ?? "";
       const issueFile = values.issue ?? "";
+      const defsRoot = values["defs-root"];
+      if (defsRoot !== void 0 && !isDir(defsRoot)) {
+        throw new ConfigError(`--defs-root のディレクトリがありません: ${defsRoot}`);
+      }
       const result2 = runPrBody({
         stage,
         root,
         rulesDir,
+        defsRoot: defsRoot === void 0 ? void 0 : resolve(defsRoot),
         body: readArgFile(bodyFile, "--pr-body"),
         bodyFile,
         issue: parseIssueJson(readArgFile(issueFile, "--issue"), issueFile)
@@ -19582,7 +19605,8 @@ ${USAGE}`
     "no-write",
     "export-inputs",
     "pr-body",
-    "issue"
+    "issue",
+    "defs-root"
   ];
   if (others.some((k) => values[k] !== void 0)) {
     io.err(
@@ -19654,6 +19678,7 @@ function parse2(argv) {
       "export-inputs": { type: "string" },
       "pr-body": { type: "string" },
       issue: { type: "string" },
+      "defs-root": { type: "string" },
       "pr-check": { type: "boolean" },
       base: { type: "string" },
       branch: { type: "string" },

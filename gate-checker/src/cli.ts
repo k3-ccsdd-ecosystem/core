@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // gate-check --stage <n> --root <repo-path> [--rules-dir <dir>] [--record | --subitem <ID>] [--no-write] [--json]
 // gate-check --stage <n> --root <repo-path> --export-inputs <dir>
-// gate-check --stage <n> --root <repo-path> --pr-body <file> --issue <file> [--json]
+// gate-check --stage <n> --root <repo-path> --pr-body <file> --issue <file> [--defs-root <path>] [--json]
 // gate-check --pr-check --base <rev> [--branch <name>] [--main] [--github] --root <repo-path> [--json]
 // gate-check --stage <n> --root <repo-path> --record-state
 
-import { appendFileSync, existsSync, readFileSync, realpathSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -45,6 +45,7 @@ removed: origin/main にあり HEAD に無い）。取得はしない。出せ�
   --export-inputs <dir>    入力記録の固定先を <dir>/<段階番号 2 桁>/<リポジトリ名>/<パス> に取り出す（検査はしない。取り出せなければ 1）
   --pr-body <file>         実装の PR の本文を検査する（--issue と併せて使う。成果物は検査しない）
   --issue <file>           Issue（gh issue view <番号> --json number,title,body の出力）
+  --defs-root <path>       --pr-body の ID の解決に、このディレクトリの成果物の定義も使う（例: 作業ブランチの取り出し先）
   --pr-check               PR ごとの成果物と判定記録の検査（下の 4 つと併せて使う）
   --base <rev>             差分の起点（PR では base の先端、main への push では push の前のコミット）
   --branch <name>          PR を出すブランチ（stage-<n> ならその段階も検査する）
@@ -64,6 +65,8 @@ export interface Io {
   out: (s: string) => void;
   err: (s: string) => void;
 }
+
+const isDir = (path: string): boolean => existsSync(path) && statSync(path).isDirectory();
 
 function readArgFile(path: string, option: string): string {
   if (!existsSync(path)) throw new ConfigError(`${option} のファイルがありません: ${path}`);
@@ -93,6 +96,10 @@ export function main(argv: string[], io: Io = { out: console.log, err: console.e
   const stage = Number(values.stage);
   if (!values.stage || !Number.isInteger(stage) || stage < 1 || stage > 12) {
     io.err(`--stage に 1〜12 の整数を指定してください\n\n${USAGE}`);
+    return 2;
+  }
+  if (values["defs-root"] !== undefined && values["pr-body"] === undefined) {
+    io.err(`--defs-root は --pr-body と使います\n\n${USAGE}`);
     return 2;
   }
   if (values["record-state"]) return mainRecordState(values, stage, io);
@@ -126,10 +133,15 @@ export function main(argv: string[], io: Io = { out: console.log, err: console.e
     if (prMode) {
       const bodyFile = values["pr-body"] ?? "";
       const issueFile = values.issue ?? "";
+      const defsRoot = values["defs-root"];
+      if (defsRoot !== undefined && !isDir(defsRoot)) {
+        throw new ConfigError(`--defs-root のディレクトリがありません: ${defsRoot}`);
+      }
       const result = runPrBody({
         stage,
         root,
         rulesDir,
+        defsRoot: defsRoot === undefined ? undefined : resolve(defsRoot),
         body: readArgFile(bodyFile, "--pr-body"),
         bodyFile,
         issue: parseIssueJson(readArgFile(issueFile, "--issue"), issueFile),
@@ -175,6 +187,7 @@ function mainPrCheck(values: Values, io: Io): number {
     "export-inputs",
     "pr-body",
     "issue",
+    "defs-root",
   ];
   if (others.some((k) => values[k as keyof Values] !== undefined)) {
     io.err(
@@ -245,6 +258,7 @@ function parse(argv: string[]) {
       "export-inputs": { type: "string" },
       "pr-body": { type: "string" },
       issue: { type: "string" },
+      "defs-root": { type: "string" },
       "pr-check": { type: "boolean" },
       base: { type: "string" },
       branch: { type: "string" },

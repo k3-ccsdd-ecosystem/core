@@ -1,5 +1,7 @@
 // 実装の PR の本文の検査（--pr-body、--issue。docs/reference/process/gates.md の「実装の PR の本文の検査」、docs/reference/process/ids.md の「Issue・PR・コミットでの書き方」）。
 
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { main } from "../src/cli.ts";
 import { GIT_BASE_ENV } from "../src/git.ts";
@@ -38,8 +40,14 @@ const BODY = [
   "",
 ].join("\n");
 
-const check = (root: string, body: string, issue: IssueJson = ISSUE, stage = 3): GateResult =>
-  runPrBody({ stage, root, rulesDir: RULES_DIR, body, bodyFile: "pr-body.md", issue });
+const check = (
+  root: string,
+  body: string,
+  issue: IssueJson = ISSUE,
+  stage = 3,
+  defsRoot?: string,
+): GateResult =>
+  runPrBody({ stage, root, rulesDir: RULES_DIR, body, bodyFile: "pr-body.md", issue, defsRoot });
 
 describe("実装の PR の本文", () => {
   it("Issue の Refs: を引き継ぎ、Closes が Issue の番号なら合格", () => {
@@ -128,6 +136,46 @@ describe("実装の PR の本文", () => {
   });
 });
 
+describe("作業ブランチの定義も読む（--defs-root）", () => {
+  const ISSUE8: IssueJson = { number: 4, body: "Refs: RES-1 RES-2 NFR-3" };
+  const BODY8 = "Refs: RES-1 RES-2 NFR-3\n\nCloses #4\n";
+  /** main への IaC の実装の PR の木: 段階 8 の成果物が無い */
+  const mainTree = () => {
+    const root = productRoot("todo-infra-pass", remotes);
+    rmSync(join(root, "docs/08-infra"), { recursive: true });
+    return root;
+  };
+  const stageTree = () => productRoot("todo-infra-pass", remotes);
+
+  it("PR の木に無い RES を、作業ブランチの取り出し先の定義で解決する", () => {
+    const root = mainTree();
+    expect(errorCodes(check(root, BODY8, ISSUE8, 8))).toEqual([
+      "pr.refs.unresolved",
+      "pr.refs.unresolved",
+    ]);
+    const result = check(root, BODY8, ISSUE8, 8, stageTree());
+    expect(errorCodes(result)).toEqual([]);
+    expect(result.passed).toBe(true);
+  });
+
+  it("どちらにも定義の無い ID は不合格", () => {
+    const body = BODY8.replace("NFR-3", "NFR-3 RES-9");
+    expect(errorCodes(check(mainTree(), body, ISSUE8, 8, stageTree()))).toEqual([
+      "pr.refs.unresolved",
+    ]);
+  });
+
+  it("固定先を読めなかった警告は、どちらでも読めなかった入力記録の分だけを残す", () => {
+    const root = mainTree();
+    rmSync(join(root, "docs/07-nfr/inputs.md"));
+    expect(check(root, BODY8, ISSUE8, 8).summary.warnings).toBeGreaterThan(0);
+    expect(check(root, BODY8, ISSUE8, 8, stageTree()).summary.warnings).toBe(0);
+    const defs = stageTree();
+    rmSync(join(defs, "docs/07-nfr/inputs.md"));
+    expect(check(root, BODY8, ISSUE8, 8, defs).summary.warnings).toBeGreaterThan(0);
+  });
+});
+
 describe("CLI（--pr-body、--issue）", () => {
   const run = (args: string[]) => {
     const out: string[] = [];
@@ -162,6 +210,19 @@ describe("CLI（--pr-body、--issue）", () => {
     });
   });
 
+  it("--defs-root のディレクトリの定義で解決すれば 0、無ければ 1", () => {
+    const root = productRoot("todo-infra-pass", remotes);
+    rmSync(join(root, "docs/08-infra"), { recursive: true });
+    const dir = tempDir();
+    write(dir, "issue.json", JSON.stringify({ number: 4, body: "Refs: RES-1" }));
+    write(dir, "body.md", "Refs: RES-1\n\nCloses #4\n");
+    const args = ["--stage", "8", "--root", root, "--pr-body", `${dir}/body.md`];
+    const issue = ["--issue", `${dir}/issue.json`];
+    expect(run([...args, ...issue]).code).toBe(1);
+    const defs = productRoot("todo-infra-pass", remotes);
+    expect(run([...args, ...issue, "--defs-root", defs]).code).toBe(0);
+  });
+
   it.each([
     ["--issue が無い", (d: string) => ["--pr-body", `${d}/ok.md`]],
     [
@@ -180,6 +241,18 @@ describe("CLI（--pr-body、--issue）", () => {
       "--record と併用",
       (d: string) => ["--pr-body", `${d}/ok.md`, "--issue", `${d}/issue.json`, "--record"],
     ],
+    [
+      "--defs-root のディレクトリが無い",
+      (d: string) => [
+        "--pr-body",
+        `${d}/ok.md`,
+        "--issue",
+        `${d}/issue.json`,
+        "--defs-root",
+        `${d}/none`,
+      ],
+    ],
+    ["--defs-root を --pr-body なしで使う", (d: string) => ["--defs-root", d]],
   ])("引数の誤りは 2: %s", (_name, extra) => {
     const dir = tempDir();
     write(dir, "issue.json", JSON.stringify(ISSUE));
