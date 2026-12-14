@@ -600,6 +600,9 @@ functions:
       - claude/rules/commands.md # 段階 8 の読み取りのコマンドと、所有者が行う操作
       - claude/rules/delegation.md # クラウドとリポジトリの設定は所有者が行う
       - docs/how-to/maintain.md # 「リポジトリの設定の適用」の外部の貢献者の workflow の実行の承認（L306）
+    template-infra:
+      - bootstrap/ # AWS 側の最初の準備（OIDC プロバイダ、plan 用と apply 用のロール、state のバケット、予算。L294）
+      - README.md # 「AWS と GitHub の連携の準備」
 
   # F7 実行の記録
   F7-1:
@@ -757,6 +760,15 @@ functions:
       - claude/rules/git-issue-pr.md # 8-6 の実装ブランチは main から、PR は main へ（L292）
       - claude/rules/commands.md # 段階 8 の IaC の検査と plan のコマンド
       - claude/settings.infra.json # terraform version・providers lock、tflint の allow。apply・destroy と state を書き換えるコマンドの deny（L302）
+    template-infra:
+      - .github/workflows/ci.yml # job iac-check、plan
+      - .tflint.hcl # tflint の規則のプラグイン
+      - CLAUDE.md # 構成規約（Terraform の版、モジュールと環境の置き場、コマンド）
+      - envs/.gitkeep # 環境の置き場
+      - modules/.gitkeep # モジュールの置き場
+    actions:
+      - terraform-check/action.yml # IaC の静的検査の部品
+      - terraform-plan/action.yml # plan と要約の部品
   F9-7:
     core:
       - claude/skills/ccsdd-infra-design/SKILL.md # 8-7（デプロイの対象と元のコミット、読む出力、ロールバック）
@@ -767,6 +779,15 @@ functions:
       - gate-checker/src/artifacts.ts # 入力記録のコミットとの一致（rowValues[].input。L298）
       - gate-checker/src/run.ts # 入力記録の行のコミットの読み取り（rowValues[].input）
       - claude/settings.infra.json # workflow の起動と再実行、保留中のデプロイの承認の deny（L302）
+    template-infra:
+      - .github/workflows/apply.yml # main への push の後の apply（environment の承認）
+      - .github/workflows/deploy.yml # 手動のデプロイ（ビルドの job と配る job。L296）
+    actions:
+      - terraform-apply/action.yml # apply の部品
+      - terraform-output/action.yml # IaC の秘密でない出力の受け渡しの部品
+      - build-node/action.yml # 入力記録の固定先のビルドの部品（認証情報を持たない job）
+      - deploy-static-s3/action.yml # fe の配置の部品
+      - deploy-ec2-ssm/action.yml # be の配置の部品
   F9-8:
     core:
       - claude/skills/ccsdd-infra-design/SKILL.md # 8-2 の「疎通の確認」（ヘルスチェック、代表画面、代表 API）
@@ -775,3 +796,7 @@ functions:
       - templates/infra/08-infra/environments.md # 疎通の確認
       - templates/infra/08-infra/operation.md # 疎通
       - gate-checker/rules/stage-8.json # 全疎通の確認に結果（valuesFrom）、全行の合格（gateOnly）
+    template-infra:
+      - .github/workflows/deploy.yml # job smoke
+    actions:
+      - smoke/action.yml # 疎通の確認の部品
