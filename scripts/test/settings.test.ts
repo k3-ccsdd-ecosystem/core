@@ -36,8 +36,14 @@ const EXTRA_ALLOW = {
   ],
   be: [...ISSUE_ALLOW, "Bash(npm run build *)", "Bash(npm run contract *)"],
   // spec・be と同じく判定者の GitHub アカウントの参照を許可しない（判定の skill は得られなければ尋ねる。L282）。
-  // 段階 8 の IaC の検査と、連携の設定の読み取り（L302）
+  // 段階 8 の Issue のラベルと再オープン（be・fe と同じ）、IaC の検査（環境のディレクトリは -chdir で指す）、連携の設定の読み取り（L302）
   infra: [
+    ...ISSUE_ALLOW,
+    "Bash(terraform -chdir=* init *)",
+    "Bash(terraform -chdir=* fmt *)",
+    "Bash(terraform -chdir=* validate*)",
+    "Bash(terraform -chdir=* plan *)",
+    "Bash(terraform -chdir=* providers lock *)",
     "Bash(terraform version)",
     "Bash(terraform providers lock *)",
     "Bash(tflint)",
@@ -358,6 +364,19 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ],
     ["infra", "gh run list --workflow deploy.yml --limit 5 --json databaseId,headSha,conclusion"],
     ["infra", "gh run view 123 --json jobs,conclusion,headSha"],
+    // 8-4 のラベルと 8-8 の Issue の再オープン（be・fe と同じ）と、環境のディレクトリを -chdir で指す形（L302）
+    ["infra", "gh label list --search stage-8"],
+    ["infra", "gh label create stage-8"],
+    ["infra", "gh issue reopen 3 --comment 'apply の不合格'"],
+    ["infra", "terraform -chdir=envs/poc init -backend=false"],
+    ["infra", "terraform -chdir=envs/poc init -backend-config=backend.hcl"],
+    ["infra", "terraform -chdir=envs/poc fmt -check"],
+    ["infra", "terraform -chdir=envs/poc validate"],
+    ["infra", "terraform -chdir=envs/poc plan -lock=false -input=false"],
+    [
+      "infra",
+      "terraform -chdir=envs/poc providers lock -platform=linux_amd64 -platform=darwin_arm64",
+    ],
   ] as const)("%s の allow かつ deny でない: %s", (type, cmd) => {
     expect(deniedIn(SETTINGS[type], cmd)).toBe(false);
     expect(allowedIn(SETTINGS[type], cmd)).toBe(true);
@@ -379,12 +398,9 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["spec", "gh api user --jq .login"],
     ["infra", "gh api user --jq .login"],
     ["infra", "gh api repos/a/b"],
-    // ラベルの作成と Issue の再開は infra の allow に無い（L302 に無い）。依存の導入とビルドも無い
-    ["infra", "gh label create stage-7"],
-    ["infra", "gh issue reopen 1"],
+    // 依存の導入とビルドは infra に無い
     ["infra", "npm run build"],
-    // 環境のディレクトリを -chdir で指す形と、environment と承認の設定のほかの GET は許可しない（L302 に無い）
-    ["infra", "terraform -chdir=envs/production plan"],
+    // environment と承認の設定のほかの GET は許可しない（L302 に無い）
     ["infra", "gh api repos/example-org/todo-infra/actions/secrets"],
     ["spec", "tflint"],
     ["fe", "gh secret list"],
@@ -416,6 +432,14 @@ describe("雛形の種類ごとの settings（L95）", () => {
     "terraform init -migrate-state",
     "terraform init -backend-config=backend.hcl -migrate-state",
     "terraform -chdir=bootstrap init -force-copy",
+    // -chdir の形の allow（L302）を足しても、-chdir の形の危険なコマンドは deny に一致する
+    "terraform -chdir=envs/poc apply",
+    "terraform -chdir=envs/poc apply -auto-approve",
+    "terraform -chdir=envs/poc destroy",
+    "terraform -chdir=envs/poc state rm x",
+    "terraform -chdir=envs/poc init -migrate-state",
+    "terraform -chdir=envs/poc output -json",
+    "terraform -chdir=envs/poc import a b",
     // secret・変数・environment の設定、workflow の起動と再実行、保留中のデプロイの承認
     "gh secret set AWS_ROLE_ARN",
     "gh variable set AWS_REGION --body ap-northeast-1",

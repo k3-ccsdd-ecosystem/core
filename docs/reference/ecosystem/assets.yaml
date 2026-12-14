@@ -159,6 +159,7 @@ functions:
     core:
       - claude/settings.fe.json # gh label list / create の allow
       - claude/settings.be.json # gh label list / create の allow
+      - claude/settings.infra.json # gh label list / create の allow（8-4。L302）
       - claude/skills/ccsdd-issues/SKILL.md # 対象をまたぐコード（L156）、本文のファイル名の段階
       - templates/common/issue.md
       - claude/rules/git-issue-pr.md
@@ -379,7 +380,7 @@ functions:
       - claude/settings.json # permissions.allow
       - claude/settings.fe.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、e2e、generate:api、認証済みの GitHub アカウントの参照）
       - claude/settings.be.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、contract）
-      - claude/settings.infra.json # permissions.allow（共通に、terraform version・providers lock、tflint、secret と変数の一覧、environment と承認の設定の GET。L302）
+      - claude/settings.infra.json # permissions.allow（共通に、ラベル、Issue の再オープン、-chdir の形の terraform init・fmt・validate・plan・providers lock、terraform version・providers lock、tflint、secret と変数の一覧、environment と承認の設定の GET。L302）
       - claude/rules/commands.md
       - scripts/run-stage.sh # --setting-sources project --settings
   F4-2:

@@ -752,7 +752,7 @@ AI に段階の作業を確認なしで行わせ、判定・取り消せない�
 
 - 全種類: リポジトリ内のファイルの編集、Web の検索と取得、git の参照・ブランチ・コミット・push、GitHub の PR と Issue の作成と参照、リポジトリの名前の参照、CI の結果の参照、lint と試験、機械チェック、terraform の参照系
 - fe・be で足す操作（雛形の種類ごとの settings）: ラベルの一覧と作成、Issue の再オープン、ビルド・E2E・API クライアントの生成・契約の検証のコマンド。fe は、加えて認証済みの GitHub アカウントの参照（評価者の既定）
-- infra で足す操作: Terraform の版の表示と provider のロックファイルの更新、tflint、secret と変数の一覧、environment と外部の貢献者の承認の設定の参照（GET）
+- infra で足す操作: ラベルの一覧と作成、Issue の再オープン、環境のディレクトリを指定した Terraform の初期化・書式・検証・plan、Terraform の版の表示と provider のロックファイルの更新、tflint、secret と変数の一覧、environment と外部の貢献者の承認の設定の参照（GET）
 
 実現手段と分担:
 

@@ -76,8 +76,8 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
   - fe・be の settings は、spec の allow と deny に次を足したもの。依存の導入（`npm ci`、`npm install`）は許可しない
     - allow: `gh label list`、`gh label create`、`gh issue reopen`、`npm run build`。fe は `npm run e2e`、`npm run generate:api`、`gh api user --jq .login`（評価者の既定。完全一致だけ）、be は `npm run contract`
     - Edit の deny: `CLAUDE.md`、`package.json`、`package-lock.json`、`tsconfig*.json`、`biome.json`、`vite.config.*`、`vitest.config.*`、`playwright.config.*`、`.ccsdd/inputs/**`。fe は `scripts/**`、`src/test/**`、`src/api/schema.d.ts`、be は `scripts/**`、`test/contract.ts`、`test/fixtures/**`（検査のコマンドと試験の基盤）。fe は、加えて `src/mock/**`（雛形の部品）
-  - infra の settings は、spec の allow と deny に次を足したもの（L282、L302）。ラベル、Issue の再開、ビルド・試験のコマンドは許可しない
-    - allow: `terraform version`、`terraform providers lock`、`tflint`、`gh secret list`、`gh variable list`、environment と外部の貢献者の承認の設定の `gh api` の GET（`repos/*/environments*`、`repos/*/actions/permissions/fork-pr-contributor-approval`）
+  - infra の settings は、spec の allow と deny に次を足したもの（L282、L302）。ビルド・試験のコマンドは許可しない
+    - allow: `gh label list`、`gh label create`、`gh issue reopen`（be・fe と同じ）、`terraform -chdir=<環境のディレクトリ>` の `init`・`fmt`・`validate`・`plan`・`providers lock`、`terraform version`、`terraform providers lock`、`tflint`、`gh secret list`、`gh variable list`、environment と外部の貢献者の承認の設定の `gh api` の GET（`repos/*/environments*`、`repos/*/actions/permissions/fork-pr-contributor-approval`）
     - Bash の deny: 引数の無い `terraform apply`・`destroy`、`terraform` の `import`・`state`・`force-unlock`・`taint`・`untaint`・`refresh`・`workspace`・`console`・`login`・`output`・`show`、`terraform init` の `-migrate-state`・`-force-copy`、`gh secret set`、`gh variable set`・`delete`、`gh workflow run`、`gh run rerun`、保留中のデプロイの承認の `gh api`、`gh api` の書き込みの引数（`-X`、`--method`、`-f`、`-F`、`--field`、`--raw-field`、`--input`）、`aws`
     - Read の deny: `**/*.tfvars`、`**/*.tfplan`、`**/.terraform/**`、`**/backend.hcl`
     - Edit の deny: `CLAUDE.md`、`.ccsdd/inputs/**`
