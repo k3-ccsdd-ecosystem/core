@@ -93,7 +93,8 @@
 - 終了コード 4: 小項目の機械チェックが不合格。表示された不合格の検査を読み、その小項目を起動し直す
 - 終了コード 1 か、上に無い終了コード: [段階に共通の操作](../common.md) の「ヘッドレスの起動」の確かめ方
 - 8-5 が設定の不足を報告した: 報告の足りない設定を、3 の「GitHub の設定」で足してから 8-5 を起動し直す
-- 8-6 が、PR の CI の plan の認証か backend の失敗を報告した: 3 の「GitHub の設定」の secret と変数の名前、`bootstrap/` の `github_repo` と environment の名前が合っているかを確かめる。直したら、PR の CI を再実行する
+- 8-6 が、PR の CI の plan の認証か backend の失敗を報告した: 3 の「GitHub の設定」の secret と変数の名前、`bootstrap/` の `github_repo` と environment の名前が合っているかを確かめる。plan が `Not authorized to perform sts:AssumeRoleWithWebIdentity` で失敗したなら、`bootstrap/` の `oidc_subject_prefix` が `gh api repos/<組織>/<リポジトリ>/actions/oidc/customization/sub --jq .sub_claim_prefix` の値と同じかも確かめ、違えば `terraform.tfvars` を直して `bootstrap/` を apply し直す（template-infra の README の「AWS と GitHub の連携の準備」）。直したら、PR の CI を再実行する
+- 8-6 の PR の `pr-body` が「`Refs:` の ID `RES-<n>` が定義されていません」で不合格になった: 8-1 の成果物を作業ブランチ `stage-8` に push 済みかを確かめる。push したら、PR の CI を再実行する
 - 8-6 の PR の CI（IaC の検査、plan）がリソースの定義の誤りで不合格になった: 同じ Issue 番号で 9 を起動し直す
 - apply の job が承認待ちにならない: environment のデプロイできるブランチと、実行のブランチが main かを確かめる
 - 8-8 がデプロイか疎通の不合格を報告した: 報告の事実を読み、原因のモジュールの Issue（skill が再び開いたもの）を 8-6 で直す。原因が be か fe のコードなら、3 の「依頼の取り込み」と同じ道で依頼する
