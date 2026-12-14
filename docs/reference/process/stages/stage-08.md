@@ -43,15 +43,15 @@
 
 | ID | テンプレート | skill | subagent | 機械チェック |
 |---|---|---|---|---|
-| 8-1 | `infra/08-infra/architecture.md` | `ccsdd-infra-design`（実装前） | infra-designer | 必須節、構成図の図、表の全列、全リソースが構成図にある、モジュールの対応、全非機能要件に対応、`RES` の形式・重複・参照 |
-| 8-2 | `infra/08-infra/environments.md` | `ccsdd-infra-design`（実装前） | infra-designer | 必須節、表の全列、秘密情報の値、環境ごとの承認者、疎通の確認の 3 種 |
-| 8-3 | `infra/08-infra/requests.md` | `ccsdd-infra-design`（実装前） | infra-designer | 必須節、表か「なし」、表の全列、状態の値 |
-| 8-4 | `common/issue.md` | `ccsdd-issues`（実装前） | infra-developer（実装前） | —（判定の PR の CI が段階の Issue の完了を検査する） |
-| 8-5 | `infra/08-infra/pipeline.md` | `ccsdd-pipeline`（実装前） | infra-developer（実装前） | 必須節、表の全列、確認の結果 |
-| 8-6 | `common/pr.md` | `ccsdd-implement`（実装前） | infra-developer（実装前） | —（実装の PR ごとに CI が IaC の検査、plan、PR の本文を検査する） |
-| 8-7 | `infra/08-infra/deploy.md` | `ccsdd-infra-design`（実装前） | infra-designer | 必須節、表の全列、デプロイの対象が 7-2 の固定先 |
-| 8-8 | `infra/08-infra/operation.md` | `ccsdd-pipeline`（実装前） | infra-developer（実装前） | 必須節、実行の URL・コミット・日時、デプロイの対象が 7-2 の固定先、全疎通の確認に結果 |
-| 8-9 | `common/gate.md` | `ccsdd-gate`（実装前） | reviewer | 段階 8 の完了条件のすべて（依頼の取り込み、全疎通の合格を含む）。CI では判定記録、IaC の検査、段階の Issue の完了も |
+| 8-1 | `infra/08-infra/architecture.md` | `ccsdd-infra-design` | infra-designer | 必須節、構成図の図、表の全列、全リソースが構成図にある、モジュールの対応、全非機能要件に対応、`RES` の形式・重複・参照 |
+| 8-2 | `infra/08-infra/environments.md` | `ccsdd-infra-design` | infra-designer | 必須節、表の全列、秘密情報の値、環境ごとの承認者、疎通の確認の 3 種 |
+| 8-3 | `infra/08-infra/requests.md` | `ccsdd-infra-design` | infra-designer | 必須節、表か「なし」、表の全列、状態の値 |
+| 8-4 | `common/issue.md` | `ccsdd-issues` | infra-developer | —（判定の PR の CI が段階の Issue の完了を検査する） |
+| 8-5 | `infra/08-infra/pipeline.md` | `ccsdd-pipeline` | infra-developer | 必須節、表の全列、確認の結果 |
+| 8-6 | `common/pr.md` | `ccsdd-implement` | infra-developer | —（実装の PR ごとに CI が IaC の検査、plan、PR の本文を検査する） |
+| 8-7 | `infra/08-infra/deploy.md` | `ccsdd-infra-design` | infra-designer | 必須節、表の全列、デプロイの対象が 7-2 の固定先 |
+| 8-8 | `infra/08-infra/operation.md` | `ccsdd-pipeline` | infra-developer | 必須節、実行の URL・コミット・日時、デプロイの対象が 7-2 の固定先、全疎通の確認に結果 |
+| 8-9 | `common/gate.md` | `ccsdd-gate` | reviewer | 段階 8 の完了条件のすべて（依頼の取り込み、全疎通の合格を含む）。CI では判定記録、IaC の検査、段階の Issue の完了も |
 
 - 8-1〜8-3、8-7 は 1 つの skill が小項目ごとに作る。8-5 と 8-8 は、所有者の操作の結果を読み取りで確かめて記録する skill（「小項目ごとの決まり」）
 
@@ -150,7 +150,8 @@
 
 ### デプロイ
 
-- workflow は、7-2 の入力記録の fe と be のコミットを取り出してビルドし、IaC の出力（8-7 の「読む出力」）の置き先に配る
+- workflow は、7-2 の入力記録（`docs/07-nfr/inputs.md` の「固定する参照先」）の fe と be のコミットを取り出してビルドし、IaC の出力（8-7 の「読む出力」）の置き先に配る
+- ビルドは、AWS の認証情報と OIDC を持たない job（`build-fe`、`build-be`）で行う。environment の承認を待つのは配る job（`deploy-fe`、`deploy-be`）で、ビルドの成果物を配るだけにする
 - 7-2 の固定先が変わったら（main へのマージ）、所有者の承認の後にデプロイし直す
 - ロールバックは、所有者が、前に成功したデプロイの実行を再実行する。再実行は元の実行のコミットを使い、30 日まで行える
 
@@ -164,6 +165,7 @@
 | 環境とデプロイ方式 | `docs/08-infra/environments.md` | 段階 9、段階 12 |
 | デプロイ手順 | `docs/08-infra/deploy.md` | 段階 12（リリース計画） |
 | 稼働記録（稼働環境の URL、デプロイしたコミット） | `docs/08-infra/operation.md` | 段階 10（試験対象の固定） |
-| IaC コード | `envs/`、`modules/` | 段階 9（監視を IaC で足す） |
+| IaC コード（環境） | `envs/` | 段階 9（監視を IaC で足す） |
+| IaC コード（モジュール） | `modules/` | 段階 9（監視を IaC で足す） |
 
 - 段階 9 以降は、同じ infra リポジトリで受け取る

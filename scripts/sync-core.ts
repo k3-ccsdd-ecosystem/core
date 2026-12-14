@@ -44,7 +44,7 @@ export function isRepoType(value: unknown): value is RepoType {
   return typeof value === "string" && (TYPES as readonly string[]).includes(value);
 }
 
-/** 段階番号 → 段階を行う雛形の種類。段階 7 以降の skill と subagent は spec / fe / be に配らない */
+/** 段階番号 → 段階を行う雛形の種類。段階 7・8 の skill と subagent は infra だけに配る。段階 9 以降は種類が決まるまで配らない */
 export const STAGE_TYPES: Readonly<Record<string, RepoType>> = {
   "1": "spec",
   "2": "spec",
@@ -53,6 +53,7 @@ export const STAGE_TYPES: Readonly<Record<string, RepoType>> = {
   "5": "be",
   "6": "fe",
   "7": "infra",
+  "8": "infra",
 };
 
 /** 段階に依らず全種類に配る skill と subagent（L90） */

@@ -21,7 +21,7 @@
 | 段階全体の機械チェック | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --no-write` |
 | PR と CI | `gh pr view stage-<n>`、`gh pr checks stage-<n>` |
 
-段階 3〜7 では、加えて次のコマンドを使う（fe・be の settings の allow にある。infra の settings の allow には、段階のラベルと Issue を再び開くコマンドと、`npm run build`・`npm run contract`・`npm run generate:api`・`npm run e2e` が無い。段階 7 はそれらを使わない）:
+段階 3〜8 では、加えて次のコマンドを使う（fe・be の settings の allow にある。infra の settings の allow には、段階のラベルと Issue を再び開くコマンドと、`npm run build`・`npm run contract`・`npm run generate:api`・`npm run e2e` が無い。段階 7 はそれらを使わない。段階 8 で段階のラベルの作成か Issue の再開が拒否されたら、回避せずに報告する）:
 
 | すること | コマンド |
 |---|---|
@@ -53,6 +53,25 @@
 | E2E（fe） | `npm run e2e` |
 | 入力記録の固定先の取り出し | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --export-inputs .ccsdd/inputs` |
 | 実装の PR の本文の検査 | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --pr-body .ccsdd/runs/pr-body-issue-<番号>.md --issue .ccsdd/runs/issue-<番号>.json` |
+
+段階 8（infra）では、加えて次のコマンドを使う（infra の settings の allow にある。L302）:
+
+| すること | コマンド |
+|---|---|
+| Terraform の版 | `terraform version` |
+| IaC の書式の検査と整形 | `terraform fmt -check -recursive`、`terraform fmt -recursive` |
+| backend なしの初期化と検証（環境ごと） | `terraform -chdir=envs/<環境> init -backend=false`、`terraform -chdir=envs/<環境> validate` |
+| IaC の静的検査 | `tflint --init`、`tflint --recursive` |
+| lock ファイルの更新（環境ごと） | `terraform -chdir=envs/<環境> providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=windows_amd64` |
+| plan（環境ごと。手元は所有者の認証情報） | `terraform -chdir=envs/<環境> plan -lock=false -input=false` |
+| GitHub の secret と変数の名前 | `gh secret list`、`gh secret list --env <environment>`、`gh variable list`、`gh variable list --env <environment>` |
+| environment の承認者とデプロイできるブランチ | `gh api repos/<組織>/<リポジトリ>/environments/<environment>`、`gh api repos/<組織>/<リポジトリ>/environments/<environment>/deployment-branch-policies` |
+| 外部の貢献者の workflow の承認の設定 | `gh api repos/<組織>/<リポジトリ>/actions/permissions/fork-pr-contributor-approval` |
+| workflow の実行の結果 | `gh run list --workflow <ファイル> --limit 5 --json databaseId,headSha,conclusion,createdAt,url`、`gh run view <番号> --json jobs,conclusion,headSha,createdAt,url` |
+
+- `-chdir` を付けた形は、settings の allow に無い（allow はルートで実行する `terraform init *`・`validate *`・`plan *`・`providers lock *` の形）。許可を求められたら所有者が承認する。ヘッドレスの起動で拒否されたら、回避せずに、拒否されたコマンドを報告する
+- 次の操作は所有者が行い、Claude は実行しない（settings の deny にある）: `terraform apply`・`destroy`・`import`・`state`・`output`・`show`・`console` など state を書き換える・値を表示するコマンド、`terraform init -migrate-state`、`gh secret set`、`gh variable set`・`delete`、`gh workflow run`、`gh run rerun`、保留中のデプロイの承認、`gh api` の書き込み、`aws`
+- `*.tfvars`、`*.tfplan`、`.terraform/`、`backend.hcl` を読まない（settings の Read の deny）。秘密の値と、アカウント ID、ロールの ARN、バケット名を成果物・Issue・PR・報告に書かない（`security.md`）
 
 - 固定先のファイルは `git show` で読むだけにし、作業ツリーにコピーしない。取り出し先（`.ccsdd/inputs/`）は gate-check と雛形のコマンドが書き、AI は編集しない
 - 依存の導入（`npm ci`、`npm install`）と、ビルド・試験の設定の変更は行わない。依存が足りないときは報告する

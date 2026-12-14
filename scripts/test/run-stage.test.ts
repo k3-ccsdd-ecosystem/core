@@ -155,6 +155,15 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
     ["7", "7-2", "ccsdd-inputs"],
     ["7", "7-3", "ccsdd-nfr"],
     ["7", "7-4", "ccsdd-gate"],
+    ["8", "8-1", "ccsdd-infra-design"],
+    ["8", "8-2", "ccsdd-infra-design"],
+    ["8", "8-3", "ccsdd-infra-design"],
+    ["8", "8-4", "ccsdd-issues"],
+    ["8", "8-5", "ccsdd-pipeline"],
+    ["8", "8-6", "ccsdd-implement"],
+    ["8", "8-7", "ccsdd-infra-design"],
+    ["8", "8-8", "ccsdd-pipeline"],
+    ["8", "8-9", "ccsdd-gate"],
   ])("段階 %s の小項目 %s は %s で起動する", (stage, subitem, skill) => {
     const r = runStage([stage, subitem]);
     expect(r.status).toBe(0);
@@ -227,6 +236,7 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
     ["5", "5-8", "判定を伝える", "ccsdd-gate"],
     ["6", "6-5", "判定を伝える", "ccsdd-gate"],
     ["7", "7-4", "判定を伝える", "ccsdd-gate"],
+    ["8", "8-9", "判定を伝える", "ccsdd-gate"],
   ] as const;
 
   it.each(DIALOG_ENTRIES)(

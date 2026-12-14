@@ -55,8 +55,8 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
 | `gate-checker/` | 完了条件の機械チェック CLI（TypeScript）。`rules/` に完了条件を宣言的に置く | `.ccsdd/gate-checker/`（`dist/` と `rules/`） | ○ | ○ | ○ | ○ |
 | `claude/` | 製品リポジトリの AI 設定（rules / agents / skills） | `.claude/` | 下の 3 行 | 下の 3 行 | 下の 3 行 | 下の 3 行 |
 | `claude/rules/`、`claude/agents/reviewer.md`、`claude/skills/ccsdd-gate/` | rule、品質担当の subagent、判定の skill | `.claude/` | ○ | ○ | ○ | ○ |
-| `claude/skills/` の段階の skill | 段階の skill | `.claude/skills/` | 段階 1・2 | 段階 3・6 | 段階 4・5 | 段階 7 |
-| `claude/agents/` の工程担当の subagent | 工程担当の subagent | `.claude/agents/` | 段階 1・2 | 段階 3・6 | 段階 4・5 | 段階 7 |
+| `claude/skills/` の段階の skill | 段階の skill | `.claude/skills/` | 段階 1・2 | 段階 3・6 | 段階 4・5 | 段階 7・8 |
+| `claude/agents/` の工程担当の subagent | 工程担当の subagent | `.claude/agents/` | 段階 1・2 | 段階 3・6 | 段階 4・5 | 段階 7・8 |
 | `claude/settings.json`、`claude/settings.fe.json`、`claude/settings.be.json`、`claude/settings.infra.json` | 雛形の種類（spec / fe / be / infra）ごとの settings（permissions） | `.claude/settings.json` | `claude/settings.json` | `claude/settings.fe.json` | `claude/settings.be.json` | `claude/settings.infra.json` |
 | `vendored/<種類>/skills/<skill 名>/` | 輸入物（skills-vendored から無改変で取り込んだ外部の skill とライセンスの写し）。輸入物ごとのライセンス（輸入の記録の SPDX の識別子）に従い、core の LICENSE（MIT）の対象の外 | `.claude/skills/<skill 名>/`（種類は置き場のディレクトリ名） | `vendored/common/skills/`、`vendored/spec/skills/` | `vendored/common/skills/`、`vendored/fe/skills/` | `vendored/common/skills/`、`vendored/be/skills/` | `vendored/common/skills/`、`vendored/infra/skills/` |
 | `vendored/vendored.lock` | 輸入の記録（出所、ライセンス、ファイルごとの hash） | 配布しない | — | — | — | — |
@@ -70,13 +70,18 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
 - 種類の決め方
   - skill: SKILL.md の `metadata.ccsdd-stage` の段階。複数の種類の段階を担当する skill（`ccsdd-inputs`、`ccsdd-issues`、`ccsdd-implement`）は、その種類すべてに配る。`ccsdd-stage` の無い skill があると配布は終了コード 2
   - subagent: frontmatter の `skills` に並ぶ skill の種類の共通部分（全種類に配る skill と、core に無い skill は数えない）。`skills` に段階の skill が無ければ全種類
-  - 段階と種類の対応は `sync-core.ts` の `STAGE_TYPES`。段階 7 の skill と subagent は infra だけに配り、spec / fe / be に配らない。種類の決まっていない段階 8 以降だけの skill は、どの種類にも配らない
+  - 段階と種類の対応は `sync-core.ts` の `STAGE_TYPES`。段階 7・8 の skill と subagent は infra だけに配り、spec / fe / be に配らない。種類の決まっていない段階 9 以降だけの skill は、どの種類にも配らない
   - 輸入物: 置き場のディレクトリ名（`vendored/common/` は全種類）。SKILL.md の `metadata.ccsdd-stage` は読まない。skill 名が `claude/skills/` の skill 名と重なると配布は終了コード 2。輸入の記録（`vendored/vendored.lock`）は配らない
 - settings の中身
   - fe・be の settings は、spec の allow と deny に次を足したもの。依存の導入（`npm ci`、`npm install`）は許可しない
     - allow: `gh label list`、`gh label create`、`gh issue reopen`、`npm run build`。fe は `npm run e2e`、`npm run generate:api`、`gh api user --jq .login`（評価者の既定。完全一致だけ）、be は `npm run contract`
     - Edit の deny: `CLAUDE.md`、`package.json`、`package-lock.json`、`tsconfig*.json`、`biome.json`、`vite.config.*`、`vitest.config.*`、`playwright.config.*`、`.ccsdd/inputs/**`。fe は `scripts/**`、`src/test/**`、`src/api/schema.d.ts`、be は `scripts/**`、`test/contract.ts`、`test/fixtures/**`（検査のコマンドと試験の基盤）。fe は、加えて `src/mock/**`（雛形の部品）
-  - infra の settings は、spec の allow と同じで、deny に Edit の `CLAUDE.md`、`.ccsdd/inputs/**` を足したもの（L282）。段階 7 に実装の Issue とコードは無く、ラベル、Issue の再開、ビルド・試験のコマンドは許可しない。判定者の GitHub アカウントの参照（`gh api user --jq .login`）も spec・be と同じく許可せず、判定の skill はアカウントを尋ねる
+  - infra の settings は、spec の allow と deny に次を足したもの（L282、L302）。ラベル、Issue の再開、ビルド・試験のコマンドは許可しない
+    - allow: `terraform version`、`terraform providers lock`、`tflint`、`gh secret list`、`gh variable list`、environment と外部の貢献者の承認の設定の `gh api` の GET（`repos/*/environments*`、`repos/*/actions/permissions/fork-pr-contributor-approval`）
+    - Bash の deny: 引数の無い `terraform apply`・`destroy`、`terraform` の `import`・`state`・`force-unlock`・`taint`・`untaint`・`refresh`・`workspace`・`console`・`login`・`output`・`show`、`terraform init` の `-migrate-state`・`-force-copy`、`gh secret set`、`gh variable set`・`delete`、`gh workflow run`、`gh run rerun`、保留中のデプロイの承認の `gh api`、`gh api` の書き込みの引数（`-X`、`--method`、`-f`、`-F`、`--field`、`--raw-field`、`--input`）、`aws`
+    - Read の deny: `**/*.tfvars`、`**/*.tfplan`、`**/.terraform/**`、`**/backend.hcl`
+    - Edit の deny: `CLAUDE.md`、`.ccsdd/inputs/**`
+    - 判定者の GitHub アカウントの参照（`gh api user --jq .login`）も spec・be と同じく許可せず、判定の skill はアカウントを尋ねる
   - 全種類の settings は、利用者の `~/.claude/CLAUDE.md`（リポジトリがホームの下にあると、上位のディレクトリの `.claude/CLAUDE.md` として読まれる）と auto memory を読まない設定（`claudeMdExcludes: ["**/.claude/CLAUDE.md"]`、`autoMemoryEnabled: false`）を持つ
 - ライセンス: core と雛形（template-*）は MIT（core の [LICENSE](../../../LICENSE)）。製品リポジトリは LICENSE を置かない（全権利保留）。sync-core は LICENSE を配らず、雛形から複製された LICENSE は製品の生成時（1-1）に削除する。輸入物（`vendored/`）は MIT の対象の外で、輸入物ごとのライセンスに従う。輸入物のフォルダのライセンスの写しは一緒に配り、製品の生成時にも消さない
 

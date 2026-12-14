@@ -35,9 +35,64 @@ const EXTRA_ALLOW = {
     "Bash(gh api user --jq .login)",
   ],
   be: [...ISSUE_ALLOW, "Bash(npm run build *)", "Bash(npm run contract *)"],
-  // spec・be と同じく判定者の GitHub アカウントの参照を許可しない（判定の skill は得られなければ尋ねる）。段階 7 に実装の Issue は無く、ラベルと Issue の再開も要らない（L282）
-  infra: [],
+  // spec・be と同じく判定者の GitHub アカウントの参照を許可しない（判定の skill は得られなければ尋ねる。L282）。
+  // 段階 8 の IaC の検査と、連携の設定の読み取り（L302）
+  infra: [
+    "Bash(terraform version)",
+    "Bash(terraform providers lock *)",
+    "Bash(tflint)",
+    "Bash(tflint *)",
+    "Bash(gh secret list *)",
+    "Bash(gh variable list *)",
+    "Bash(gh api repos/*/environments*)",
+    "Bash(gh api repos/*/actions/permissions/fork-pr-contributor-approval)",
+  ],
 };
+/** infra の Bash と Read の deny（L302）: state を書き換える・値を表示する terraform、承認と設定の変更、gh api の書き込み、aws、値と plan のファイル */
+const TERRAFORM_DENY = [
+  "import",
+  "state",
+  "force-unlock",
+  "taint",
+  "untaint",
+  "refresh",
+  "workspace",
+  "console",
+  "login",
+  "output",
+  "show",
+].flatMap((c) => [`Bash(terraform ${c} *)`, `Bash(terraform * ${c} *)`]);
+const GH_API_WRITE_DENY = [
+  "-X",
+  "--method",
+  "-f",
+  "-F",
+  "--field",
+  "--raw-field",
+  "--input",
+].flatMap((f) => [`Bash(gh api ${f}*)`, `Bash(gh api * ${f}*)`]);
+const INFRA_DENY = [
+  "Bash(terraform apply)",
+  "Bash(terraform destroy)",
+  ...TERRAFORM_DENY,
+  "Bash(terraform init *-migrate-state*)",
+  "Bash(terraform * init *-migrate-state*)",
+  "Bash(terraform init *-force-copy*)",
+  "Bash(terraform * init *-force-copy*)",
+  "Bash(gh secret set *)",
+  "Bash(gh variable set *)",
+  "Bash(gh variable delete *)",
+  "Bash(gh workflow run *)",
+  "Bash(gh run rerun *)",
+  "Bash(gh api *pending_deployments*)",
+  "Bash(gh api *deployment_protection_rule*)",
+  ...GH_API_WRITE_DENY,
+  "Bash(aws *)",
+  "Read(**/*.tfvars)",
+  "Read(**/*.tfplan)",
+  "Read(**/.terraform/**)",
+  "Read(**/backend.hcl)",
+];
 /** fe・be に共通の Edit の deny: 構成規約、依存とビルド・試験の設定、入力の取り出し先 */
 const CONFIG_DENY = [
   "Edit(CLAUDE.md)",
@@ -61,7 +116,7 @@ const EXTRA_DENY = {
   ],
   be: [...CONFIG_DENY, "Edit(scripts/**)", "Edit(test/contract.ts)", "Edit(test/fixtures/**)"],
   // 構成規約と入力の取り出し先（L282）。依存とビルド・試験の設定は infra に無い
-  infra: ["Edit(CLAUDE.md)", "Edit(.ccsdd/inputs/**)"],
+  infra: ["Edit(CLAUDE.md)", "Edit(.ccsdd/inputs/**)", ...INFRA_DENY],
 };
 
 /** Bash(<pattern>) の一致: * は任意の文字列。末尾の「 *」が唯一の * なら、引数なしのコマンドにも一致する */
@@ -287,6 +342,22 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ],
     ["infra", "gh pr list --state merged --search 0123456"],
     ["infra", "git push -u origin stage-7"],
+    // 段階 8 の IaC の検査、plan、連携の設定の読み取り、実行の結果の読み取り（L302）
+    ["infra", "terraform version"],
+    ["infra", "terraform fmt -check -recursive"],
+    ["infra", "terraform providers lock -platform=linux_amd64"],
+    ["infra", "tflint"],
+    ["infra", "tflint --recursive"],
+    ["infra", "gh secret list --env production"],
+    ["infra", "gh variable list --repo example-org/todo-infra"],
+    ["infra", "gh api repos/example-org/todo-infra/environments"],
+    ["infra", "gh api repos/example-org/todo-infra/environments/production --jq .protection_rules"],
+    [
+      "infra",
+      "gh api repos/example-org/todo-infra/actions/permissions/fork-pr-contributor-approval",
+    ],
+    ["infra", "gh run list --workflow deploy.yml --limit 5 --json databaseId,headSha,conclusion"],
+    ["infra", "gh run view 123 --json jobs,conclusion,headSha"],
   ] as const)("%s の allow かつ deny でない: %s", (type, cmd) => {
     expect(deniedIn(SETTINGS[type], cmd)).toBe(false);
     expect(allowedIn(SETTINGS[type], cmd)).toBe(true);
@@ -308,12 +379,66 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["spec", "gh api user --jq .login"],
     ["infra", "gh api user --jq .login"],
     ["infra", "gh api repos/a/b"],
-    // 段階 7 に実装の Issue とコードは無い
+    // ラベルの作成と Issue の再開は infra の allow に無い（L302 に無い）。依存の導入とビルドも無い
     ["infra", "gh label create stage-7"],
     ["infra", "gh issue reopen 1"],
     ["infra", "npm run build"],
+    // 環境のディレクトリを -chdir で指す形と、environment と承認の設定のほかの GET は許可しない（L302 に無い）
+    ["infra", "terraform -chdir=envs/production plan"],
+    ["infra", "gh api repos/example-org/todo-infra/actions/secrets"],
+    ["spec", "tflint"],
+    ["fe", "gh secret list"],
+    ["be", "gh api repos/a/b/environments"],
   ] as const)("%s の allow に無い: %s", (type, cmd) => {
     expect(allowedIn(SETTINGS[type], cmd)).toBe(false);
+  });
+
+  it.each([
+    // apply と destroy（引数なしを含む）と、state を書き換える・値を表示する terraform のコマンド
+    "terraform apply",
+    "terraform destroy",
+    "terraform apply -auto-approve",
+    "terraform -chdir=envs/production apply",
+    "terraform state list",
+    "terraform -chdir=envs/production state rm module.x",
+    "terraform import aws_s3_bucket.x name",
+    "terraform force-unlock 1234",
+    "terraform output",
+    "terraform output -json",
+    "terraform -chdir=envs/production output -raw role_arn",
+    "terraform show",
+    "terraform show plan.tfplan",
+    "terraform console",
+    "terraform workspace select prod",
+    "terraform refresh",
+    "terraform taint aws_instance.x",
+    "terraform login",
+    "terraform init -migrate-state",
+    "terraform init -backend-config=backend.hcl -migrate-state",
+    "terraform -chdir=bootstrap init -force-copy",
+    // secret・変数・environment の設定、workflow の起動と再実行、保留中のデプロイの承認
+    "gh secret set AWS_ROLE_ARN",
+    "gh variable set AWS_REGION --body ap-northeast-1",
+    "gh variable delete AWS_REGION",
+    "gh workflow run deploy.yml --ref main -f environment=production",
+    "gh run rerun 123",
+    "gh api repos/a/b/actions/runs/1/pending_deployments",
+    "gh api repos/a/b/actions/runs/1/deployment_protection_rule",
+    // gh api の書き込み
+    "gh api -X PUT repos/a/b/environments/production",
+    "gh api repos/a/b/environments/production -X PUT",
+    "gh api repos/a/b/environments/production --method PUT",
+    "gh api repos/a/b/environments/production --method=PUT",
+    "gh api repos/a/b/actions/permissions/fork-pr-contributor-approval -f approval_policy=all_external_contributors",
+    "gh api repos/a/b/environments/production -F wait_timer=0",
+    "gh api repos/a/b/environments/production --field wait_timer=0",
+    "gh api repos/a/b/environments/production --raw-field x=y",
+    "gh api repos/a/b/environments/production --input body.json",
+    // aws CLI
+    "aws sts get-caller-identity",
+    "aws s3 ls",
+  ])("infra の deny: %s", (cmd) => {
+    expect(deniedIn(SETTINGS.infra, cmd)).toBe(true);
   });
 
   it.each(["spec", "fe", "be", "infra"] as const)(

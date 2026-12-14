@@ -78,7 +78,7 @@
 ### apply とデプロイの承認
 
 - apply: IaC の実装の PR を main にマージすると、apply の job が environment の承認待ちになる。所有者が、実行の画面（Review deployments）で、その実行の plan の出力を確かめてから承認する
-- デプロイ: 所有者が、デプロイの workflow を起動する（`gh workflow run deploy.yml --ref main`）。fe と be のデプロイの job が承認待ちになり、所有者が承認する。7-2 の固定先が変わったときも同じ
+- デプロイ: 所有者が、デプロイの workflow を起動する（`gh workflow run deploy.yml --ref main -f environment=<環境>`。`<環境>` は 8-2 の「環境」）。ビルドの job（`build-fe`、`build-be`）が終わると、配る job（`deploy-fe`、`deploy-be`）が承認待ちになり、所有者が承認する。7-2 の固定先が変わったときも同じ
 - ロールバック: 所有者が、前に成功したデプロイの実行を再実行（Re-run all jobs）し、承認する。30 日を過ぎた実行は再実行できないため、7-2 の固定先を戻す
 - 承認の前に、その実行が main のコミットから動いていることを確かめる。environment のデプロイできるブランチが main に限られていれば、他のブランチの実行は承認待ちにならない
 

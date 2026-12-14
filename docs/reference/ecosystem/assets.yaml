@@ -118,6 +118,7 @@ functions:
       - claude/agents/be-developer.md
       - claude/agents/fe-developer.md
       - claude/agents/infra-designer.md
+      - claude/agents/infra-developer.md
       - claude/skills/ccsdd-inputs/SKILL.md
       - claude/skills/ccsdd-ui-mock/SKILL.md
       - claude/skills/ccsdd-issues/SKILL.md
@@ -126,6 +127,8 @@ functions:
       - claude/skills/ccsdd-backend/SKILL.md
       - claude/skills/ccsdd-integration/SKILL.md
       - claude/skills/ccsdd-nfr/SKILL.md
+      - claude/skills/ccsdd-infra-design/SKILL.md
+      - claude/skills/ccsdd-pipeline/SKILL.md
       - claude/rules/delegation.md
   F1-3:
     core:
@@ -142,6 +145,8 @@ functions:
       - claude/skills/ccsdd-backend/SKILL.md
       - claude/skills/ccsdd-integration/SKILL.md # ブランチを渡した起動（L223、L224）
       - claude/skills/ccsdd-nfr/SKILL.md
+      - claude/skills/ccsdd-infra-design/SKILL.md
+      - claude/skills/ccsdd-pipeline/SKILL.md
       - claude/rules/git-issue-pr.md # 段階 3 のブランチでの 6-4 の例外（L224）
   F1-4:
     core:
@@ -149,7 +154,7 @@ functions:
       - claude/skills/ccsdd-inputs/SKILL.md
       - claude/skills/ccsdd-backend/SKILL.md # GATE-4 の確認
       - claude/rules/commands.md
-      - claude/rules/git-issue-pr.md # 段階 3〜7 の作業ブランチ（段階の開始）
+      - claude/rules/git-issue-pr.md # 段階 3〜8 の作業ブランチ（段階の開始）
   F1-5:
     core:
       - claude/settings.fe.json # gh label list / create の allow
@@ -223,7 +228,8 @@ functions:
       - templates/be/
       - templates/infra/
       - claude/rules/documents.md
-      - gate-checker/src/artifacts.ts # 表の出所の ID の代わりの値（kindsOrValues）、EARS の型の列（ears）、判定でだけ不合格にする表を置かない節（pending。L277、L278）
+      - gate-checker/src/artifacts.ts # 表の出所の ID の代わりの値（kindsOrValues）、EARS の型の列（ears）、判定でだけ不合格にする表を置かない節（pending。L277、L278）、別ファイルの列の全値（valuesFrom）、モジュールのディレクトリとの照合（dirs。L301）
+      - gate-checker/src/files.ts # ディレクトリの有無と直下のディレクトリの一覧（dirs）
       - gate-checker/src/ears.ts # 要件の文の EARS の型（L278）
       - gate-checker/src/markdown.ts
       - gate-checker/src/json.ts # JSON の成果物（モックデータ）
@@ -245,6 +251,8 @@ functions:
       - claude/skills/ccsdd-backend/SKILL.md
       - claude/skills/ccsdd-integration/SKILL.md
       - claude/skills/ccsdd-nfr/SKILL.md
+      - claude/skills/ccsdd-infra-design/SKILL.md
+      - claude/skills/ccsdd-pipeline/SKILL.md
       - templates/spec/
       - templates/fe/
       - templates/be/
@@ -255,6 +263,7 @@ functions:
       - gate-checker/rules/ids.json
       - gate-checker/src/ids.ts
       - gate-checker/src/scan.ts # 固定先の定義による解決
+      - gate-checker/src/run.ts # coverage のコードブロックの中の参照（inBlock）と逆向きの検査（definedIn。構成図のリソースが一覧にある。L301）
       - gate-checker/src/openapi.ts # x-ccsdd-id と x-ccsdd-refs
       - claude/skills/ccsdd-gate/SKILL.md # PR の本文の Refs:
   F2-4:
@@ -317,6 +326,8 @@ functions:
       - claude/skills/ccsdd-backend/SKILL.md
       - claude/skills/ccsdd-integration/SKILL.md
       - claude/skills/ccsdd-nfr/SKILL.md
+      - claude/skills/ccsdd-infra-design/SKILL.md
+      - claude/skills/ccsdd-pipeline/SKILL.md
   F3-3:
     core:
       - claude/skills/ccsdd-gate/SKILL.md # 構成規約と段階のコードの受け渡し
@@ -368,7 +379,7 @@ functions:
       - claude/settings.json # permissions.allow
       - claude/settings.fe.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、e2e、generate:api、認証済みの GitHub アカウントの参照）
       - claude/settings.be.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、contract）
-      - claude/settings.infra.json # permissions.allow（spec と同じ）
+      - claude/settings.infra.json # permissions.allow（共通に、terraform version・providers lock、tflint、secret と変数の一覧、environment と承認の設定の GET。L302）
       - claude/rules/commands.md
       - scripts/run-stage.sh # --setting-sources project --settings
   F4-2:
@@ -376,7 +387,7 @@ functions:
       - claude/settings.json # permissions.deny（Bash）
       - claude/settings.fe.json # permissions.deny（Bash）
       - claude/settings.be.json # permissions.deny（Bash）
-      - claude/settings.infra.json # permissions.deny（Bash）
+      - claude/settings.infra.json # permissions.deny（Bash）。state を書き換える・値を表示する terraform、承認と設定の変更、gh api の書き込み、aws も（L302）
       - claude/rules/security.md
       - claude/rules/git-issue-pr.md
     template-spec:
@@ -396,7 +407,7 @@ functions:
       - claude/settings.json # permissions.deny（Read）
       - claude/settings.fe.json # permissions.deny（Read）
       - claude/settings.be.json # permissions.deny（Read）
-      - claude/settings.infra.json # permissions.deny（Read）
+      - claude/settings.infra.json # permissions.deny（Read）。*.tfvars、*.tfplan、.terraform/、backend.hcl も（L303）
       - claude/rules/security.md
       - docs/how-to/maintain.md # 「リポジトリの設定の適用」の secret scanning と push protection の有効化（L234）
     skills-vendored:
@@ -578,6 +589,17 @@ functions:
     template-infra:
       - README.md # 「製品リポジトリの作り方」の delete_branch_on_merge の適用
       - .github/rulesets/stage.json
+  F6-4:
+    core:
+      - claude/skills/ccsdd-pipeline/SKILL.md # 8-5（設定の読み取りと連携の確認記録、足りない設定の報告）
+      - claude/agents/infra-developer.md
+      - templates/infra/08-infra/pipeline.md # 連携の確認記録（書かないこと: アカウント ID、ロールの ARN、バケット名、secret の値。L303）
+      - gate-checker/rules/stage-8.json # 連携の確認記録の全行の合格
+      - claude/settings.infra.json # secret と変数の一覧、environment と承認の設定の GET の allow。設定と gh api の書き込みの deny（L302）
+      - claude/rules/security.md # 設定を変えないこと、識別子と secret の値を書かないこと
+      - claude/rules/commands.md # 段階 8 の読み取りのコマンドと、所有者が行う操作
+      - claude/rules/delegation.md # クラウドとリポジトリの設定は所有者が行う
+      - docs/how-to/maintain.md # 「リポジトリの設定の適用」の外部の貢献者の workflow の実行の承認（L306）
 
   # F7 実行の記録
   F7-1:
@@ -726,3 +748,30 @@ functions:
       - src/mock/design/Samples.tsx # 見本と、案とカラーモードの切り替え
       - src/mock/design/samples-main.tsx # 見本のエントリ
       - src/mock/design/samples.html # 見本を開く URL
+  F9-6:
+    core:
+      - claude/skills/ccsdd-issues/SKILL.md # 8-4（モジュールごとの Issue）
+      - claude/skills/ccsdd-implement/SKILL.md # 8-6（main への PR、IaC の静的検査と plan、plan の要約、認証か backend の失敗での停止。L292）
+      - claude/agents/infra-developer.md
+      - claude/agents/reviewer.md # IaC コードのレビュー
+      - claude/rules/git-issue-pr.md # 8-6 の実装ブランチは main から、PR は main へ（L292）
+      - claude/rules/commands.md # 段階 8 の IaC の検査と plan のコマンド
+      - claude/settings.infra.json # terraform version・providers lock、tflint の allow。apply・destroy と state を書き換えるコマンドの deny（L302）
+  F9-7:
+    core:
+      - claude/skills/ccsdd-infra-design/SKILL.md # 8-7（デプロイの対象と元のコミット、読む出力、ロールバック）
+      - claude/skills/ccsdd-pipeline/SKILL.md # 8-8（apply とデプロイの実行の結果の記録、不合格のモジュールの Issue の再オープン。L299）
+      - templates/infra/08-infra/deploy.md
+      - templates/infra/08-infra/operation.md # apply とデプロイの実行の URL、コミット、日時、結果
+      - gate-checker/rules/stage-8.json # デプロイの対象と稼働記録のコミットと 7-2 の固定先の一致、apply とデプロイの全行の合格（gateOnly）
+      - gate-checker/src/artifacts.ts # 入力記録のコミットとの一致（rowValues[].input。L298）
+      - gate-checker/src/run.ts # 入力記録の行のコミットの読み取り（rowValues[].input）
+      - claude/settings.infra.json # workflow の起動と再実行、保留中のデプロイの承認の deny（L302）
+  F9-8:
+    core:
+      - claude/skills/ccsdd-infra-design/SKILL.md # 8-2 の「疎通の確認」（ヘルスチェック、代表画面、代表 API）
+      - claude/skills/ccsdd-pipeline/SKILL.md # 8-8 の疎通の結果の記録（L299）
+      - claude/skills/ccsdd-gate/SKILL.md # 8-9 の判定の PR の本文の、代表画面の確かめの案内（L299）
+      - templates/infra/08-infra/environments.md # 疎通の確認
+      - templates/infra/08-infra/operation.md # 疎通
+      - gate-checker/rules/stage-8.json # 全疎通の確認に結果（valuesFrom）、全行の合格（gateOnly）

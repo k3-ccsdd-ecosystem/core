@@ -213,6 +213,20 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
 
 - 表を置かない節の判定でだけの不合格を `pending` で表すのは、`gateOnly` の表の規則が表の無い節を検査しない（表の欠落は通常の検査が報告する）ため。`perSubsection` と合わせると、`none` と `pending` は直下の各節で見る
 
+### 段階 8 で足したキー
+
+[gates.md](../process/gates.md) の「段階 8 の完了条件」を、宣言で表すためのキー。
+
+| キー | 内容 |
+|---|---|
+| `tables[].valuesFrom` | 列 `column` の値として、別ファイルの表の列（`from` の `file`、`section`、`column`）の全値（前後の `` ` `` を外したもの）が現れること。無い値は `table.coverage.missing`（エラー） |
+| `tables[].dirs` | 列 `column` の値（`<parent>/<名前>/`。前後の `` ` `` は外す）と、リポジトリの `parent` の直下のディレクトリ（`.` で始まるものを除く）をそろえる。値のディレクトリが無ければ `table.dir.missing`、値に無いディレクトリは `table.dir.unlisted`（ともにエラー） |
+| `tables[].rowValues[].input` | 行の値（前後の `` ` `` を外したもの）が、入力記録の「入力」がこの名前の行のコミットと同じこと。違えば `table.cell.input`（エラー）。`inputs` の無い段階では使えない |
+| `coverage[].inBlock` | `referencedIn` の参照を、コードブロックの中に限る |
+| `coverage[].definedIn` | 逆向きの検査。`referencedIn`（`inSection`・`inColumn`・`inBlock` で絞る）にある `each` の参照のそれぞれが、`definedIn` の `file` の節 `section` で定義されていること。無ければ `id.coverage`（エラー）。`referencedIn` と合わせて使う |
+
+- `dirs` はリポジトリのディレクトリを読むため、成果物だけで合否を決める `--subitem` では、`gateOnly` を付けて判定でだけ行う（例: 段階 8 の「全モジュールが一覧にある」「一覧のモジュールがある」）
+
 ### 規則を変えるとき
 
 1. [gates.md](../process/gates.md) の完了条件を、設計 PR で直す
