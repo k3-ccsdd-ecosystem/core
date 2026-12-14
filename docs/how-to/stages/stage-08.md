@@ -78,7 +78,7 @@
 ### apply とデプロイの承認
 
 - apply: IaC の実装の PR を main にマージすると、apply の job が environment の承認待ちになる。所有者が、実行の画面（Review deployments）で、その実行の plan の出力を確かめてから承認する
-- デプロイ: 所有者が、デプロイの workflow を起動する（`gh workflow run deploy.yml --ref main`）。fe と be のデプロイの job が承認待ちになり、所有者が承認する。7-2 の固定先が変わったときも同じ
+- デプロイ: 所有者が、デプロイの workflow を起動する（`gh workflow run deploy.yml --ref main -f environment=<環境>`。`<環境>` は 8-2 の「環境」）。ビルドの job（`build-fe`、`build-be`）が終わると、配る job（`deploy-fe`、`deploy-be`）が承認待ちになり、所有者が承認する。7-2 の固定先が変わったときも同じ
 - ロールバック: 所有者が、前に成功したデプロイの実行を再実行（Re-run all jobs）し、承認する。30 日を過ぎた実行は再実行できないため、7-2 の固定先を戻す
 - 承認の前に、その実行が main のコミットから動いていることを確かめる。environment のデプロイできるブランチが main に限られていれば、他のブランチの実行は承認待ちにならない
 
@@ -93,7 +93,8 @@
 - 終了コード 4: 小項目の機械チェックが不合格。表示された不合格の検査を読み、その小項目を起動し直す
 - 終了コード 1 か、上に無い終了コード: [段階に共通の操作](../common.md) の「ヘッドレスの起動」の確かめ方
 - 8-5 が設定の不足を報告した: 報告の足りない設定を、3 の「GitHub の設定」で足してから 8-5 を起動し直す
-- 8-6 が plan の認証か backend の失敗を報告した: 3 の「GitHub の設定」の secret と変数の名前、`bootstrap/` の `github_repo` と environment の名前が合っているかを確かめる
+- 8-6 が、PR の CI の plan の認証か backend の失敗を報告した: 3 の「GitHub の設定」の secret と変数の名前、`bootstrap/` の `github_repo` と environment の名前が合っているかを確かめる。直したら、PR の CI を再実行する
+- 8-6 の PR の CI（IaC の検査、plan）がリソースの定義の誤りで不合格になった: 同じ Issue 番号で 9 を起動し直す
 - apply の job が承認待ちにならない: environment のデプロイできるブランチと、実行のブランチが main かを確かめる
 - 8-8 がデプロイか疎通の不合格を報告した: 報告の事実を読み、原因のモジュールの Issue（skill が再び開いたもの）を 8-6 で直す。原因が be か fe のコードなら、3 の「依頼の取り込み」と同じ道で依頼する
 - 判定が保留か No-Go になった: 次の操作は [段階に共通の操作](../common.md) の「人の判定の受け渡し」の 6 にある

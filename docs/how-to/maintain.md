@@ -151,7 +151,7 @@ npm run check-vendored   # 輸入物と輸入の記録の照合だけ（CI と�
 
 前提:
 
-- core の main の ruleset と、secret scanning と push protection は、リポジトリの設定でファイルからは効かない。所有者（リポジトリの管理者）が、core のクローンのルートで 1 回だけ適用する。
+- core の main の ruleset と、secret scanning と push protection と、外部の貢献者の workflow の実行の承認は、リポジトリの設定でファイルからは効かない。所有者（リポジトリの管理者）が、core のクローンのルートで 1 回だけ適用する。
 
 手順:
 
@@ -159,15 +159,17 @@ npm run check-vendored   # 輸入物と輸入の記録の照合だけ（CI と�
 gh api -X POST repos/k3-ccsdd-ecosystem/core/rulesets --input .github/rulesets/main.json
 gh api repos/k3-ccsdd-ecosystem/core/rulesets --jq '.[].name'   # main が出る
 gh api -X PATCH repos/k3-ccsdd-ecosystem/core -f 'security_and_analysis[secret_scanning][status]=enabled' -f 'security_and_analysis[secret_scanning_push_protection][status]=enabled' --jq '.security_and_analysis | [.secret_scanning.status, .secret_scanning_push_protection.status]'   # ["enabled","enabled"] が出る
+gh api -X PUT repos/k3-ccsdd-ecosystem/core/actions/permissions/fork-pr-contributor-approval -f approval_policy=all_external_contributors
+gh api repos/k3-ccsdd-ecosystem/core/actions/permissions/fork-pr-contributor-approval --jq .approval_policy   # all_external_contributors が出る
 ```
 
-- 設定の中身は、ruleset `main` が [機能仕様書](../reference/ecosystem/functions.md) の F6-2（ブランチの保護）、secret scanning と push protection が F4-3（秘密情報の保護）にある
+- 設定の中身は、ruleset `main` が [機能仕様書](../reference/ecosystem/functions.md) の F6-2（ブランチの保護）、secret scanning と push protection と外部の貢献者の workflow の実行の承認が F4-3（秘密情報の保護）にある
 - 機能仕様書に無い中身: ruleset `main` の定義のファイルは `.github/rulesets/main.json`、必須のステータスチェックの名前は `lint / typecheck / test / build`
 - 必須のステータスチェックの名前は、CI（`.github/workflows/ci.yml`）の job の `name`。job の名前を変えるときは、`main.json` も直して適用し直す。直さないと、どの PR もマージできなくなる
 
 確かめ方:
 
-- 2 行目と 3 行目のコマンドが、行末の注釈の出力を出す
+- 2 行目、3 行目、5 行目のコマンドが、行末の注釈の出力を出す
 
 ## 7. 文書に指摘と変更を反映する
 

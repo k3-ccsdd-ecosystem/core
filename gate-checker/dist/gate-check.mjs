@@ -7423,7 +7423,7 @@ function response(rest, type) {
 }
 
 // gate-checker/src/files.ts
-import { existsSync, globSync, readFileSync, statSync } from "node:fs";
+import { existsSync, globSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 var toPosix = (p) => p.replace(/\\/g, "/");
 var stemOf = (file) => basename(file, extname(file));
@@ -7439,6 +7439,14 @@ function globFiles(root, patterns) {
 }
 var exists = (root, rel) => existsSync(join(root, rel));
 var readText = (root, rel) => readFileSync(join(root, rel), "utf8");
+function isDirectory(root, rel) {
+  const p = join(root, rel);
+  return existsSync(p) && statSync(p).isDirectory();
+}
+function listDirectories(root, rel) {
+  if (!isDirectory(root, rel)) return [];
+  return readdirSync(join(root, rel), { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".")).map((e) => e.name).sort();
+}
 var isGlob = (p) => /[*?[\]{}]/.test(p);
 function pathResolves(root, rel) {
   if (isGlob(rel)) return globSync(rel, { cwd: root }).length > 0;
@@ -7639,6 +7647,16 @@ function readCell(root, ref) {
   const vi = table.header.indexOf(ref.column);
   const row = table.rows.find((r) => unquoteCell(r.cells[ki] ?? "") === ref.key.equals);
   return row ? unquoteCell(row.cells[vi] ?? "") : void 0;
+}
+function readColumn(root, ref) {
+  if (!exists(root, ref.file)) return void 0;
+  const doc = parseMarkdown(readText(root, ref.file));
+  const section = findSection(doc, ref.section);
+  if (!section) return void 0;
+  const table = parseTables(doc, section).find((t) => t.header.includes(ref.column));
+  if (!table) return void 0;
+  const ci = table.header.indexOf(ref.column);
+  return table.rows.map((r) => unquoteCell(r.cells[ci] ?? ""));
 }
 var hasPlaceholder = (v) => /\{\{[^{}]*\}\}/.test(v);
 function isRequired(root, rule) {
@@ -7842,6 +7860,14 @@ function checkTableIn(doc, file, t, section, ctx) {
       if (r.pattern !== void 0 && !new RegExp(r.pattern, "u").test(v)) {
         err("table.cell.invalid", `${at}の値「${v}」が形式 ${r.pattern} に合いません`, row.line);
       }
+      const pinned = r.input === void 0 ? void 0 : ctx.inputCommits?.get(r.input);
+      if (pinned !== void 0 && unquoteCell(v) !== pinned) {
+        err(
+          "table.cell.input",
+          `${at}の値「${v}」が、入力記録の「${r.input}」のコミット ${pinned} と違います`,
+          row.line
+        );
+      }
     }
   }
   for (const w of t.warnRows ?? []) {
@@ -7888,6 +7914,52 @@ function checkTableIn(doc, file, t, section, ctx) {
           "path.unresolved",
           `節「${name}」の表の列「${column}」のパス ${v} が存在しません`,
           row.line
+        );
+      }
+    }
+  }
+  if (t.valuesFrom) {
+    const { column, from } = t.valuesFrom;
+    const i = col(column);
+    if (i < 0) missingColumn(column);
+    else if (ctx.root !== void 0) {
+      const have = new Set(table.rows.map((r) => unquoteCell(r.cells[i] ?? "")));
+      for (const v of new Set(readColumn(ctx.root, from) ?? [])) {
+        if (v === "" || hasPlaceholder(v) || have.has(v)) continue;
+        err(
+          "table.coverage.missing",
+          `節「${name}」の表の列「${column}」に「${v}」の行がありません（${from.file} の節「${from.section}」の列「${from.column}」）`,
+          table.line
+        );
+      }
+    }
+  }
+  if (t.dirs) {
+    const { column, parent } = t.dirs;
+    const i = col(column);
+    if (i < 0) missingColumn(column);
+    else if (ctx.root !== void 0) {
+      const root = ctx.root;
+      const listed = /* @__PURE__ */ new Set();
+      for (const row of table.rows) {
+        const v = unquoteCell(row.cells[i] ?? "");
+        if (v === "" || hasPlaceholder(v)) continue;
+        const dir = posix.normalize(v).replace(/\/$/, "");
+        listed.add(dir);
+        if (!isDirectory(root, dir)) {
+          err(
+            "table.dir.missing",
+            `節「${name}」の表の列「${column}」のディレクトリ ${v} がありません`,
+            row.line
+          );
+        }
+      }
+      for (const d of listDirectories(root, parent)) {
+        if (listed.has(`${parent}/${d}`)) continue;
+        err(
+          "table.dir.unlisted",
+          `${parent}/${d}/ が、節「${name}」の表の列「${column}」にありません`,
+          table.line
         );
       }
     }
@@ -8199,7 +8271,7 @@ function checkPrBody(body, issue, ids, isResolved, loadProblems, file) {
 }
 
 // gate-checker/src/pr-check.ts
-import { existsSync as existsSync3, readdirSync } from "node:fs";
+import { existsSync as existsSync3, readdirSync as readdirSync2 } from "node:fs";
 import { join as join4 } from "node:path";
 
 // gate-checker/src/git.ts
@@ -8397,7 +8469,7 @@ function checkJson(root, rule, inputNames) {
         continue;
       }
       const target = m.file.replaceAll("{id}", id);
-      const column = readColumn(root, target, m.section, m.column);
+      const column = readColumn2(root, target, m.section, m.column);
       if (typeof column === "string") {
         err("json.keys.source", `「${m.key}」を照合する ${column}`);
         continue;
@@ -8425,7 +8497,7 @@ function checkJson(root, rule, inputNames) {
       const value = obj[m.key];
       if (!isPlainObject(value)) continue;
       const target = m.file.replaceAll("{id}", id);
-      const column = readColumn(root, target, m.section, m.column);
+      const column = readColumn2(root, target, m.section, m.column);
       if (typeof column === "string") {
         err("json.values.source", `「${m.key}」の値を照合する ${column}`);
         continue;
@@ -8471,7 +8543,7 @@ function checkJson(root, rule, inputNames) {
   return finalize(result);
 }
 var isPlainObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-function readColumn(root, file, section, column) {
+function readColumn2(root, file, section, column) {
   if (!exists(root, file)) return `${file} がありません`;
   const doc = parseMarkdown(readText(root, file));
   const s = findSection(doc, section);
@@ -18572,6 +18644,15 @@ function validateStageKeys(rules, problems) {
     if (c.scope !== void 0 && !(c.scope in scopes)) {
       problems.push(`対応の検査 ${c.id} の範囲 ${c.scope} が scopes にありません`);
     }
+    if (c.definedIn !== void 0 && !c.referencedIn?.length) {
+      problems.push(`対応の検査 ${c.id} の definedIn には referencedIn が必要です`);
+    }
+  }
+  const usesInput = (rules.artifacts ?? []).some(
+    (a) => (a.tables ?? []).some((t) => (t.rowValues ?? []).some((r) => r.input !== void 0))
+  );
+  if (usesInput && !(rules.inputs?.length ?? 0)) {
+    problems.push("tables[].rowValues[].input を使うとき、inputs[] が必要です");
   }
   for (const j of rules.json ?? []) {
     if (typeof j.files !== "string") problems.push(`JSON の成果物 ${j.id} に files が必要です`);
@@ -18764,14 +18845,38 @@ function idChecks(root, p, scopes, gate) {
       return s !== void 0 && t.line >= s.startLine && t.line <= s.endLine;
     };
     const inColumn = (t) => !c.inColumn || columnOf(t) === c.inColumn;
-    const where = (files) => `${files.join(", ")}${c.inSection ? ` の節「${c.inSection}」` : ""}${c.inColumn ? ` の列「${c.inColumn}」` : ""}`;
+    const inBlock = (t) => !c.inBlock || scan.docs.get(t.file)?.inFence[t.line - 1] === true;
+    const where = (files) => `${files.join(", ")}${c.inSection ? ` の節「${c.inSection}」` : ""}${c.inColumn ? ` の列「${c.inColumn}」` : ""}${c.inBlock ? " のコードブロック" : ""}`;
+    if (c.definedIn) {
+      const { file, section } = c.definedIn;
+      const doc = scan.docs.get(file);
+      const s = doc ? findSection(doc, section) : void 0;
+      const seen = /* @__PURE__ */ new Set();
+      for (const t of references) {
+        if (t.kind !== c.each || seen.has(`${t.file}:${t.id}`)) continue;
+        if (!matchesAny(t.file, c.referencedIn ?? []) || !inSection(t) || !inColumn(t)) continue;
+        if (!inBlock(t)) continue;
+        seen.add(`${t.file}:${t.id}`);
+        const d = resolver.local.get(t.id);
+        if (d && s && d.file === file && d.line >= s.startLine && d.line <= s.endLine) continue;
+        findings.push({
+          code: "id.coverage",
+          severity,
+          message: `${t.id}（${where(c.referencedIn ?? [])}）が ${file} の節「${section}」で定義されていません`,
+          file: t.file,
+          line: t.line
+        });
+      }
+      results.push(check(`coverage:${c.id}`, c.title, findings));
+      continue;
+    }
     const stems = c.files === void 0 ? void 0 : new Set(globFiles(root, [c.files]).map(stemOf));
     for (const d of definitions) {
       if (d.kind !== c.each) continue;
       if (scope && !scope.ids.has(d.id)) continue;
       if (c.referencedIn) {
         const referenced = references.some(
-          (t) => t.id === d.id && matchesAny(t.file, c.referencedIn ?? []) && inSection(t) && inColumn(t)
+          (t) => t.id === d.id && matchesAny(t.file, c.referencedIn ?? []) && inSection(t) && inColumn(t) && inBlock(t)
         );
         if (!referenced) {
           findings.push({
@@ -18949,6 +19054,16 @@ function summarize(checks) {
     warnings: findings.filter((f) => f.severity === "warning").length
   };
 }
+function inputCommits(inputs) {
+  const map = /* @__PURE__ */ new Map();
+  for (const r of inputs.records) {
+    for (const st of r.rows ?? []) {
+      const { input, commit } = st.row;
+      if (input !== "" && /^[0-9a-f]{40}$/.test(commit) && !map.has(input)) map.set(input, commit);
+    }
+  }
+  return map;
+}
 function runGate(options) {
   const { stage, root, subitem } = options;
   const loaded = loadRules(options.rulesDir, stage);
@@ -18969,6 +19084,7 @@ function runGate(options) {
     gate,
     ids: classifier,
     inputNames: (rules.inputs?.length ?? 0) > 0 ? inputs.names : void 0,
+    inputCommits: inputCommits(inputs),
     isDefined: resolver.isDefined,
     root
   };
@@ -19118,7 +19234,7 @@ function recordStages(root) {
   const dir = join4(root, "gates");
   if (!existsSync3(dir)) return [];
   const re = new RegExp(`^gate-${STAGE_RE}\\.md$`);
-  return readdirSync(dir).map((f) => re.exec(f)?.[1]).filter((n) => n !== void 0).map(Number);
+  return readdirSync2(dir).map((f) => re.exec(f)?.[1]).filter((n) => n !== void 0).map(Number);
 }
 function runPrCheck(options) {
   const { root, rulesDir } = options;

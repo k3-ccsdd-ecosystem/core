@@ -1,6 +1,6 @@
 // 対象リポジトリのファイル操作。パスはルートからの相対パス（区切りは /）で扱う。
 
-import { existsSync, globSync, readFileSync, statSync } from "node:fs";
+import { existsSync, globSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 
 export const toPosix = (p: string) => p.replace(/\\/g, "/");
@@ -23,6 +23,21 @@ export function globFiles(root: string, patterns: string[]): string[] {
 export const exists = (root: string, rel: string) => existsSync(join(root, rel));
 
 export const readText = (root: string, rel: string) => readFileSync(join(root, rel), "utf8");
+
+/** ディレクトリがあるか */
+export function isDirectory(root: string, rel: string): boolean {
+  const p = join(root, rel);
+  return existsSync(p) && statSync(p).isDirectory();
+}
+
+/** ディレクトリの直下のディレクトリの名前（. で始まるものを除く。ディレクトリが無ければ空）を昇順で返す */
+export function listDirectories(root: string, rel: string): string[] {
+  if (!isDirectory(root, rel)) return [];
+  return readdirSync(join(root, rel), { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !e.name.startsWith("."))
+    .map((e) => e.name)
+    .sort();
+}
 
 /** パスが glob 記法を含むか */
 export const isGlob = (p: string) => /[*?[\]{}]/.test(p);

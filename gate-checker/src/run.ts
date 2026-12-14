@@ -126,6 +126,15 @@ function validateStageKeys(rules: StageRules, problems: string[]): string[] {
     if (c.scope !== undefined && !(c.scope in scopes)) {
       problems.push(`対応の検査 ${c.id} の範囲 ${c.scope} が scopes にありません`);
     }
+    if (c.definedIn !== undefined && !c.referencedIn?.length) {
+      problems.push(`対応の検査 ${c.id} の definedIn には referencedIn が必要です`);
+    }
+  }
+  const usesInput = (rules.artifacts ?? []).some((a) =>
+    (a.tables ?? []).some((t) => (t.rowValues ?? []).some((r) => r.input !== undefined)),
+  );
+  if (usesInput && !(rules.inputs?.length ?? 0)) {
+    problems.push("tables[].rowValues[].input を使うとき、inputs[] が必要です");
   }
   for (const j of rules.json ?? []) {
     if (typeof j.files !== "string") problems.push(`JSON の成果物 ${j.id} に files が必要です`);
@@ -382,8 +391,34 @@ function idChecks(
       return s !== undefined && t.line >= s.startLine && t.line <= s.endLine;
     };
     const inColumn = (t: IdToken) => !c.inColumn || columnOf(t) === c.inColumn;
+    const inBlock = (t: IdToken) =>
+      !c.inBlock || scan.docs.get(t.file)?.inFence[t.line - 1] === true;
     const where = (files: string[]) =>
-      `${files.join(", ")}${c.inSection ? ` の節「${c.inSection}」` : ""}${c.inColumn ? ` の列「${c.inColumn}」` : ""}`;
+      `${files.join(", ")}${c.inSection ? ` の節「${c.inSection}」` : ""}${c.inColumn ? ` の列「${c.inColumn}」` : ""}${c.inBlock ? " のコードブロック" : ""}`;
+    if (c.definedIn) {
+      // 逆向きの検査: 参照のそれぞれが、決まった節で定義されている
+      const { file, section } = c.definedIn;
+      const doc = scan.docs.get(file);
+      const s = doc ? findSection(doc, section) : undefined;
+      const seen = new Set<string>();
+      for (const t of references) {
+        if (t.kind !== c.each || seen.has(`${t.file}:${t.id}`)) continue;
+        if (!matchesAny(t.file, c.referencedIn ?? []) || !inSection(t) || !inColumn(t)) continue;
+        if (!inBlock(t)) continue;
+        seen.add(`${t.file}:${t.id}`);
+        const d = resolver.local.get(t.id);
+        if (d && s && d.file === file && d.line >= s.startLine && d.line <= s.endLine) continue;
+        findings.push({
+          code: "id.coverage",
+          severity,
+          message: `${t.id}（${where(c.referencedIn ?? [])}）が ${file} の節「${section}」で定義されていません`,
+          file: t.file,
+          line: t.line,
+        });
+      }
+      results.push(check(`coverage:${c.id}`, c.title, findings));
+      continue;
+    }
     const stems =
       c.files === undefined ? undefined : new Set(globFiles(root, [c.files]).map(stemOf));
     for (const d of definitions) {
@@ -395,7 +430,8 @@ function idChecks(
             t.id === d.id &&
             matchesAny(t.file, c.referencedIn ?? []) &&
             inSection(t) &&
-            inColumn(t),
+            inColumn(t) &&
+            inBlock(t),
         );
         if (!referenced) {
           findings.push({
@@ -620,6 +656,18 @@ function summarize(checks: CheckResult[]): GateResult["summary"] {
   };
 }
 
+/** 入力記録の「入力」→ その行のコミット（40 桁の形の行だけ。同じ名前の行が複数あれば最初の行） */
+function inputCommits(inputs: InputsState): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const r of inputs.records) {
+    for (const st of r.rows ?? []) {
+      const { input, commit } = st.row;
+      if (input !== "" && /^[0-9a-f]{40}$/.test(commit) && !map.has(input)) map.set(input, commit);
+    }
+  }
+  return map;
+}
+
 export function runGate(options: RunOptions): RunOutput {
   const { stage, root, subitem } = options;
   const loaded = loadRules(options.rulesDir, stage);
@@ -640,6 +688,7 @@ export function runGate(options: RunOptions): RunOutput {
     gate,
     ids: classifier,
     inputNames: (rules.inputs?.length ?? 0) > 0 ? inputs.names : undefined,
+    inputCommits: inputCommits(inputs),
     isDefined: resolver.isDefined,
     root,
   };

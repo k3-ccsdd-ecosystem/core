@@ -61,6 +61,20 @@ export interface TableRule {
   rowsFrom?: CellRef;
   /** 値（前後の ` を外したもの）がルートからの相対パスで、存在すること */
   paths?: string[];
+  /** 列 column の値として、別ファイルの表の列の値（前後の ` を外したもの）のすべてが現れること（例: 稼働記録の疎通に、疎通の確認の全行） */
+  valuesFrom?: { column: string; from: ColumnRef };
+  /**
+   * 列 column の値（`<parent>/<名前>/`）と、リポジトリの parent の直下のディレクトリ（. で始まるものを除く）をそろえる。
+   * 値のディレクトリがあること（table.dir.missing）と、各ディレクトリが値にあること（table.dir.unlisted）
+   */
+  dirs?: { column: string; parent: string };
+}
+
+/** 別ファイルの表の列: file の節 section の表の列 column */
+export interface ColumnRef {
+  file: string;
+  section: string;
+  column: string;
 }
 
 /** 表の 1 行の値の検査 */
@@ -74,6 +88,8 @@ export interface RowValueRule {
   notStartsWith?: string[];
   /** 値が合うべき形（正規表現） */
   pattern?: string;
+  /** 値（前後の ` を外したもの）が、入力記録の「入力」が input の行のコミットと同じこと */
+  input?: string;
 }
 
 /** 表の行ごとの警告 */
@@ -193,6 +209,13 @@ export interface CoverageRule {
   inSection?: string;
   /** referencedIn の参照を、この列（Markdown の表の見出し）のセルの中に限る */
   inColumn?: string;
+  /** referencedIn の参照を、コードブロックの中に限る */
+  inBlock?: boolean;
+  /**
+   * 逆向きの検査: referencedIn（inSection・inColumn・inBlock で絞る）にある each の参照のそれぞれが、
+   * file の節 section で定義されていること（例: 構成図のリソースが一覧にある）
+   */
+  definedIn?: { file: string; section: string };
   /** 定義された各 ID の定義範囲（表の行、見出しの節、Feature）に、これらの種類の ID があること */
   contextReferences?: string[];
   /** 各 ID に、この glob に一致し、名前（拡張子を除く）がその ID のファイルがあること */

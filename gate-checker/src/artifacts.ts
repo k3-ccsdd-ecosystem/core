@@ -2,7 +2,15 @@
 
 import { posix } from "node:path";
 import { checkEars } from "./ears.js";
-import { exists, globFiles, pathResolves, readText, stemOf } from "./files.js";
+import {
+  exists,
+  globFiles,
+  isDirectory,
+  listDirectories,
+  pathResolves,
+  readText,
+  stemOf,
+} from "./files.js";
 import type { IdClassifier } from "./ids.js";
 import {
   blocksIn,
@@ -23,6 +31,7 @@ import type {
   BlockRule,
   CellRef,
   CheckResult,
+  ColumnRef,
   FieldRule,
   Finding,
   TableRule,
@@ -41,8 +50,10 @@ export interface ArtifactContext {
   inputNames?: string[];
   /** ファイル名の ID が定義されているか（artifacts[].files） */
   isDefined?: (id: string) => boolean;
-  /** 対象リポジトリのルート。tables[].rowsFrom と tables[].paths に使う（無ければその検査をしない） */
+  /** 対象リポジトリのルート。tables[].rowsFrom、paths、valuesFrom、dirs に使う（無ければその検査をしない） */
   root?: string;
+  /** 入力記録の「入力」→ その行のコミット。tables[].rowValues[].input に使う（無ければその検査をしない） */
+  inputCommits?: Map<string, string>;
 }
 
 const DEFAULT_CONTEXT: ArtifactContext = { gate: true };
@@ -61,6 +72,18 @@ export function readCell(root: string, ref: CellRef): string | undefined {
   const vi = table.header.indexOf(ref.column);
   const row = table.rows.find((r) => unquoteCell(r.cells[ki] ?? "") === ref.key.equals);
   return row ? unquoteCell(row.cells[vi] ?? "") : undefined;
+}
+
+/** 別ファイルの表の列の値（前後の ` を外したもの）。ファイル・節・表が無ければ undefined */
+export function readColumn(root: string, ref: ColumnRef): string[] | undefined {
+  if (!exists(root, ref.file)) return undefined;
+  const doc = parseMarkdown(readText(root, ref.file));
+  const section = findSection(doc, ref.section);
+  if (!section) return undefined;
+  const table = parseTables(doc, section).find((t) => t.header.includes(ref.column));
+  if (!table) return undefined;
+  const ci = table.header.indexOf(ref.column);
+  return table.rows.map((r) => unquoteCell(r.cells[ci] ?? ""));
 }
 
 /** 記入欄（{{...}}）を含む値。記入欄の残りは placeholder.remaining が報告する */
@@ -292,6 +315,15 @@ function checkTableIn(
       if (r.pattern !== undefined && !new RegExp(r.pattern, "u").test(v)) {
         err("table.cell.invalid", `${at}の値「${v}」が形式 ${r.pattern} に合いません`, row.line);
       }
+      // 入力記録に行が無ければ、入力記録の検査が報告する
+      const pinned = r.input === undefined ? undefined : ctx.inputCommits?.get(r.input);
+      if (pinned !== undefined && unquoteCell(v) !== pinned) {
+        err(
+          "table.cell.input",
+          `${at}の値「${v}」が、入力記録の「${r.input}」のコミット ${pinned} と違います`,
+          row.line,
+        );
+      }
     }
   }
   for (const w of t.warnRows ?? []) {
@@ -339,6 +371,53 @@ function checkTableIn(
           "path.unresolved",
           `節「${name}」の表の列「${column}」のパス ${v} が存在しません`,
           row.line,
+        );
+      }
+    }
+  }
+  if (t.valuesFrom) {
+    const { column, from } = t.valuesFrom;
+    const i = col(column);
+    if (i < 0) missingColumn(column);
+    else if (ctx.root !== undefined) {
+      const have = new Set(table.rows.map((r) => unquoteCell(r.cells[i] ?? "")));
+      // 元の文書・表の欠落と空欄は、元の文書の検査が報告する
+      for (const v of new Set(readColumn(ctx.root, from) ?? [])) {
+        if (v === "" || hasPlaceholder(v) || have.has(v)) continue;
+        err(
+          "table.coverage.missing",
+          `節「${name}」の表の列「${column}」に「${v}」の行がありません（${from.file} の節「${from.section}」の列「${from.column}」）`,
+          table.line,
+        );
+      }
+    }
+  }
+  if (t.dirs) {
+    const { column, parent } = t.dirs;
+    const i = col(column);
+    if (i < 0) missingColumn(column);
+    else if (ctx.root !== undefined) {
+      const root = ctx.root;
+      const listed = new Set<string>();
+      for (const row of table.rows) {
+        const v = unquoteCell(row.cells[i] ?? "");
+        if (v === "" || hasPlaceholder(v)) continue;
+        const dir = posix.normalize(v).replace(/\/$/, "");
+        listed.add(dir);
+        if (!isDirectory(root, dir)) {
+          err(
+            "table.dir.missing",
+            `節「${name}」の表の列「${column}」のディレクトリ ${v} がありません`,
+            row.line,
+          );
+        }
+      }
+      for (const d of listDirectories(root, parent)) {
+        if (listed.has(`${parent}/${d}`)) continue;
+        err(
+          "table.dir.unlisted",
+          `${parent}/${d}/ が、節「${name}」の表の列「${column}」にありません`,
+          table.line,
         );
       }
     }
