@@ -67,7 +67,13 @@ const TERRAFORM_DENY = [
   "login",
   "output",
   "show",
-].flatMap((c) => [`Bash(terraform ${c} *)`, `Bash(terraform * ${c} *)`]);
+].flatMap((c) => [
+  `Bash(terraform ${c} *)`,
+  `Bash(terraform * ${c} *)`,
+  // 引数の無い形（-chdir を付けた形を含む）
+  `Bash(terraform ${c})`,
+  `Bash(terraform * ${c})`,
+]);
 const GH_API_WRITE_DENY = [
   "-X",
   "--method",
@@ -440,6 +446,10 @@ describe("雛形の種類ごとの settings（L95）", () => {
     "terraform -chdir=envs/poc init -migrate-state",
     "terraform -chdir=envs/poc output -json",
     "terraform -chdir=envs/poc import a b",
+    // 引数の無い形
+    "terraform -chdir=envs/poc show",
+    "terraform -chdir=envs/poc console",
+    "terraform -chdir=envs/poc output",
     // secret・変数・environment の設定、workflow の起動と再実行、保留中のデプロイの承認
     "gh secret set AWS_ROLE_ARN",
     "gh variable set AWS_REGION --body ap-northeast-1",

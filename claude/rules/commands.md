@@ -63,13 +63,14 @@
 | backend なしの初期化と検証（環境ごと） | `terraform -chdir=envs/<環境> init -backend=false`、`terraform -chdir=envs/<環境> validate` |
 | IaC の静的検査 | `tflint --init`、`tflint --recursive` |
 | lock ファイルの更新（環境ごと） | `terraform -chdir=envs/<環境> providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=windows_amd64` |
-| plan（環境ごと。手元は所有者の認証情報） | `terraform -chdir=envs/<環境> plan -lock=false -input=false` |
+| PR の CI の plan の結果 | `gh pr checks <PR 番号>`、`gh pr view <PR 番号> --comments` |
 | GitHub の secret と変数の名前 | `gh secret list`、`gh secret list --env <environment>`、`gh variable list`、`gh variable list --env <environment>` |
 | environment の承認者とデプロイできるブランチ | `gh api repos/<組織>/<リポジトリ>/environments/<environment>`、`gh api repos/<組織>/<リポジトリ>/environments/<environment>/deployment-branch-policies` |
 | 外部の貢献者の workflow の承認の設定 | `gh api repos/<組織>/<リポジトリ>/actions/permissions/fork-pr-contributor-approval` |
 | workflow の実行の結果 | `gh run list --workflow <ファイル> --limit 5 --json databaseId,headSha,conclusion,createdAt,url`、`gh run view <番号> --json jobs,conclusion,headSha,createdAt,url` |
 
 - 環境のディレクトリでの terraform は、リポジトリのルートから `terraform -chdir=envs/<環境> <コマンド>` の形で実行する（`cd` と組み合わせない）。書式の整形と検査（`fmt`）だけは、ルートで `-recursive` を付けて全体に行う
+- 手元では plan を実行しない。plan は PR の CI（job `plan`）が plan 用のロールで行い、要約を PR に出す（L292）
 - 次の操作は所有者が行い、Claude は実行しない（settings の deny にある）: `terraform apply`・`destroy`・`import`・`state`・`output`・`show`・`console` など state を書き換える・値を表示するコマンド、`terraform init -migrate-state`、`gh secret set`、`gh variable set`・`delete`、`gh workflow run`、`gh run rerun`、保留中のデプロイの承認、`gh api` の書き込み、`aws`
 - `*.tfvars`、`*.tfplan`、`.terraform/`、`backend.hcl` を読まない（settings の Read の deny）。秘密の値と、アカウント ID、ロールの ARN、バケット名を成果物・Issue・PR・報告に書かない（`security.md`）
 

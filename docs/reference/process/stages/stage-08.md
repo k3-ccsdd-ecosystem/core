@@ -123,7 +123,7 @@
 
 ### plan と apply
 
-- plan は Claude が実行してよい。手元では所有者の認証情報で、CI では PR ごとに plan 用のロール（読み取り専用）で
+- 段階 8 の skill は手元で plan を実行しない。plan は CI が PR ごとに plan 用のロール（読み取り専用）で行う
 - apply と destroy は Claude が実行しない。apply は、main へのマージの後に、environment の承認者（所有者）が承認した workflow の job だけが行う
 - Claude は、保留中のデプロイを承認しない。secret・変数・environment を作らず、変えない
 - AWS 側の最初の準備（`bootstrap/`）の apply は、所有者が手元で行う
@@ -145,7 +145,7 @@
 ### 8-5 と 8-8 の記録
 
 - 8-5 の skill は、所有者が設定した後に、読み取りのコマンド（`gh secret list`、`gh variable list`、environment と承認の設定の `gh api` の GET）で確かめて記録する。不足があれば、足りない設定と、所有者が実行するコマンドを報告する
-- OIDC と state の接続は、最初の IaC の実装の PR の plan で確かめる。plan が認証か backend で失敗したら、8-6 の skill は PR を作らずに止まり、確かめた事実を報告する
+- OIDC と state の接続は、最初の IaC の実装の PR の CI の plan で確かめる。その plan が認証か backend で失敗したら、所有者の設定の問題のため、8-6 の skill はコードを直さずに、確かめた事実を報告して止まる
 - 8-8 の skill は、apply とデプロイの workflow の実行の結果（`gh run view`）を読んで記録する。apply かデプロイが不合格なら、原因のモジュールの Issue を再び開き（[段階に共通の進め方](../common.md) の「Issue の再オープン」）、疎通が不合格なら、確かめた事実を報告する
 
 ### デプロイ

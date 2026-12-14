@@ -755,11 +755,11 @@ functions:
   F9-6:
     core:
       - claude/skills/ccsdd-issues/SKILL.md # 8-4（モジュールごとの Issue）
-      - claude/skills/ccsdd-implement/SKILL.md # 8-6（main への PR、IaC の静的検査と plan、plan の要約、認証か backend の失敗での停止。L292）
+      - claude/skills/ccsdd-implement/SKILL.md # 8-6（main への PR、手元の IaC の静的検査、plan は CI に任せる、最初の CI の plan の認証か backend の失敗での停止。L292）
       - claude/agents/infra-developer.md
       - claude/agents/reviewer.md # IaC コードのレビュー
       - claude/rules/git-issue-pr.md # 8-6 の実装ブランチは main から、PR は main へ（L292）
-      - claude/rules/commands.md # 段階 8 の IaC の検査と plan のコマンド
+      - claude/rules/commands.md # 段階 8 の IaC の検査のコマンドと、CI の plan の結果の読み方
       - claude/settings.infra.json # terraform version・providers lock、tflint の allow。apply・destroy と state を書き換えるコマンドの deny（L302）
     template-infra:
       - .github/workflows/ci.yml # job iac-check、plan

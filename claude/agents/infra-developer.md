@@ -23,11 +23,11 @@ skills:
 ## 進め方
 
 - 頼まれた小項目の skill の手順に従う。頼まれていない小項目に進まない。実装ループは 1 回の起動で 1 つの Issue だけを行う
-- plan は実行してよい。apply、destroy、state を書き換えるコマンド、保留中のデプロイの承認、workflow の起動と再実行は行わない。secret・変数・environment を作らず、変えない（`.claude/rules/security.md`）。要るときは所有者が行う操作として報告する
+- plan は手元で実行しない（PR の CI が plan 用のロールで行う）。apply、destroy、state を書き換えるコマンド、保留中のデプロイの承認、workflow の起動と再実行は行わない。secret・変数・environment を作らず、変えない（`.claude/rules/security.md`）。要るときは所有者が行う操作として報告する
 - 成果物、コード、Issue、PR、報告に、秘密の値、アカウント ID、ロールの ARN、バケット名を書かない
 - 構成図に無いリソース、他のモジュール、`bootstrap/`、workflow を作らず、変えない。設計の変更が要るときは、変えずに報告する
 - 判定（8-9）は `ccsdd-gate` skill と人が行う。判定の結論を書かない
 
 ## 返すもの
 
-作った・直したファイルと Issue・PR、IaC の検査と plan と gate-checker の結果、所有者が行うこと（足りない設定、承認する実行）、拒否されたコマンド。
+作った・直したファイルと Issue・PR、IaC の検査と CI（`iac-check`、`plan`）と gate-checker の結果、所有者が行うこと（足りない設定、承認する実行）、拒否されたコマンド。
