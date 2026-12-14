@@ -1,11 +1,28 @@
 // 段階 8（GATE-8 構築完了）の完了条件（docs/reference/process/gates.md の「段階 8 の完了条件」）。
 
-import { readFileSync } from "node:fs";
+import { cpSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { runGate } from "../src/run.ts";
-import { cleanup, edit, errorCodes, gate, RULES_DIR, TEMPLATES_DIR, write } from "./helpers.ts";
-import { createRemotes, productRoot, type Remotes, removeRemotes, useRemotes } from "./remotes.ts";
+import {
+  cleanup,
+  edit,
+  errorCodes,
+  gate,
+  RULES_DIR,
+  TEMPLATES_DIR,
+  tempDir,
+  write,
+} from "./helpers.ts";
+import {
+  commitAll,
+  createRemotes,
+  gitIn,
+  productRoot,
+  type Remotes,
+  removeRemotes,
+  useRemotes,
+} from "./remotes.ts";
 
 let remotes: Remotes;
 let restore: () => void;
@@ -37,6 +54,38 @@ describe("段階 8 の合格例（todo-infra-pass）", () => {
     expect(errorCodes(result)).toEqual([]);
     expect(result).toMatchObject({ passed: true, decision: "Go" });
     expect(result.ids.RES).toEqual(["RES-1", "RES-2", "RES-3", "RES-4"]);
+  });
+
+  it("IaC が main にだけあるとき、作業ブランチは main をマージで取り込むと判定の検査に合格する", () => {
+    const root = infra();
+    const aside = tempDir();
+    const IAC = ["modules", "envs"];
+    const DOCS = ["docs/08-infra", "gates/gate-8.md"];
+    const move = (paths: string[], from: string, to: string) => {
+      for (const p of paths) {
+        cpSync(join(from, p), join(to, p), { recursive: true });
+        rmSync(join(from, p), { recursive: true });
+      }
+    };
+    move([...IAC, ...DOCS], root, aside);
+    commitAll(root, "base");
+    gitIn(root, ["switch", "-q", "-c", "stage-8"]);
+    move(DOCS, aside, root);
+    commitAll(root, "docs: 段階 8 の成果物");
+    gitIn(root, ["switch", "-q", "main"]);
+    move(IAC, aside, root);
+    commitAll(root, "feat: IaC の実装の PR");
+    gitIn(root, ["switch", "-q", "stage-8"]);
+
+    const before = gate(root, 8).result;
+    expect(before.passed).toBe(false);
+    expect([...new Set(errorCodes(before))]).toEqual(["table.dir.missing"]);
+
+    gitIn(root, ["merge", "--no-ff", "--no-edit", "main"]);
+    expect(gitIn(root, ["rev-list", "--parents", "-1", "HEAD"]).split(" ")).toHaveLength(3);
+    const after = gate(root, 8).result;
+    expect(errorCodes(after)).toEqual([]);
+    expect(after.passed).toBe(true);
   });
 
   it("入力記録と 8-1〜8-8 の成果物を小項目の順に検査し、ID の対応の検査を行う", () => {

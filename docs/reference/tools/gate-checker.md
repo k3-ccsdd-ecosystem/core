@@ -36,6 +36,7 @@ node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --root .
 | `--json` | 結果 JSON を標準出力に出す |
 | `--export-inputs <dir>` | 段階の入力記録の固定先を `<dir>` に取り出す。検査はしない |
 | `--pr-body <file>`、`--issue <file>` | 実装の PR の本文の検査（[gates.md](../process/gates.md) の「PR ごとの検査」の「実装の PR の本文の検査」）を行う。成果物は検査しない |
+| `--defs-root <path>` | `--pr-body` で、ID の解決に `<path>` の成果物の定義（入力記録の固定先を含む）も使う。`--root` と `<path>` のどちらかで定義されていれば解決とする。`<path>` は作業ブランチ `stage-<n>` の取り出し先（gates.md の「実装の PR の本文の検査」の本文の読み方） |
 | `--pr-check` | PR ごとの成果物と判定記録の検査と、判定の後の成果物の変更の検査を行う（下の「PR ごとの検査」）。`--stage` は要らない |
 | `--base <rev>` | `--pr-check` の差分の起点。PR では base の先端（`refs/pull/<n>/merge` の checkout では `HEAD^1`）、main への push では push の前のコミット |
 | `--branch <name>` | `--pr-check` で、PR を出すブランチ（`stage-<n>` ならその段階も検査する） |
@@ -45,7 +46,8 @@ node .ccsdd/gate-checker/dist/gate-check.mjs --stage 1 --root .
 | `-v`、`--version` | バージョンを表示する |
 
 - `--pr-body`、`--export-inputs`、`--record`、`--subitem` は同時に指定できない
-- `--pr-check` は `--base` が必須で、`--stage`、`--record`、`--subitem`、`--no-write`、`--export-inputs`、`--pr-body`、`--issue` と同時に指定できない。`--base`、`--branch`、`--main`、`--github` は `--pr-check` とだけ使う
+- `--defs-root` は `--pr-body` とだけ使う。`<path>` がディレクトリでなければ終了コード 2
+- `--pr-check` は `--base` が必須で、`--stage`、`--record`、`--subitem`、`--no-write`、`--export-inputs`、`--pr-body`、`--issue`、`--defs-root` と同時に指定できない。`--base`、`--branch`、`--main`、`--github` は `--pr-check` とだけ使う
 - `--subitem` では結果 JSON を書かない。各小項目の skill が自分の成果物を確かめるのに使う
 - `--record-state` は `--stage` と `--root` とだけ使う。`origin/main` と `HEAD` の `gates/gate-<n>.md` を比べ、`none`（どちらにも無い）、`merged`（`origin/main` にあり、`HEAD` と同じ）、`changed`（`HEAD` にあり、`origin/main` に無いか違う）、`removed`（`origin/main` にあり、`HEAD` に無い）のどれかを出す。取得はしない
 - `--issue` の `<file>` は、`gh issue view <番号> --json number,title,body` の出力
