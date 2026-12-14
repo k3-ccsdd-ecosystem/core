@@ -99,6 +99,7 @@
 #### 8-6 IaC コード
 
 - 書くこと: Issue のモジュールのリソースを定義するコード（`modules/<モジュール>/`）と、環境からの呼び出し（`envs/<環境>/`）。リソースに構成規約のタグを付ける
+  - AWS に送るリソースの引数の文字列（`description`、`name`、タグの値など）は ASCII で書く。変数の `description` とコメントは対象外。AWS の API は一部の引数で ASCII 以外を拒み、PR の CI（validate、tflint、plan）では見つからず apply で失敗するため。AI レビューの観点にもする
 - 書かないこと: 他のモジュール、構成図に無いリソース、`bootstrap/`（AWS 側の最初の準備。雛形が持つ）、workflow、秘密情報の値、`*.tfvars`
 
 #### 8-7 デプロイ手順
@@ -109,6 +110,7 @@
 #### 8-8 稼働記録
 
 - 書くこと: apply（workflow の実行の URL、適用したコミット、日時、結果）、デプロイ（実行の URL、fe と be のコミット、日時、結果）、疎通（8-2 の確認ごとに、URL、応答、結果）
+  - apply の行: main の apply の workflow の実行のうち、結論が success の実行を古い順にすべて書く。最新の実行が success でなければ、その実行も最後の行に「不合格」で書く。失敗した実行の変更は後の成功した実行が含むため、最新でない失敗は書かない
 - 書かないこと: 秘密情報の値、アカウント ID、結果の解釈と原因の推測
 
 ## 2. 小項目ごとの決まり
@@ -129,6 +131,8 @@
 - apply と destroy は Claude が実行しない。apply は、main へのマージの後に、environment の承認者（所有者）が承認した workflow の job だけが行う
 - Claude は、保留中のデプロイを承認しない。secret・変数・environment を作らず、変えない
 - AWS 側の最初の準備（`bootstrap/`）の apply は、所有者が手元で行う
+- apply の workflow は同時に 1 つの実行だけが動く（`concurrency` の group `apply`。`cancel-in-progress: false`）。承認待ちになるのは 1 つの実行だけで、後のマージの実行は待機し、前の実行が終わってから plan を出して承認待ちになる。待機は 1 つだけで、さらに後の実行が来ると、待機中の実行は取り消されて後の実行に置き換わる。取り消された実行のコミットは、後の実行のコミットに含まれる
+- apply が失敗したら、失敗の前に作られたリソースは state に残る。人が原因のモジュールの Issue を再び開き、8-6 で直したコードを main にマージし、所有者が新しい apply の実行を承認する。直したコードの plan は、state に残ったリソースとの差分を出す
 
 ### 8-3 の依頼の受け取り
 
@@ -148,7 +152,7 @@
 
 - 8-5 の skill は、所有者が設定した後に、読み取りのコマンド（`gh secret list`、`gh variable list`、environment と承認の設定の `gh api` の GET）で確かめて記録する。不足があれば、足りない設定と、所有者が実行するコマンドを報告する
 - OIDC と state の接続は、最初の IaC の実装の PR の CI の plan で確かめる。その plan が認証か backend で失敗したら、所有者の設定の問題のため、8-6 の skill はコードを直さずに、確かめた事実を報告して止まる
-- 8-8 の skill は、apply とデプロイの workflow の実行の結果（`gh run view`）を読んで記録する。apply かデプロイが不合格なら、原因のモジュールの Issue を再び開き（[段階に共通の進め方](../common.md) の「Issue の再オープン」）、疎通が不合格なら、確かめた事実を報告する
+- 8-8 の skill は、apply とデプロイの workflow の実行の結果（`gh run view`）を読んで記録する。apply の実行は `gh run list --workflow apply.yml --branch main --limit 100` で探す。apply かデプロイが不合格なら、原因のモジュールの Issue を再び開き（[段階に共通の進め方](../common.md) の「Issue の再オープン」）、疎通が不合格なら、確かめた事実を報告する
 
 ### デプロイ
 
