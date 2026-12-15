@@ -71,9 +71,9 @@ describe("main", () => {
   });
 
   it("完了条件が無い段階は 2", () => {
-    const r = run(["--stage", "9", "--root", tempDir(), "--no-write"]);
+    const r = run(["--stage", "10", "--root", tempDir(), "--no-write"]);
     expect(r.code).toBe(2);
-    expect(r.err).toContain("stage-9.json");
+    expect(r.err).toContain("stage-10.json");
   });
 
   it("--help と --version", () => {

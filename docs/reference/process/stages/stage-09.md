@@ -42,14 +42,14 @@
 
 | ID | テンプレート | skill | subagent | 機械チェック |
 |---|---|---|---|---|
-| 9-1 | `infra/09-observability/operations.md` | `ccsdd-observability`（実装前） | infra-designer | 必須節、表の全列、表か「なし」か「未決定」 |
-| 9-2 | `infra/09-observability/sli.md` | `ccsdd-observability`（実装前） | infra-designer | 必須節、表の全列、区分の値、全非機能要件に区分、全目標値に SLI、モジュールの形、`SLI` の形式・重複・参照 |
-| 9-3 | `infra/09-observability/alerts.md` | `ccsdd-observability`（実装前） | infra-designer | 必須節、表の全列、全 SLI にアラート、モジュールの形、`ALT` の形式・重複・参照 |
-| 9-4 | `infra/09-observability/requests.md` | `ccsdd-observability`（実装前） | infra-designer | 必須節、表か「なし」、表の全列、状態の値 |
-| 9-5 | `common/issue.md` | `ccsdd-issues`（実装前） | infra-developer | —（判定の PR の CI が段階の Issue の完了を検査する） |
-| 9-6 | `common/pr.md` | `ccsdd-implement`（実装前） | infra-developer | —（実装の PR ごとに CI が IaC の検査、plan、PR の本文を検査する） |
-| 9-7 | `infra/09-observability/runbook.md`、`infra/09-observability/alert-tests.md` | `ccsdd-alert-test`（実装前） | infra-developer | 必須節、全アラートに Runbook、全アラートに試験の行、表の全列、結果の値 |
-| 9-8 | `common/gate.md` | `ccsdd-gate`（実装前） | reviewer | 段階 9 の完了条件のすべて（依頼の取り込み、全試験の合格、段階 7・8 に再判定が要らないことを含む）。CI では判定記録、IaC の検査、段階の Issue の完了も |
+| 9-1 | `infra/09-observability/operations.md` | `ccsdd-observability` | infra-designer | 必須節、表の全列、表か「なし」か「未決定」 |
+| 9-2 | `infra/09-observability/sli.md` | `ccsdd-observability` | infra-designer | 必須節、表の全列、区分の値、全非機能要件に区分、全目標値に SLI、モジュールの形、`SLI` の形式・重複・参照 |
+| 9-3 | `infra/09-observability/alerts.md` | `ccsdd-observability` | infra-designer | 必須節、表の全列、全 SLI にアラート、モジュールの形、`ALT` の形式・重複・参照 |
+| 9-4 | `infra/09-observability/requests.md` | `ccsdd-observability` | infra-designer | 必須節、表か「なし」、表の全列、状態の値 |
+| 9-5 | `common/issue.md` | `ccsdd-issues` | infra-developer | —（判定の PR の CI が段階の Issue の完了を検査する） |
+| 9-6 | `common/pr.md` | `ccsdd-implement` | infra-developer | —（実装の PR ごとに CI が IaC の検査、plan、PR の本文を検査する） |
+| 9-7 | `infra/09-observability/runbook.md`、`infra/09-observability/alert-tests.md` | `ccsdd-alert-test` | infra-developer | 必須節、全アラートに Runbook、全アラートに試験の行、表の全列、結果の値 |
+| 9-8 | `common/gate.md` | `ccsdd-gate` | reviewer | 段階 9 の完了条件のすべて（依頼の取り込み、全試験の合格、段階 7・8 に再判定が要らないことを含む）。CI では判定記録、IaC の検査、段階の Issue の完了も |
 
 - 9-1〜9-4 は 1 つの skill が小項目ごとに作る。9-7 は、Runbook と試験の計画をヘッドレスで作り、所有者が行った試験の結果を対話の入口で受け取って記録する（「小項目ごとの決まり」の「発報試験」）
 

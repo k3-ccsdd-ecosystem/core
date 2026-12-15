@@ -67,7 +67,20 @@ export interface TableRule {
    * 列 column の値（`<parent>/<名前>/`）と、リポジトリの parent の直下のディレクトリ（. で始まるものを除く）をそろえる。
    * 値のディレクトリがあること（table.dir.missing）と、各ディレクトリが値にあること（table.dir.unlisted）
    */
-  dirs?: { column: string; parent: string };
+  dirs?: {
+    column: string;
+    parent: string;
+    /** 各ディレクトリが値にあるかの検査（table.dir.unlisted）で、別ファイルの表の列の値も一覧とみなす（例: SLI 定義とアラート一覧の「モジュール」） */
+    alsoListedIn?: ColumnRef[];
+    /** false なら、各ディレクトリが値にあるかの検査をしない（値のディレクトリがあることだけを見る）。既定は true */
+    unlisted?: boolean;
+  };
+}
+
+/** 節 section の直下に、見出しが pattern（正規表現）に合う節が 1 つ以上あること（例: Runbook の「初動: ALT-<n>」） */
+export interface HeadingRule {
+  section: string;
+  pattern: string;
 }
 
 /** 別ファイルの表の列: file の節 section の表の列 column */
@@ -171,6 +184,7 @@ export interface ArtifactRule {
   tables?: TableRule[];
   fields?: FieldRule[];
   blocks?: BlockRule[];
+  headings?: HeadingRule[];
   /** この節に書いたパスが存在すること（参照元の節） */
   sourceSection?: string;
   /** 判定でだけ行い、--subitem では行わない */
@@ -230,6 +244,11 @@ export interface CoverageRule {
   inColumn?: string;
   /** referencedIn の参照を、コードブロックの中に限る */
   inBlock?: boolean;
+  /**
+   * referencedIn の参照を、この正規表現に合う見出しの行に限る。最初の捕捉グループがその ID であること
+   * （例: Runbook の「### 初動: ALT-<n> <アラート>」）
+   */
+  inHeading?: string;
   /**
    * 逆向きの検査: referencedIn（inSection・inColumn・inBlock で絞る）にある each の参照のそれぞれが、
    * file の節 section で定義されていること（例: 構成図のリソースが一覧にある）
@@ -372,6 +391,16 @@ export interface RecordRule extends ArtifactRule {
   handoff: string[];
 }
 
+/**
+ * 同じリポジトリの前の段階の検査（判定でだけ行う。例: 段階 9 の「前の段階」。L340）。
+ * record: 判定記録 gates/gate-<stage>.md の判定が decisions のどれか。
+ * passing: 各段階の完了条件の検査（判定記録を含む）に不合格が無い（再判定が要る段階が無い）
+ */
+export interface PreviousRule {
+  record?: { stage: number; decisions: string[] };
+  passing?: number[];
+}
+
 /** rules/stage-<n>.json */
 export interface StageRules {
   stage: number;
@@ -390,6 +419,7 @@ export interface StageRules {
   coverage?: CoverageRule[];
   consistency?: ConsistencyRule[];
   gherkin?: GherkinRule[];
+  previous?: PreviousRule;
   record: RecordRule;
 }
 

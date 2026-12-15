@@ -364,6 +364,8 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["infra", "tflint --init"],
     ["infra", "tflint --chdir=envs/dev --config=../../.tflint.hcl --call-module-type=local"],
     ["infra", "tflint --chdir=modules/network --config=../../.tflint.hcl"],
+    // 段階 9 の監視のモジュールの tflint（段階 9 で足す許可は無い。L341）
+    ["infra", "tflint --chdir=observability/apm --config=../../.tflint.hcl"],
     ["infra", "gh secret list --env production"],
     ["infra", "gh variable list --repo example-org/todo-infra"],
     ["infra", "gh api repos/example-org/todo-infra/environments"],
