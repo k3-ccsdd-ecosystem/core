@@ -389,6 +389,29 @@ describe("判定記録（--record）", () => {
     expect(errorCodes(gate(root, 1, true).result)).toEqual(["field.invalid"]);
   });
 
+  it.each([
+    ["@ を付けた", "@example-judge"],
+    ["ハイフンで始まる", "-judge"],
+    ["ハイフンで終わる", "judge-"],
+    ["ハイフンが続く", "example--judge"],
+    ["40 文字", "a".repeat(40)],
+    ["英数字とハイフン以外の文字", "判定者名"],
+    ["2 語", "example-judge（代行）"],
+  ])("判定者が GitHub アカウントの形でない: %s（L321）", (_name, judge) => {
+    const root = copyFixture("todo-pass");
+    edit(root, "gates/gate-1.md", "- 判定者: example-judge", `- 判定者: ${judge}`);
+    expect(errorCodes(gate(root, 1, true).result)).toEqual(["field.invalid"]);
+  });
+
+  it.each(["a", "Example-Judge-1", "a".repeat(39)])(
+    "判定者が GitHub アカウントの形なら合格: %s（L321）",
+    (judge) => {
+      const root = copyFixture("todo-pass");
+      edit(root, "gates/gate-1.md", "- 判定者: example-judge", `- 判定者: ${judge}`);
+      expect(errorCodes(gate(root, 1, true).result)).toEqual([]);
+    },
+  );
+
   it("「引き渡し物」に段階の文書の表のパスが無い（L190）。末尾の / と ` の有無は問わない", () => {
     const root = copyFixture("todo-pass");
     edit(

@@ -229,6 +229,37 @@ describe("段階 7 の不合格例", () => {
     expect(errorCodes(result)).toEqual(expected);
   });
 
+  describe("人の指示の決めた人（L315）", () => {
+    const at = "| 人の指示（2026-12-01） |\n\n### 復旧";
+    const withSource = (source: string) => (r: string) =>
+      edit(r, REQ, at, `| ${source} |\n\n### 復旧`);
+
+    it.each([
+      ["決めた人の GitHub アカウント", "人の指示（2026-12-01、example-owner）"],
+      ["事前承認の範囲で代行", "人の指示（2026-12-01、example-owner（事前承認の範囲で代行））"],
+      ["決めた人の無い古い形", "人の指示（2026-12-14）"],
+      ["CST と並べる", "CST-1、人の指示（2026-12-14、example-owner）"],
+    ])("合格: %s", (_name, source) => {
+      const root = infra();
+      withSource(source)(root);
+      expect(errorCodes(gate(root, 7).result)).toEqual([]);
+      expect(sub(root, "7-3").passed).toBe(true);
+    });
+
+    it.each([
+      ["@ を付けた", "人の指示（2026-12-01、@example-owner）"],
+      ["ハイフンで始まる", "人の指示（2026-12-01、-owner）"],
+      ["GitHub アカウントの形でない", "人の指示（2026-12-01、所有者）"],
+      ["決めた人が空", "人の指示（2026-12-01、）"],
+      ["代行の書き方が違う", "人の指示（2026-12-01、example-owner（代行））"],
+      ["日付が無い", "人の指示（example-owner）"],
+    ])("不合格: %s", (_name, source) => {
+      const root = infra();
+      withSource(source)(root);
+      expect(errorCodes(gate(root, 7).result)).toEqual(["table.cell.kind"]);
+    });
+  });
+
   it("「未決定」の節は、小項目 7-3 では合格、判定では不合格", () => {
     const root = infra();
     edit(

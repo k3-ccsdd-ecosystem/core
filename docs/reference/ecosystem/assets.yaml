@@ -98,7 +98,7 @@ functions:
   # F1 工程の実行
   F1-1:
     core:
-      - scripts/run-stage.sh # ヘッドレス実行の通知、上限のターン数、上限に達した起動（error_max_turns）の表示と失敗（L162）、機械チェックを行わない引数（L226）
+      - scripts/run-stage.sh # ヘッドレス実行の通知、上限のターン数、上限に達した起動（error_max_turns）の表示と失敗（L162）、機械チェックを行わない引数（L226）、core.lock とリモートの main の比較（L317）、is_error の起動の失敗（L320）
       - claude/skills/*/SKILL.md # metadata.ccsdd-subitems（担当する小項目の宣言）、metadata.ccsdd-max-turns、metadata.ccsdd-unchecked-args（L226）
       - claude/settings.json # claudeMdExcludes、autoMemoryEnabled（L108）
       - claude/settings.fe.json
@@ -229,7 +229,7 @@ functions:
       - templates/be/
       - templates/infra/
       - claude/rules/documents.md
-      - gate-checker/src/artifacts.ts # 表の出所の ID の代わりの値（kindsOrValues）、EARS の型の列（ears）、判定でだけ不合格にする表を置かない節（pending。L277、L278）、別ファイルの列の全値（valuesFrom）、モジュールのディレクトリとの照合（dirs。L301）
+      - gate-checker/src/artifacts.ts # 表の出所の ID の代わりの値（kindsOrValues）、EARS の型の列（ears）、判定でだけ不合格にする表を置かない節（pending。L277、L278）、別ファイルの列の全値（valuesFrom）、モジュールのディレクトリとの照合（dirs。L301）、フィールドの値と入力記録のコミットの照合（fields[].input。L318）
       - gate-checker/src/files.ts # ディレクトリの有無と直下のディレクトリの一覧（dirs）
       - gate-checker/src/ears.ts # 要件の文の EARS の型（L278）
       - gate-checker/src/markdown.ts
@@ -279,6 +279,7 @@ functions:
       - claude/rules/commands.md # 固定先の読み方
       - claude/rules/documents.md # 参照元の（入力）
       - gate-checker/src/inputs.ts # 入力記録の検査、固定先の取得、更新の検知、取り出し
+      - gate-checker/src/generated.ts # 生成物の生成元と入力記録の行の照合（generated。API の型。L313）
       - gate-checker/src/git.ts
       - gate-checker/rules/stage-*.json # inputs、definitions[].from
     template-fe:

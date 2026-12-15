@@ -93,7 +93,7 @@ function walk(dir: string): string[] {
 /** ディレクトリの下のテキストの仮のコミットを置き換える */
 export function substitute(dir: string, commits: Partial<Record<keyof typeof MARKERS, string>>) {
   for (const file of walk(dir)) {
-    if (!/\.(md|json|ya?ml)$/.test(file)) continue;
+    if (!/\.(md|json|ya?ml|ts)$/.test(file)) continue;
     let text = readFileSync(file, "utf8");
     const before = text;
     for (const [k, v] of Object.entries(commits)) {

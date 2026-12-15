@@ -360,6 +360,10 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["infra", "terraform providers lock -platform=linux_amd64"],
     ["infra", "tflint"],
     ["infra", "tflint --recursive"],
+    // 手元の tflint を CI の terraform-check と同じ単位で実行する形（L324）
+    ["infra", "tflint --init"],
+    ["infra", "tflint --chdir=envs/dev --config=../../.tflint.hcl --call-module-type=local"],
+    ["infra", "tflint --chdir=modules/network --config=../../.tflint.hcl"],
     ["infra", "gh secret list --env production"],
     ["infra", "gh variable list --repo example-org/todo-infra"],
     ["infra", "gh api repos/example-org/todo-infra/environments"],

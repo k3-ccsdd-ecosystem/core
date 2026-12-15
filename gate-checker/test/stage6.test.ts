@@ -30,6 +30,7 @@ afterAll(() => {
 const fe = () => productRoot("todo-fe-pass", remotes);
 const E2E = "docs/06-integration/e2e-results.md";
 const INPUTS6 = "docs/06-integration/inputs.md";
+const SCHEMA = "src/api/schema.d.ts";
 
 describe("段階 6 の合格例（todo-fe-pass）", () => {
   it("成果物と判定記録が完了条件を満たす", () => {
@@ -44,7 +45,12 @@ describe("段階 6 の合格例（todo-fe-pass）", () => {
 
   it("段階 3 と段階 6 の入力記録をどちらも検査する", () => {
     const ids = gate(fe(), 6).result.checks.map((c) => c.id);
-    expect(ids.slice(0, 3)).toEqual(["inputs:3-2", "inputs:6-1", "artifact:e2e-results"]);
+    expect(ids.slice(0, 4)).toEqual([
+      "inputs:3-2",
+      "inputs:6-1",
+      "generated:api-schema",
+      "artifact:e2e-results",
+    ]);
   });
 });
 
@@ -135,6 +141,72 @@ describe("段階 6 の不合格例", () => {
     edit(root, "docs/03-ui/inputs.md", new RegExp(remotes.spec, "g"), commit);
     edit(root, E2E, /\| E2E-5 \|.*\n/, "");
     expect(errorCodes(gate(root, 6).result)).toEqual([]);
+  });
+
+  describe("E2E の be が固定先（L318）", () => {
+    const other = "5555555555555555555555555555555555555555";
+
+    it("E2E 結果の be の対象コミットが 6-1 の固定先と違えば、判定でも小項目 6-4 でも不合格", () => {
+      const root = fe();
+      edit(root, E2E, /- be の対象コミット: .*/, `- be の対象コミット: ${other}`);
+      const { result } = gate(root, 6);
+      expect(errorCodes(result)).toEqual(["field.input"]);
+      const found = result.checks.flatMap((c) => c.findings).find((f) => f.code === "field.input");
+      expect(found?.message).toContain("5-4 実装済みコード");
+      const s = runGate({ stage: 6, root, rulesDir: RULES_DIR, subitem: "6-4", write: false });
+      expect(errorCodes(s.result)).toEqual(["field.input"]);
+    });
+
+    it("6-1 で固定先を更新した後に、E2E を同じ be のコミットでやり直すと合格", () => {
+      const commit = variantCommit(remotes, REPOS.be, {
+        "docs/05-backend/local-run.md": (t) => `${t}\n- 追記\n`,
+      });
+      const root = fe();
+      edit(root, INPUTS6, new RegExp(remotes.be, "g"), commit);
+      edit(root, SCHEMA, remotes.be, commit);
+      expect(errorCodes(gate(root, 6).result)).toEqual(["field.input"]);
+      edit(root, E2E, /- be の対象コミット: .*/, `- be の対象コミット: ${commit}`);
+      expect(errorCodes(gate(root, 6).result)).toEqual([]);
+    });
+  });
+
+  describe("API の型の生成元が固定先（L313。判定でだけ）", () => {
+    it.each([
+      [
+        "コミットが違う",
+        (r: string) => edit(r, SCHEMA, remotes.be, "5555555555555555555555555555555555555555"),
+        ["generated.source.mismatch"],
+      ],
+      [
+        "リポジトリが違う",
+        (r: string) => edit(r, SCHEMA, "example-org/todo-be", "example-org/other-be"),
+        ["generated.source.mismatch"],
+      ],
+      [
+        "パスが違う",
+        (r: string) => edit(r, SCHEMA, "docs/04-api/openapi.yaml", "openapi.yaml"),
+        ["generated.source.mismatch"],
+      ],
+      [
+        "生成元の行が無い",
+        (r: string) => edit(r, SCHEMA, / \* 生成元: .*\n/, ""),
+        ["generated.source.missing"],
+      ],
+      ["生成物が無い", (r: string) => rmSync(join(r, SCHEMA)), ["generated.missing"]],
+    ])("%s: 判定では不合格、小項目 6-4 では検査しない", (_name, mutate, expected) => {
+      const root = fe();
+      mutate(root);
+      expect(errorCodes(gate(root, 6).result)).toEqual(expected);
+      const s = runGate({ stage: 6, root, rulesDir: RULES_DIR, subitem: "6-4", write: false });
+      expect(s.result.passed).toBe(true);
+      expect(s.result.checks.map((c) => c.id)).not.toContain("generated:api-schema");
+    });
+
+    it("生成元が 6-1 の入力記録の 4-5 の行と同じなら合格", () => {
+      const { result } = gate(fe(), 6);
+      const c = result.checks.find((x) => x.id === "generated:api-schema");
+      expect(c).toMatchObject({ status: "pass", findings: [] });
+    });
   });
 
   it("段階 3 の入力記録が無ければ、受け入れ条件を解決できない", () => {

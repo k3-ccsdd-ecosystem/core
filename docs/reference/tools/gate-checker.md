@@ -202,7 +202,7 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
   - 検査: JSON の構文、トークンとグループの名前、型（トークンか親のグループの `$type`。参照なら参照先の型）と値の形、参照（`{グループ.トークン}` と、同じファイルの `$ref` の JSON Pointer）の解決と循環、必須の名前と型、配色の組のコントラスト比（WCAG 2.2 の相対輝度。丸めない）
   - 比を計算できる色空間は `srgb`、`srgb-linear`、`hsl`、`hwb`。ほかの色空間と alpha が 1 未満の色は、理由を書いて不合格にする。グループの `$extends` には対応せず、不合格にする
 - `openapi[]` の項目: `path`、`idKind`（操作の `x-ccsdd-id` の ID の種類。全操作にちょうど 1 つ）、`refKinds`（`x-ccsdd-refs` に 1 つ以上要る ID の種類）、`requiredResponses`（全操作の `responses` に要るステータス。例: `"500"`）。`x-ccsdd-id` を定義、`x-ccsdd-refs` を参照として読み、操作が定義の範囲になる（`consistency[]` で使う）
-- `gateOnly` を付けられるのは、`artifacts[]`、`tables[]`、`fields[]`、`coverage[]`、`consistency[]`
+- `gateOnly` を付けられるのは、`artifacts[]`、`tables[]`、`fields[]`、`coverage[]`、`consistency[]`、`generated[]`
 
 ### 段階 7 で足したキー
 
@@ -228,6 +228,19 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
 | `coverage[].definedIn` | 逆向きの検査。`referencedIn`（`inSection`・`inColumn`・`inBlock` で絞る）にある `each` の参照のそれぞれが、`definedIn` の `file` の節 `section` で定義されていること。無ければ `id.coverage`（エラー）。`referencedIn` と合わせて使う |
 
 - `dirs` はリポジトリのディレクトリを読むため、成果物だけで合否を決める `--subitem` では、`gateOnly` を付けて判定でだけ行う（例: 段階 8 の「全モジュールが一覧にある」「一覧のモジュールがある」）
+
+### 段階 1〜8 の縦断で足したキー
+
+段階 1〜8 の縦断で直した完了条件（[decisions-local.md](../../explanation/decisions-local.md) の L313、L318、L321）を、宣言で表すためのキー。
+
+| キー | 内容 |
+|---|---|
+| `fields[].input` | フィールドの値（前後の `` ` `` を外したもの）が、入力記録の「入力」がこの名前の行のコミットと同じこと。違えば `field.input`（エラー）。`inputs` の無い段階では使えない（例: 段階 6 の「E2E の be が固定先」） |
+| `generated[]` | 生成物の先頭の `生成元: <リポジトリ> <コミット> <パス>` の行が、入力記録の「入力」が `input` の行のリポジトリ、コミット、パスと同じこと（例: 段階 6 の「API の型の生成元が固定先」） |
+
+- `generated[]` の項目: `id`、`title`、`subitem`（生成物を作る小項目。`--subitem` で選べる小項目にはならない）、`path`（生成物）、`input`（入力記録の「入力」）、`gateOnly`。`inputs` の無い段階では使えない
+- `generated[]` の指摘（すべてエラー）: 生成物が無い（`generated.missing`）、先頭の 20 行に `生成元:` の行が無い（`generated.source.missing`）、生成元が入力記録の行と違う（`generated.source.mismatch`）。入力記録に `input` の行が無ければ検査しない（入力記録の検査が報告する）
+- 判定記録の「判定者」の GitHub アカウントの形（[gates.md](../process/gates.md) の「判定記録」）は、`record.fields` の `pattern` で表す。合わなければ `field.invalid`
 
 ### 規則を変えるとき
 

@@ -7989,6 +7989,13 @@ function checkField(doc, file, f, ctx = DEFAULT_CONTEXT) {
       );
     }
   }
+  const pinned = f.input === void 0 ? void 0 : ctx.inputCommits?.get(f.input);
+  if (ok && pinned !== void 0 && unquoteCell(found.value) !== pinned) {
+    return finding(
+      "field.input",
+      `「${f.key}」の値「${found.value}」が、入力記録の「${f.input}」のコミット ${pinned} と違います`
+    );
+  }
   if (ok) return [];
   if (f.gateOnly) {
     const need = f.oneOf ? f.oneOf.join(" / ") : `形式 ${f.pattern}`;
@@ -9035,6 +9042,61 @@ function checkTokens(root, rule) {
       continue;
     }
     findings.push(...checkTokenFile(root, darkFile, darkRequired, contrast));
+  }
+  return finalize(result);
+}
+
+// gate-checker/src/generated.ts
+var HEAD_LINES = 20;
+var SOURCE_LINE = /生成元:\s*(\S+)\s+(\S+)\s+(\S+)/u;
+function readGeneratedSource(text) {
+  const lines = text.split(/\r?\n/).slice(0, HEAD_LINES);
+  for (const [i, l] of lines.entries()) {
+    const m = SOURCE_LINE.exec(l);
+    if (m) return { repo: m[1] ?? "", commit: m[2] ?? "", path: m[3] ?? "", line: i + 1 };
+  }
+  return null;
+}
+function checkGenerated(root, rule, pinned, gate) {
+  const result = {
+    id: `generated:${rule.id}`,
+    title: `${rule.subitem} ${rule.title}`,
+    subitem: rule.subitem,
+    target: rule.path,
+    status: "pass",
+    findings: []
+  };
+  if (rule.gateOnly && !gate) {
+    result.status = "skip";
+    result.reason = "判定でだけ行う検査";
+    return result;
+  }
+  if (pinned === void 0) {
+    result.status = "skip";
+    result.reason = `入力記録に「${rule.input}」の行が無い`;
+    return result;
+  }
+  const err = (code, message, line) => result.findings.push({ code, severity: "error", message, file: rule.path, line });
+  if (!exists(root, rule.path)) {
+    err("generated.missing", `${rule.title}（${rule.path}）がありません`);
+    return finalize(result);
+  }
+  const source = readGeneratedSource(readText(root, rule.path));
+  if (source === null) {
+    err(
+      "generated.source.missing",
+      `${rule.path} の先頭に「生成元: <リポジトリ> <コミット> <パス>」の行がありません`
+    );
+    return finalize(result);
+  }
+  const want = `${pinned.repo} ${pinned.commit} ${pinned.path}`;
+  const got = `${source.repo} ${source.commit} ${source.path}`;
+  if (got !== want) {
+    err(
+      "generated.source.mismatch",
+      `${rule.path} の生成元「${got}」が、入力記録の「${rule.input}」の行「${want}」と違います。生成物を作り直す`,
+      source.line
+    );
   }
   return finalize(result);
 }
@@ -18654,6 +18716,20 @@ function validateStageKeys(rules, problems) {
   if (usesInput && !(rules.inputs?.length ?? 0)) {
     problems.push("tables[].rowValues[].input を使うとき、inputs[] が必要です");
   }
+  const fieldsUseInput = (rules.artifacts ?? []).some(
+    (a) => (a.fields ?? []).some((f) => f.input !== void 0)
+  );
+  if (fieldsUseInput && !(rules.inputs?.length ?? 0)) {
+    problems.push("fields[].input を使うとき、inputs[] が必要です");
+  }
+  for (const g of rules.generated ?? []) {
+    if ([g.id, g.title, g.subitem, g.path, g.input].some((v) => typeof v !== "string")) {
+      problems.push("generated[] に id、title、subitem、path、input が必要です");
+    }
+  }
+  if ((rules.generated?.length ?? 0) > 0 && !(rules.inputs?.length ?? 0)) {
+    problems.push("generated[] を使うとき、inputs[] が必要です");
+  }
   for (const j of rules.json ?? []) {
     if (typeof j.files !== "string") problems.push(`JSON の成果物 ${j.id} に files が必要です`);
   }
@@ -19064,6 +19140,16 @@ function inputCommits(inputs) {
   }
   return map;
 }
+function inputSources(inputs) {
+  const map = /* @__PURE__ */ new Map();
+  for (const r of inputs.records) {
+    for (const st of r.rows ?? []) {
+      const { input, repo, commit, path } = st.row;
+      if (input !== "" && !map.has(input)) map.set(input, { repo, commit, path });
+    }
+  }
+  return map;
+}
 function runGate(options) {
   const { stage, root, subitem } = options;
   const loaded = loadRules(options.rulesDir, stage);
@@ -19100,6 +19186,12 @@ function runGate(options) {
     const text = exists(root, o.path) ? readText(root, o.path) : void 0;
     bySubitem.push({ subitem: o.subitem, check: checkOpenApi(o, text, classifier) });
   }
+  const sources = inputSources(inputs);
+  for (const g of rules.generated ?? [])
+    bySubitem.push({
+      subitem: g.subitem,
+      check: checkGenerated(root, g, sources.get(g.input), gate)
+    });
   for (const r of inputs.records) {
     const detectUpdates = gate || subitem === r.rule.subitem;
     bySubitem.push({
