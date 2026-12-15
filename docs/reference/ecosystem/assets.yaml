@@ -553,6 +553,7 @@ functions:
       - docs/07-nfr/.gitkeep
       - docs/09-observability/.gitkeep
       - docs/10-system-test/.gitkeep
+      - docs/11-security-cost/.gitkeep
       - gates/.gitkeep
       - .github/workflows/
       - .github/rulesets/
@@ -895,6 +896,14 @@ functions:
       - claude/rules/commands.md # 段階 11 の単価の取得と実行の読み取りのコマンド
       - claude/rules/security.md # AWS の認証情報を使わないこと、判断と実績を所有者に残すこと
       - claude/rules/delegation.md # 段階 11 の評価と作成の担当
+    template-infra:
+      - docs/11-security-cost/.gitkeep # 段階 11 の成果物の置き場（L356）
+      - controls/.gitkeep # 対策と予算アラートのモジュールの置き場（L363）
+      - .github/workflows/ci.yml # job security-scan（L358）
+      - .github/workflows/apply.yml # controls/ の push（L363）
+      - .github/rulesets/main.json # required_status_checks の security-scan（L370）
+      - CLAUDE.md # 構成規約（controls/ の置き場、11-6 が変えてよいディレクトリ、.trivyignore.yaml の書き方。L370）
+      - README.md # 脆弱性スキャンの job、ruleset の適用し直し、予算と費用の実績の確かめ（L370）
     actions:
       - trivy-scan/action.yml # Trivy の版と SHA-256 を固定した導入、IaC と lock ファイルの検査、除外と期限、結果の行（L358）
       - trivy-scan/trivy-scan.sh
