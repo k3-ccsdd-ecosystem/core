@@ -187,7 +187,7 @@
 
 ### 脆弱性スキャン
 
-- infra の CI の job `security-scan`（template-infra は実装前）が、actions の部品 `trivy-scan` で Trivy を動かす。対象は、IaC（`envs/`、`modules/`、`observability/`、`controls/`）の設定の検査と、7-2 の入力記録の fe と be の固定先の lock ファイル（`package-lock.json`）の既知の脆弱性。重大度は HIGH と CRITICAL
+- infra の CI の job `security-scan` が、actions の部品 `trivy-scan` で Trivy を動かす。対象は、IaC（`envs/`、`modules/`、`observability/`、`controls/`）の設定の検査と、7-2 の入力記録の fe と be の固定先の lock ファイル（`package-lock.json`）の既知の脆弱性。重大度は HIGH と CRITICAL
 - job は `permissions: contents: read` だけで、environment、`id-token: write`、AWS の認証、secret を持たない。fe と be は公開のリポジトリを認証情報なしで取り出し、依存を入れず、lock ファイルだけを読む
 - 判定記録 `gates/gate-11.md` が木に無い間は、指摘を結果の行に出すだけで失敗にしない。木にあれば、除外に無い指摘、期限切れの除外、形の誤った除外で失敗にする（判定の PR と、判定の後の main）。入力記録の行が読めない、取得の失敗、lock ファイルが無いは、判定記録の有無によらず失敗にする
 - 除外はリポジトリのルートの `.trivyignore.yaml`。11-4 の skill が、判断が受容か見送りの `THR` を表す指摘ごとに、`id`、`paths`、`statement`（`THR-<n>` で始め、判断と決めた人を書く）、`expired_at`（11-4 の「次の見直し」の日）を書く。期限を過ぎると CI が失敗し、見直しを促す
