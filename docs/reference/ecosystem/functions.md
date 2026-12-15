@@ -798,6 +798,7 @@ AI に段階の作業を確認なしで行わせ、判定・取り消せない�
 3. 人か AI が秘密情報を含むコミットを push すると、GitHub の push protection が拒否する
 
 - 秘密情報のファイルは、環境変数のファイル、鍵と証明書、認証情報のファイル、Terraform の state。infra では、加えて Terraform の変数の値のファイル（`*.tfvars`）、plan のファイル、`.terraform/`、backend の設定のファイル（`backend.hcl`）
+- 監視の SaaS（段階 9）のキー（New Relic の User キーとライセンスキー）は、所有者が SSM Parameter Store の SecureString に置き、GitHub の secret とリポジトリのファイルに置かない。workflow とホストは、ロールでパラメータを読んで環境変数で使い、値をマスクする（実装前。L336、L337）
 - 環境変数のファイルは、雛形の設定で git の追跡から外れる
 - GitHub の secret scanning と push protection は、組織のすべてのリポジトリ（core、skills-vendored、雛形、製品）で有効にする。人が、各リポジトリの README の手順で有効にする（雛形から作る製品は「製品リポジトリの作り方」）
 - 公開リポジトリでは、GitHub Secret Protection なしで両方を使える。非公開のリポジトリを作るときは見直す
@@ -813,7 +814,7 @@ AI に段階の作業を確認なしで行わせ、判定・取り消せない�
 | リポジトリの設定 | secret scanning と push protection。core で有効にする手順は core に置く |
 | skills-vendored | 自身で secret scanning と push protection を有効にする手順 |
 
-関連する決定: D18、L49、L70、L234、L303、L306、T3
+関連する決定: D18、L49、L70、L234、L303、L306、L336、L337、T3
 
 ### F4-4 配布物と CI の保護
 
@@ -1047,7 +1048,7 @@ core の配布物を版を固定して雛形と製品リポジトリへ届け、
 
 - 消すのはルートのライセンスのファイルだけで、輸入物のライセンスの写し（F5-5）は消さない
 - fe・be の雛形は、加えて構成規約、アプリの骨組み、依存とビルド・試験・lint の設定、コードを検査する CI を持つ。人は作成の後に依存（E2E のブラウザを含む）を入れる
-- infra の雛形は、段階 7 のために構成規約と CI を持つ。段階 8 のために、Terraform の骨組み、AWS 側の最初の準備（`bootstrap/`）、IaC の検査・plan・apply・デプロイの workflow を持つ
+- infra の雛形は、段階 7 のために構成規約と CI を持つ。段階 8 のために、Terraform の骨組み、AWS 側の最初の準備（`bootstrap/`）、IaC の検査・plan・apply・デプロイの workflow を持つ。段階 9 のために、監視の設定の置き場（`observability/`）と、監視の SaaS の認証情報を plan と apply に渡す workflow の手順を足す（実装前。L342）
 - 作成の進め方は、各雛形の README と、工程定義書の「段階に共通の進め方」の「リポジトリの作成」にある
 
 実現手段と分担:
@@ -1056,7 +1057,7 @@ core の配布物を版を固定して雛形と製品リポジトリへ届け、
 |---|---|
 | 雛形 | 配布物、成果物ディレクトリ、CI、ruleset の定義、作成と適用の手順 |
 
-関連する決定: D4、D7、D26、D27、L35、L53、L96、L177、L234、L304、T2、T10、T11
+関連する決定: D4、D7、D26、D27、L35、L53、L96、L177、L234、L304、L342、T2、T10、T11
 
 ### F6-2 ブランチの保護
 
