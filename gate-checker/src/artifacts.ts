@@ -52,7 +52,7 @@ export interface ArtifactContext {
   isDefined?: (id: string) => boolean;
   /** 対象リポジトリのルート。tables[].rowsFrom、paths、valuesFrom、dirs に使う（無ければその検査をしない） */
   root?: string;
-  /** 入力記録の「入力」→ その行のコミット。tables[].rowValues[].input に使う（無ければその検査をしない） */
+  /** 入力記録の「入力」→ その行のコミット。tables[].rowValues[].input と fields[].input に使う（無ければその検査をしない） */
   inputCommits?: Map<string, string>;
 }
 
@@ -455,6 +455,14 @@ export function checkField(
         `「${f.key}」の値「${found.value}」が、節「${section}」の表の列「${column}」にありません`,
       );
     }
+  }
+  // 入力記録に行が無ければ、入力記録の検査が報告する
+  const pinned = f.input === undefined ? undefined : ctx.inputCommits?.get(f.input);
+  if (ok && pinned !== undefined && unquoteCell(found.value) !== pinned) {
+    return finding(
+      "field.input",
+      `「${f.key}」の値「${found.value}」が、入力記録の「${f.input}」のコミット ${pinned} と違います`,
+    );
   }
   if (ok) return [];
   if (f.gateOnly) {

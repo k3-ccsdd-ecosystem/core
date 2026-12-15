@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { type ArtifactContext, checkArtifact, finalize } from "./artifacts.js";
 import { checkTokens } from "./dtcg.js";
 import { exists, globFiles, matchesAny, readText, stemOf } from "./files.js";
+import { checkGenerated, type PinnedSource } from "./generated.js";
 import { checkFeature } from "./gherkin.js";
 import { git, runGit } from "./git.js";
 import { IdClassifier, type IdToken, isDefinitionToken } from "./ids.js";
@@ -135,6 +136,20 @@ function validateStageKeys(rules: StageRules, problems: string[]): string[] {
   );
   if (usesInput && !(rules.inputs?.length ?? 0)) {
     problems.push("tables[].rowValues[].input を使うとき、inputs[] が必要です");
+  }
+  const fieldsUseInput = (rules.artifacts ?? []).some((a) =>
+    (a.fields ?? []).some((f) => f.input !== undefined),
+  );
+  if (fieldsUseInput && !(rules.inputs?.length ?? 0)) {
+    problems.push("fields[].input を使うとき、inputs[] が必要です");
+  }
+  for (const g of rules.generated ?? []) {
+    if ([g.id, g.title, g.subitem, g.path, g.input].some((v) => typeof v !== "string")) {
+      problems.push("generated[] に id、title、subitem、path、input が必要です");
+    }
+  }
+  if ((rules.generated?.length ?? 0) > 0 && !(rules.inputs?.length ?? 0)) {
+    problems.push("generated[] を使うとき、inputs[] が必要です");
   }
   for (const j of rules.json ?? []) {
     if (typeof j.files !== "string") problems.push(`JSON の成果物 ${j.id} に files が必要です`);
@@ -668,6 +683,18 @@ function inputCommits(inputs: InputsState): Map<string, string> {
   return map;
 }
 
+/** 入力記録の「入力」→ その行のリポジトリ、コミット、パス（同じ名前の行が複数あれば最初の行） */
+function inputSources(inputs: InputsState): Map<string, PinnedSource> {
+  const map = new Map<string, PinnedSource>();
+  for (const r of inputs.records) {
+    for (const st of r.rows ?? []) {
+      const { input, repo, commit, path } = st.row;
+      if (input !== "" && !map.has(input)) map.set(input, { repo, commit, path });
+    }
+  }
+  return map;
+}
+
 export function runGate(options: RunOptions): RunOutput {
   const { stage, root, subitem } = options;
   const loaded = loadRules(options.rulesDir, stage);
@@ -706,6 +733,12 @@ export function runGate(options: RunOptions): RunOutput {
     const text = exists(root, o.path) ? readText(root, o.path) : undefined;
     bySubitem.push({ subitem: o.subitem, check: checkOpenApi(o, text, classifier) });
   }
+  const sources = inputSources(inputs);
+  for (const g of rules.generated ?? [])
+    bySubitem.push({
+      subitem: g.subitem,
+      check: checkGenerated(root, g, sources.get(g.input), gate),
+    });
   for (const r of inputs.records) {
     // 固定先の更新の検知（main の取得）は、入力記録を検査するときだけ行う
     const detectUpdates = gate || subitem === r.rule.subitem;

@@ -118,6 +118,25 @@ export interface FieldRule {
   pattern?: string;
   /** 値が、同じ文書の節 section の表の列 column の値のどれかであること */
   inColumn?: { section: string; column: string };
+  /** 値（前後の ` を外したもの）が、入力記録の「入力」が input の行のコミットと同じこと */
+  input?: string;
+  /** 判定でだけ行い、--subitem では行わない */
+  gateOnly?: boolean;
+}
+
+/**
+ * 生成物の先頭の `生成元: <リポジトリ> <コミット> <パス>` の行が、入力記録の「入力」が input の行の
+ * リポジトリ、コミット、パスと同じこと（例: API の型の生成元。L313）
+ */
+export interface GeneratedRule {
+  id: string;
+  title: string;
+  /** 生成物を作る小項目（例: "6-3"） */
+  subitem: string;
+  /** 生成物のルートからの相対パス */
+  path: string;
+  /** 入力記録の「入力」（例: "4-5 openapi.yaml"） */
+  input: string;
   /** 判定でだけ行い、--subitem では行わない */
   gateOnly?: boolean;
 }
@@ -366,6 +385,7 @@ export interface StageRules {
   json?: JsonRule[];
   tokens?: TokensRule[];
   openapi?: OpenApiRule[];
+  generated?: GeneratedRule[];
   definitions: DefinitionRule[];
   coverage?: CoverageRule[];
   consistency?: ConsistencyRule[];

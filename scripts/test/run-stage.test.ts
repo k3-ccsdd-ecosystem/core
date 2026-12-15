@@ -574,6 +574,158 @@ describe.skipIf(!hasBash)("run-stage.sh の終了コード（偽の claude）", 
     expect(r.out).not.toContain("上限のターン数");
     expect(r.status).toBe(0);
   });
+
+  /** is_error が true の結果（利用量の上限などで作業せずに終わった起動。結果の種類は success のこともある） */
+  const errored = (subtype: string) =>
+    JSON.stringify({
+      subtype,
+      is_error: true,
+      num_turns: 1,
+      duration_ms: 1000,
+      total_cost_usd: 0,
+      permission_denials: [],
+      result: "usage limit reached",
+    });
+
+  it.each(["success", "error_during_execution"])(
+    "is_error が true なら、結果の種類（%s）によらず、claude が 0 で終わっても 1 で機械チェックを行わない（L320）",
+    (subtype) => {
+      for (const args of [
+        ["1", "1-6"],
+        ["1", "ccsdd-gate", "1-8"],
+      ]) {
+        const r = run(args, { FAKE_CLAUDE_JSON: errored(subtype) });
+        expect(r.out).toContain(`結果: ${subtype}（エラー）`);
+        expect(r.out).toContain("is_error が true");
+        expect(r.out).not.toContain("機械チェック（gate-check");
+        expect(r.out).not.toContain("機械チェック: 対象外");
+        expect(r.status).toBe(1);
+      }
+    },
+  );
+
+  it("is_error が false の成功は、今のまま機械チェックを行う（L320）", () => {
+    const r = run(["1", "1-6"], { FAKE_CLAUDE_JSON: result(0) });
+    expect(r.out).not.toContain("is_error");
+    expect(r.out).toContain("機械チェック（gate-check --stage 1 --subitem 1-6）: 合格");
+    expect(r.status).toBe(0);
+  });
+
+  it("is_error が true で claude が失敗したら、claude の終了コード", () => {
+    const r = run(["1", "1-6"], { FAKE_CLAUDE_JSON: errored("success"), FAKE_CLAUDE_CODE: "5" });
+    expect(r.status).toBe(5);
+  });
+});
+
+describe.skipIf(!hasBash)("run-stage.sh の core.lock とリモートの main の比較（L317）", () => {
+  let base = "";
+  let product = "";
+  let other = "";
+  let bin = "";
+  const env = {
+    GIT_AUTHOR_NAME: "test",
+    GIT_AUTHOR_EMAIL: "test@example.com",
+    GIT_COMMITTER_NAME: "test",
+    GIT_COMMITTER_EMAIL: "test@example.com",
+  };
+  const git = (cwd: string, args: string[]) =>
+    execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, ...env } }).trim();
+  const commit = (cwd: string, file: string, text: string) => {
+    writeFileSync(join(cwd, file), text);
+    git(cwd, ["add", file]);
+    git(cwd, ["commit", "-q", "-m", `change ${file}`]);
+  };
+
+  beforeAll(() => {
+    base = mkdtempSync(join(tmpdir(), "run-stage-lock-"));
+    const remote = join(base, "remote.git");
+    execFileSync("git", ["init", "-q", "--bare", "-b", "main", remote]);
+    product = join(base, "product");
+    execFileSync("git", ["init", "-q", "-b", "main", product]);
+    commit(product, "core.lock", '{ "commit": "a" }\n');
+    git(product, ["remote", "add", "origin", remote]);
+    git(product, ["push", "-q", "origin", "main"]);
+    // リモートの main だけ core.lock を進める
+    other = join(base, "other");
+    execFileSync("git", ["clone", "-q", remote, other]);
+    commit(other, "core.lock", '{ "commit": "b" }\n');
+    git(other, ["push", "-q", "origin", "main"]);
+    // 配布後と同じ位置に置く（追跡しない）
+    cpSync(join(CORE_ROOT, "claude"), join(product, ".claude"), { recursive: true });
+    cpSync(
+      join(CORE_ROOT, "scripts", "run-stage.sh"),
+      join(product, ".ccsdd", "scripts", "run-stage.sh"),
+    );
+    writeFileSync(join(product, ".git", "info", "exclude"), ".claude/\n.ccsdd/\nfake-bin/\n");
+    bin = fakeClaudeBin(product);
+  });
+
+  afterAll(() => {
+    if (base) rmSync(base, { recursive: true, force: true });
+  });
+
+  function run(extraEnv: Record<string, string> = {}) {
+    const r = spawnSync("bash", [".ccsdd/scripts/run-stage.sh", "1", "ccsdd-gate", "1-8"], {
+      cwd: product,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`,
+        FAKE_CLAUDE_JSON: SUCCESS,
+        FAKE_CLAUDE_CODE: "0",
+        ...extraEnv,
+      },
+    });
+    return { status: r.status, out: r.stdout, err: r.stderr };
+  }
+
+  it("CCSDD_DRY_RUN=1 では比べない", () => {
+    const r = run({ CCSDD_DRY_RUN: "1" });
+    expect(r.status).toBe(0);
+    expect(r.err).not.toContain("core.lock");
+    expect(r.err).not.toContain("git fetch");
+  });
+
+  it("表示中のブランチがリモートの main に含まれ、core.lock が違えば、切り替えのコマンドを表示して 2 で止まる", () => {
+    const r = run({ FAKE_CLAUDE_CODE: "5" });
+    expect(r.status).toBe(2);
+    expect(r.err).toContain("手元の core.lock がリモートの main と違う");
+    expect(r.err).toContain("git switch main");
+    expect(r.err).toContain("git pull --ff-only origin main");
+    expect(r.out).not.toContain("結果:");
+  });
+
+  it("取得に失敗したら、警告して起動を続ける", () => {
+    const url = git(product, ["remote", "get-url", "origin"]);
+    git(product, ["remote", "set-url", "origin", join(base, "missing.git")]);
+    try {
+      const r = run();
+      expect(r.err).toContain("git fetch origin main に失敗した");
+      expect(r.out).toContain("結果: success");
+      expect(r.status).toBe(0);
+    } finally {
+      git(product, ["remote", "set-url", "origin", url]);
+    }
+  });
+
+  it("表示中のブランチがリモートの main に含まれなければ、main を取り込むよう警告して起動を続ける", () => {
+    git(product, ["switch", "-q", "-c", "stage-1"]);
+    commit(product, "work.md", "作業\n");
+    const r = run();
+    expect(r.err).toContain("手元の core.lock がリモートの main と違う");
+    expect(r.err).toContain("main の core を取り込んでいない");
+    expect(r.out).toContain("結果: success");
+    expect(r.status).toBe(0);
+  });
+
+  it("main に切り替えて最新にすれば、警告なしで起動する", () => {
+    git(product, ["switch", "-q", "main"]);
+    git(product, ["pull", "-q", "--ff-only", "origin", "main"]);
+    const r = run();
+    expect(r.err).not.toContain("core.lock");
+    expect(r.err).not.toContain("警告");
+    expect(r.status).toBe(0);
+  });
 });
 
 describe.skipIf(!hasBash)("run-stage.sh の段階 3〜6 の小項目の機械チェック（偽の claude）", () => {

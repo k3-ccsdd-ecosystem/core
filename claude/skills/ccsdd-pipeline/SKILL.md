@@ -36,8 +36,9 @@ metadata:
      - 確認ごとに 1 行を書く。「結果」は、そろっていれば合格、足りなければ不合格。足りない設定は、所有者が行う操作として報告する（手順は README の「AWS と GitHub の連携の準備」）
      - OIDC と state の接続は、最初の IaC の実装の PR の plan で確かめる（8-6）。8-5 では確かめない
    - 8-8
-     - 所有者が承認した apply とデプロイの workflow の実行を `gh run list --workflow <ファイル> --limit 5 --json databaseId,headSha,conclusion,createdAt,url` で探し、`gh run view <番号> --json jobs,conclusion,headSha,createdAt,url` で読む。実行が無ければ、書かずに止まり、所有者が承認する実行を報告する
-     - apply: 実行の URL、適用したコミット（`headSha`）、日時、結果（`conclusion` が success なら合格、それ以外は不合格）
+     - 所有者が承認した apply とデプロイの workflow の実行を探し、`gh run view <番号> --json jobs,conclusion,headSha,createdAt,url` で読む。apply の実行は `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,createdAt,url`、デプロイの実行は `gh run list --workflow <ファイル> --limit 5 --json databaseId,headSha,conclusion,createdAt,url` で探す。実行が無ければ、書かずに止まり、所有者が承認する実行を報告する
+     - apply: main の apply の workflow の実行のうち、`conclusion` が success の実行を古い順にすべて 1 行ずつ書く（L327）。最新の実行が success でなければ、その実行も最後の行に「不合格」で書く。最新でない失敗と取り消された実行は書かない（その変更は後の成功した実行が含む）。最新の実行が終わっていない（`conclusion` が空。承認待ちか待機）ときは、書かずに止まり、所有者が承認する実行を報告する
+       - 行ごとに、実行の URL、適用したコミット（`headSha`）、日時、結果（success なら合格）
      - デプロイ: fe と be の行ごとに、実行の URL、デプロイしたコミット、日時、結果。デプロイしたコミットと結果は、fe は job `build-fe` と `deploy-fe`、be は job `build-be` と `deploy-be` の結果（job の名前と出力）から読む。結果は、2 つの job がともに success なら合格、それ以外は不合格。7-2 の入力記録の「6-3 接続済み FE」と「5-7 実行環境要件」のコミットと違えば、そのまま書いて報告する
      - 疎通: 8-2 の「疎通の確認」の行ごとに、job `smoke` の結果から、確かめた URL、応答、結果を書く。代表画面は、判定者が判定の前にブラウザで確かめる（8-9）
      - apply かデプロイが不合格なら、原因のモジュールの実装の Issue を再び開く（`git-issue-pr.md`）。疎通が不合格なら、確かめた事実（URL、応答）だけを報告し、原因を推測で書かない

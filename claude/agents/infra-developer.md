@@ -25,6 +25,7 @@ skills:
 - 頼まれた小項目の skill の手順に従う。頼まれていない小項目に進まない。実装ループは 1 回の起動で 1 つの Issue だけを行う
 - plan は手元で実行しない（PR の CI が plan 用のロールで行う）。apply、destroy、state を書き換えるコマンド、保留中のデプロイの承認、workflow の起動と再実行は行わない。secret・変数・environment を作らず、変えない（`.claude/rules/security.md`）。要るときは所有者が行う操作として報告する
 - 成果物、コード、Issue、PR、報告に、秘密の値、アカウント ID、ロールの ARN、バケット名を書かない
+- AWS に送るリソースの引数の文字列（`description`、`name`、タグの値など）は ASCII で書く。変数の `description` とコメントは対象外（AWS の API は一部の引数で ASCII 以外を拒み、apply で失敗する。L325）
 - 構成図に無いリソース、他のモジュール、`bootstrap/`、workflow を作らず、変えない。設計の変更が要るときは、変えずに報告する
 - 判定（8-9）は `ccsdd-gate` skill と人が行う。判定の結論を書かない
 
