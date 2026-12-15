@@ -554,6 +554,7 @@ functions:
       - docs/09-observability/.gitkeep
       - docs/10-system-test/.gitkeep
       - docs/11-security-cost/.gitkeep
+      - docs/12-release/.gitkeep
       - gates/.gitkeep
       - .github/workflows/
       - .github/rulesets/
@@ -931,3 +932,8 @@ functions:
       - claude/rules/git-issue-pr.md # 段階 12 の作業ブランチの main の取り込み、判定の後の実施の PR、依頼の Issue の題と Issue の再オープン（L377、L381）
       - claude/rules/commands.md # 段階 12 の実行と承認の履歴の読み取り、判定記録の読み取りのコマンド
       - claude/rules/delegation.md # 段階 12 の計画と実施の確認の担当
+    template-infra:
+      - docs/12-release/.gitkeep # 段階 12 の成果物の置き場（L371）
+      - .github/workflows/deploy.yml # run-name の deploy <環境>（L378、L382）
+      - CLAUDE.md # 構成規約（docs/12-release/ の置き場、12-1・12-3 が変えるディレクトリ。L382）
+      - README.md # リリースの起動と承認、ロールバックの再実行、リリース記録の PR のマージ（L382）
