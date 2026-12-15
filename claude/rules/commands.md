@@ -22,7 +22,7 @@
 | 段階全体の機械チェック | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --no-write` |
 | PR と CI | `gh pr view stage-<n>`、`gh pr checks stage-<n>` |
 
-段階 3〜9 では、加えて次のコマンドを使う（fe・be の settings の allow にある。infra の settings の allow には、段階のラベルと Issue を再び開くコマンドがあり、`npm run build`・`npm run contract`・`npm run generate:api`・`npm run e2e` が無い。段階 7〜9 はそれらの npm のコマンドを使わない）:
+段階 3〜10 では、加えて次のコマンドを使う（fe・be の settings の allow にある。infra の settings の allow には、段階のラベルと Issue を再び開くコマンドがあり、`npm run build`・`npm run contract`・`npm run generate:api`・`npm run e2e` が無い。段階 7〜10 はそれらの npm のコマンドを使わない）:
 
 | すること | コマンド |
 |---|---|
@@ -86,6 +86,20 @@
 
 - 段階 9 でも、変数の設定（`gh variable set`・`delete`）、workflow の起動（`gh workflow run`）、保留中のデプロイの承認、`aws` は所有者が行い、Claude は実行しない（settings の deny にある。発報試験の操作と BE の停止を含む）
 - New Relic の画面の URL、アカウント ID、ライセンスキーと User キーの値、通知先のメールアドレスを、成果物・Issue・PR・報告に書かない（`security.md`）
+
+段階 10（infra）では、段階 8・9 の表のコマンドに加えて次の形を使う（infra の settings の allow にある。段階 10 で足す許可は無い。L353）:
+
+| すること | コマンド |
+|---|---|
+| 試験の workflow の実行（10-4・10-5） | `gh run list --workflow system-test.yml --branch main --limit 100 --json databaseId,displayTitle,conclusion,createdAt,url`、`gh run view <番号> --json jobs,conclusion,displayTitle,createdAt,url` |
+| 実行の結果の行（10-4・10-5） | `gh run view <番号> --log --job <job の ID>` |
+| 依頼の Issue があるか（10-6） | `gh issue list --repo <組織>/<リポジトリ> --state open --search "TST-<n>" --json number,title` |
+| 依頼の Issue を作る（10-6） | `gh issue create --repo <組織>/<リポジトリ> --title "TST-<n>: <要約>" --body-file .ccsdd/runs/issue-body-request-10-6-TST-<n>.md`（段階のラベルを付けない） |
+| Issue の状態（10-6） | `gh issue view <番号> --repo <組織>/<リポジトリ> --json number,title,state,url` |
+| infra の Issue を再び開く（10-6） | `gh issue reopen <番号> --comment "実環境試験の不具合: TST-<n> <実行の URL>"` |
+
+- 段階 10 でも、試験の workflow の起動（`gh workflow run`）、job `approve` の承認、`gh run rerun`、`aws` は所有者が行い、Claude は実行しない（settings の deny にある）。手元で `k6` を実行しない（settings の deny にある。スクリプトの検査は試験の workflow の job `check` が行う）
+- 稼働環境の URL、New Relic のアカウント ID と画面の URL、NerdGraph の問い合わせの本文を、成果物・Issue・PR・報告に書かない（`security.md`）
 
 - 固定先のファイルは `git show` で読むだけにし、作業ツリーにコピーしない。取り出し先（`.ccsdd/inputs/`）は gate-check と雛形のコマンドが書き、AI は編集しない
 - 依存の導入（`npm ci`、`npm install`）と、ビルド・試験の設定の変更は行わない。依存が足りないときは報告する

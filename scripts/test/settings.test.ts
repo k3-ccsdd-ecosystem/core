@@ -100,6 +100,9 @@ const INFRA_DENY = [
   "Bash(gh api *deployment_protection_rule*)",
   ...GH_API_WRITE_DENY,
   "Bash(aws *)",
+  // 稼働環境への負荷は、上限の検査を経た試験の workflow の実行だけにする（手元の k6 を対話で許可させない。L353）
+  "Bash(k6)",
+  "Bash(k6 *)",
   "Read(**/*.tfvars)",
   "Read(**/*.tfplan)",
   "Read(**/.terraform/**)",
@@ -376,6 +379,22 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ],
     ["infra", "gh run list --workflow deploy.yml --limit 5 --json databaseId,headSha,conclusion"],
     ["infra", "gh run view 123 --json jobs,conclusion,headSha"],
+    // 段階 10 の試験の実行の結果と 1 つの job のログの読み取り、不具合の依頼と Issue の状態（段階 10 で足す allow は無い。L353）
+    [
+      "infra",
+      "gh run list --workflow system-test.yml --branch main --limit 100 --json databaseId,displayTitle,conclusion,createdAt,url",
+    ],
+    ["infra", "gh run view 123 --json jobs,conclusion,displayTitle,createdAt,url"],
+    ["infra", "gh run view 123 --log --job 456"],
+    [
+      "infra",
+      "gh issue create --repo example-org/todo-be --title 'TST-1: 一覧の取得が 500 を返す' --body-file .ccsdd/runs/issue-body-request-10-6-TST-1.md",
+    ],
+    ["infra", "gh issue view 7 --repo example-org/todo-be --json number,title,state,url"],
+    [
+      "infra",
+      "gh issue list --repo example-org/todo-be --state open --search TST-1 --json number,title",
+    ],
     // 8-4 のラベルと 8-8 の Issue の再オープン（be・fe と同じ）と、環境のディレクトリを -chdir で指す形（L302）
     ["infra", "gh label list --search stage-8"],
     ["infra", "gh label create stage-8"],
@@ -477,6 +496,11 @@ describe("雛形の種類ごとの settings（L95）", () => {
     // aws CLI
     "aws sts get-caller-identity",
     "aws s3 ls",
+    // 手元の k6（試験は workflow の実行だけ。L353）と、試験の workflow の起動
+    "k6",
+    "k6 run docs/10-system-test/integration.js",
+    "k6 inspect --execution-requirements docs/10-system-test/load/TST-2.js",
+    "gh workflow run system-test.yml --ref main -f environment=production -f test=integration",
   ])("infra の deny: %s", (cmd) => {
     expect(deniedIn(SETTINGS.infra, cmd)).toBe(true);
   });

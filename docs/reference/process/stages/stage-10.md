@@ -40,13 +40,13 @@
 
 | ID | テンプレート | skill | subagent | 機械チェック |
 |---|---|---|---|---|
-| 10-1 | `common/inputs.md` | `ccsdd-inputs`（実装前） | infra-designer | 入力記録の検査（必須の入力、コミット、固定先、判定記録、参照する ID） |
-| 10-2 | `infra/10-system-test/integration.md` | `ccsdd-system-test`（実装前） | infra-designer | 必須節、表か「なし」、表の全列、ストーリーと受け入れ条件の形、スクリプトがある、`TST` の形式・重複・参照 |
-| 10-3 | `infra/10-system-test/load.md` | `ccsdd-system-test`（実装前） | infra-designer | 必須節、表の全列、上限の 3 行と値の形、合格の条件の形、NRQL がある、スクリプトがある、`TST` の形式・重複・参照 |
-| 10-4 | `infra/10-system-test/integration-results.md` | `ccsdd-test-result`（実装前） | infra-developer | 必須節、表の全列、結果の値、コミットの形 |
-| 10-5 | `infra/10-system-test/load-results.md` | `ccsdd-test-result`（実装前） | infra-developer | 必須節、表の全列、結果の値、コミットの形 |
-| 10-6 | `infra/10-system-test/defects.md` | `ccsdd-test-result`（実装前） | infra-developer | 必須節、表か「なし」、表の全列、原因と状態の値 |
-| 10-7 | `common/gate.md` | `ccsdd-gate`（実装前） | reviewer | 段階 10 の完了条件のすべて（全試験の合格、全不具合の解消、段階 7・8・9 に再判定が要らないことを含む）。CI では判定記録、IaC の検査、段階の Issue の完了も |
+| 10-1 | `common/inputs.md` | `ccsdd-inputs` | infra-designer | 入力記録の検査（必須の入力、コミット、固定先、判定記録、参照する ID） |
+| 10-2 | `infra/10-system-test/integration.md` | `ccsdd-system-test` | infra-designer | 必須節、表か「なし」、表の全列、ストーリーと受け入れ条件の形、スクリプトがある、`TST` の形式・重複・参照 |
+| 10-3 | `infra/10-system-test/load.md` | `ccsdd-system-test` | infra-designer | 必須節、表の全列、上限の 3 行と値の形、合格の条件の形、NRQL がある、スクリプトがある、`TST` の形式・重複・参照 |
+| 10-4 | `infra/10-system-test/integration-results.md` | `ccsdd-test-result` | infra-developer | 必須節、表の全列、結果の値、コミットの形 |
+| 10-5 | `infra/10-system-test/load-results.md` | `ccsdd-test-result` | infra-developer | 必須節、表の全列、結果の値、実行の URL が実行の履歴にある、コミットの形 |
+| 10-6 | `infra/10-system-test/defects.md` | `ccsdd-test-result` | infra-developer | 必須節、表か「なし」、表の全列、原因と状態の値、原因ごとの Issue の形 |
+| 10-7 | `common/gate.md` | `ccsdd-gate` | reviewer | 段階 10 の完了条件のすべて（全試験の合格、全不具合の解消、段階 7・8・9 に再判定が要らないことを含む）。CI では判定記録、IaC の検査、段階の Issue の完了も |
 
 - 10-2・10-3 は 1 つの skill が小項目ごとに、文書と k6 のスクリプトを作る。10-4〜10-6 は 1 つの skill が、試験の workflow の実行の結果と Issue の状態を読み取りで確かめて書く
 - 対話の入口は無い。10-6 の原因は、所有者がヘッドレスの起動の引数で渡す（「小項目ごとの決まり」の「不具合の依頼と再試験」）
@@ -75,7 +75,7 @@
 #### 10-3 負荷試験シナリオ
 
 - 書くこと
-  - 上限: 表（項目、上限、出所）。項目は同時数、時間、総リクエスト数の 3 行。出所は 7-3 の `NFR` か 1-6 の `CST`。入力から決められない値は「未決定（無い値）」
+  - 上限: 表（項目、上限、出所）。項目は同時数、時間、総リクエスト数の 3 行。出所は 7-3 の `NFR` か 1-6 の `CST`。入力から決められない値は「未決定（無い値）」にし、出所を「—」にする
   - シナリオ: 表（ID、要件、SLI、操作、負荷、計測の NRQL、件数の NRQL、合格の条件）。7-3 の「性能」の節の `NFR` のうち、9-2 の区分が「目標値」の要件ごとに 1 行以上
   - リソース使用量: 表（項目、計測の NRQL）。BE のホストの CPU とメモリなど、段階 11 のコストの評価が読む量
   - スクリプト: シナリオごとに `load/TST-<n>.js`
@@ -85,14 +85,14 @@
   - 操作: 負荷を掛ける `API`
   - 負荷: executor、到着率か反復の数、時間、同時数。どれも「上限」を超えない
   - 計測の NRQL: 9-2 の計測方法の名前の欄（例: アプリ名）を IaC が付けた名前で埋めた NRQL。`SINCE` と `UNTIL` を書かない
-  - 件数の NRQL: 計測の NRQL と同じ条件の `count(*)`
+  - 件数の NRQL: `count(*)` で、スクリプトがタグ `tst` を付けて送る要求をすべて数える条件（「SLI の実測」）
   - 合格の条件: `<`、`<=`、`>`、`>=` のどれかと数値をインラインコードで（例: `` `<= 1` ``）。単位は計測の NRQL の結果と同じ。値は要件の値を写す
 - 書かないこと: 上限を超える負荷、New Relic のアカウント ID と画面の URL、目標の値の変更（7-3 の要件の変更で行う）
 
 #### 10-4 外部結合試験結果
 
 - 書くこと
-  - 実行: 最新の実行の URL、fe と be のコミット（40 桁）、実行日時
+  - 実行: 最新の実行の URL、fe と be のコミット（40 桁）、実行日時。実行が無ければ 4 つとも「—」
   - 結果: 表（シナリオ、ストーリー、結果、不合格の確認）。10-2 のすべての `TST` を 1 行ずつ。結果は「合格」「不合格」「未実施」のどれか。不合格の確認は、不合格の check の名前（合格なら「—」）
   - 実行の履歴: 表（実行の URL、日時、fe、be、結果）。skill が読んだ実行ごとに 1 行を足し、消さない
 - 書かないこと: 結果の解釈と原因の推測、稼働環境の URL、試験のデータの値
@@ -141,11 +141,11 @@
 - 稼働環境の URL と実行の ID は環境変数 `FE_URL`、`BE_URL`、`RUN_ID` で受け取り、スクリプトに書かない
 - スクリプトは `handleSummary` を使わない。結果は、部品が k6 の終了コードと k6 の要約から読む
 - シナリオごとの合否: 要求と check にタグ `tst`（値は `TST` の ID）を付け、`options.thresholds` に `checks{tst:<ID>}` の `rate==1` を置く
-- 外部結合試験のスクリプト（`integration.js`）: 1 VU・1 反復で、シナリオを順に行う。各シナリオは次を確かめる
+- 外部結合試験のスクリプト（`integration.js`）: executor は `shared-iterations` か `per-vu-iterations` で、1 VU・1 反復で、シナリオを順に行う。各シナリオは次を確かめる
   1. `FE_URL` が HTML を返し、その HTML が読むスクリプトに `BE_URL` の文字列がある
   2. `Origin` を `FE_URL` にした `BE_URL` への要求の応答が、CORS で `FE_URL` を許可する
   3. 「確かめる受け入れ条件」の操作を `BE_URL` へ送り、応答と、続く一覧の取得で結果を確かめる
-- 負荷試験のスクリプト（`load/TST-<n>.js`）: 1 つのシナリオだけを持つ。executor は `constant-arrival-rate` か `shared-iterations`。`options.thresholds` の `http_reqs` に `count<=<総リクエスト数の上限>` と `abortOnFail: true` を置く
+- 負荷試験のスクリプト（`load/TST-<n>.js`）: 1 つのシナリオだけを持つ。executor は `constant-arrival-rate` か `shared-iterations`。`options.thresholds` の `http_reqs` に `count<=<総リクエスト数の上限>` と `abortOnFail: true` を置く。`duration`（`shared-iterations` では `maxDuration`）と `gracefulStop` を明示し、その和を時間の上限以下にする（「負荷の上限」の `totalDuration`）
 - 試験のデータ（「試験のデータ」）を守る
 
 ### 試験のデータ
@@ -153,6 +153,7 @@
 - 試験は、試験が作ったデータだけを扱う。作るデータの名前に、実行ごとのマーカー `ccsdd-test <RUN_ID>` を含める
 - 結果は、作ったデータに対して相対で確かめる（例: 追加の後に、一覧に作ったデータがあり、件数が 1 増える）
 - 終わりに、作ったデータだけを消す。マーカー `ccsdd-test` を名前に含むデータは、前の実行の残りとして消してよい
+- 作ったデータを消す操作が契約（4-5）に無いときは、作ったデータを残し、シナリオの「確かめること」（負荷試験は「負荷」）に残すことを書く。マーカーで試験のデータと見分けられる
 - 試験が作っていないデータを変えない・消さない。データの全体の状態を前提にする受け入れ条件は、外部結合試験で確かめない（6-4 の E2E が確かめている）
 - 試験のデータに個人の情報と業務の値を入れない
 
@@ -160,7 +161,9 @@
 
 - 10-3 の「上限」の 3 行（同時数、時間、総リクエスト数）の値は、7-3 の `NFR` か 1-6 の `CST` から決める。入力に無い値は「未決定（無い値）」にし、小項目の機械チェックでは許し、判定でだけ不合格にする
 - 所有者は、無い値を 7-3 の要件として伝え（`/ccsdd-nfr 7-3 要件を伝える`）、段階 7 を再判定する。7-3 の要件が増えると、8-1 の「非機能要件との対応」と 9-2 の「目標値」の全要件の検査が不合格になるため、8-1 と 9-2 を作り直して段階 8・9 も再判定する。その後に 10-3 を作り直す
+- 「上限」の値は数と単位で書く（例: `5 VU`、`60 秒`、`5m`、`1,000 回`。時間の単位は `s`・`m`・`h`・`秒`・`分`・`時間`）。部品 `k6-run` は、見出しが「上限」「シナリオ」「リソース使用量」の節の最初の表を列の名前で読む
 - 試験の workflow は、承認の前の job で、スクリプトの `maxVUs` と `totalDuration`（`k6 inspect --execution-requirements`）を同時数と時間の上限と比べ、executor と `http_reqs` のしきい値を確かめる。どれかに反するか、上限が「未決定」なら、試験を実行しない
+- `totalDuration` は `gracefulStop`（既定 30 秒）を含み、`shared-iterations` では `maxDuration`（既定 10 分）も含む。既定のままでは短い上限を超えるため、スクリプトで明示する
 - 総リクエスト数は、実行中に `http_reqs` のしきい値で打ち切る
 
 ### 試験の実行
@@ -177,15 +180,21 @@
 | `sli` | 負荷試験だけ。NRQL を NerdGraph で実行し、結果の行を出す | plan 用のロール、New Relic の User キー |
 
 - 製品のスクリプトは、認証情報と environment を持たない job（`check`、`run`）だけで動く
-- スクリプトと表は、リモートに `stage-10` があればその先端から、無ければ main から読む
+- スクリプトと表は、リモートに `stage-10` があればその先端から、無ければ main から読む。job `check` が検査したコミット（`ref`）を job `run` に渡し、承認の前に検査したファイルで試験する
 - 部品は、10-1 の入力記録の fe と be のコミットを読み、結果の行に入れる
-- 結果は、job `run` と `sli` のログに、接頭辞 `ccsdd-result ` の 1 行の JSON で出る。10-4・10-5 の skill は、`gh run list --workflow system-test.yml` で実行を探し（`run-name` が `system-test <test> <scenario> <environment>`）、`gh run view <番号> --log --job <job の ID>` で読む
+- 結果は、job `run` と `sli` のログに、接頭辞 `ccsdd-result ` の 1 行の JSON で出る。10-4・10-5 の skill は、`gh run list --workflow system-test.yml` で実行を探し（`run-name` が `system-test <test> <scenario> <environment>`）、`gh run view <番号> --log --job <job の ID>` で読む。行の項目の正は actions の README の「段階 10 の試験の部品」
+
+| 行の `part` | 読む項目 | 結果への対応 |
+|---|---|---|
+| `k6-run`（job `run`） | `result`（`pass`・`fail`・`error`）、`exitCode`、`fe`、`be`、`ref`、`startMs`、`endMs`、`scenarios[]`（`tst`、`result`、`failedChecks`、`requests`、`failedRate`、`p95Ms`、`maxMs`） | 10-4: `scenarios[]` の `result` が `pass` なら合格、ほかは不合格（`result` が `error` のときと `scenarios[]` に無い `TST` も不合格にし、不合格の確認に `exitCode` を書く）。10-5: k6 の参考の値 |
+| `newrelic-nrql`（job `sli`） | `result`（`pass`・`fail`・`unmeasured`・`error`）、`value`、`condition`、`count`、`requests`、`resources[]`（`name`、`value`） | 10-5: `pass` は合格、`fail` は不合格、`unmeasured` と `error` は未計測。job `sli` の行が無い実行も未計測 |
 - 実行が無いシナリオは「未実施」で書き、所有者が起動する実行を報告する。skill は workflow を起動せず、承認しない
 
 ### SLI の実測
 
 - 負荷試験の合否は、SLI の実測値で決める。k6 の計測値（要求の数、失敗の割合、応答時間）は参考として書き、合否に使わない
-- job `sli` は、k6 の実行の開始と終了の時刻を `SINCE <開始> UNTIL <終了>`（ミリ秒の Unix 時刻）で NRQL に足す
+- job `sli` は、k6 の実行の開始と終了の時刻を `SINCE <開始> UNTIL <終了>`（ミリ秒の Unix 時刻）で NRQL に足す。開始と終了は、k6 の初期化と `setup`・`teardown` を含む
+- 件数の NRQL は、スクリプトがタグ `tst` を付けて送る要求をすべて数える条件にする（部品は、タグ `tst` がそのシナリオの要求の数と件数を比べる）。条件が狭いと件数が届かず「未計測」になる。`setup`・`teardown` の後片付けの要求に `tst` を付けると、それも要求の数に入る
 - 件数の NRQL の値が、k6 がそのシナリオで送った要求の数に届くまで待ってから、計測の NRQL の値を合格の条件と比べる。最初の問い合わせは終了の 3 分後で、1 分ごとに 10 回まで試し、届かなければ「未計測」にする
 - 「リソース使用量」の NRQL も同じ時間の範囲で実行する
 - New Relic の認証は段階 9 と同じ（User キーは SSM Parameter Store から読み、アカウント ID は secret、リージョンは変数。[stage-09.md](./stage-09.md) の「plan と apply」）。問い合わせの本文とアカウント ID をログに出さない

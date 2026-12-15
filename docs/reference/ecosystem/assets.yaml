@@ -39,6 +39,8 @@ coverage:
     exclude:
       - path: LICENSE
         reason: actions のライセンス。機能を実現する資材ではない（L56、L265）
+      - path: test/
+        reason: 部品の試験と見本（CI の self-test の job が使う）。機能を確かめる側で、実現する資材ではない
   template-spec:
     include:
       - "**"
@@ -499,7 +501,7 @@ functions:
       - close-issues/action.yml
       - ssm-parameter-env/action.yml # SSM Parameter Store の SecureString を読んでマスクし、環境変数に入れる部品（L337）
       - scripts/check-actions.sh # 部品が composite action で、uses が 40 桁のコミット SHA であることの検査
-      - .github/workflows/ci.yml # job check-actions
+      - .github/workflows/ci.yml # job check-actions、部品の self-test の job
       - .gitattributes # 改行を LF に揃える
       - README.md # 部品の一覧、呼び出し方、入力、版の上げ方、未実装の部品、このリポジトリの CI
     template-spec:
@@ -835,3 +837,32 @@ functions:
     actions:
       - ssm-parameter-env/action.yml # plan と apply の job への New Relic の User キーの受け渡し（L337）
       - terraform-check/action.yml # observability/ のモジュールの整形と tflint（L342）
+  F9-10:
+    core:
+      - claude/skills/ccsdd-inputs/SKILL.md # 10-1（固定するコミットを 7-2 から決める。L344）
+      - claude/skills/ccsdd-system-test/SKILL.md # 10-2、10-3（シナリオの文書と k6 のスクリプト、負荷の上限、SLI の NRQL。L345〜L348、L354）
+      - claude/skills/ccsdd-test-result/SKILL.md # 10-4〜10-6（結果の行の読み取り、結果と実行の履歴、不具合の一覧と依頼の Issue。L349〜L351）
+      - claude/skills/ccsdd-gate/SKILL.md # 10-7（試験完了。L352）
+      - claude/agents/infra-designer.md
+      - claude/agents/infra-developer.md
+      - claude/agents/reviewer.md # スクリプトが文書の「確かめること」と負荷・上限を確かめているかの観点
+      - templates/infra/10-system-test/
+      - templates/common/inputs.md # 10-1 の書くこと
+      - gate-checker/rules/stage-10.json # 段階 7・8・9 の合格と GATE-9 の判定（previous）、試験の版、全 MVP ストーリーと全性能目標にシナリオ、上限と合格の条件の形、全不合格に不具合の行、解消の行の最新の結果（L352）
+      - gate-checker/src/artifacts.ts # 「なし」の理由の ID の種類（tables[].noneKinds）、別の表の行の照合（tables[].lookup）、行ごとの別ファイル（companions）
+      - gate-checker/src/scopes.ts # 表の無い節を空の範囲にする（scopes[].emptyWithoutTable）
+      - gate-checker/src/run.ts # 行の値で絞る網羅（coverage[].inRow）
+      - gate-checker/src/types.ts
+      - claude/settings.infra.json # permissions.deny（k6。L353）
+      - scripts/sync-core.ts # 段階 10 の skill を infra に配る
+      - claude/rules/git-issue-pr.md # 段階 10 の作業ブランチの main の取り込み、10-6 の依頼の Issue と Issue の再オープン
+      - claude/rules/commands.md # 段階 10 の試験の実行の読み取りと Issue のコマンド
+      - claude/rules/security.md # 試験の操作を所有者に残すこと、k6 を手元で実行しないこと
+      - claude/rules/delegation.md # 段階 10 の設計と作成の担当
+    actions:
+      - k6-run/action.yml # k6 の版を固定した導入、スクリプトと上限の検査、試験の実行と結果の行（L346、L347、L349）
+      - k6-run/k6-run.sh
+      - k6-run/k6-run.jq
+      - newrelic-nrql/action.yml # SLI の NRQL の NerdGraph での実行と合格の条件の比較（L348）
+      - newrelic-nrql/nrql.sh
+      - README.md # 「段階 10 の試験の部品」「system-test.yml からの呼び方」

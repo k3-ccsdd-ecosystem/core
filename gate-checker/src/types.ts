@@ -47,6 +47,8 @@ export interface TableRule {
   patterns?: Record<string, string[]>;
   /** 表を置かず、節の本文をこれらの語のどれかで始めてもよい（例: 「該当なし」） */
   none?: string[];
+  /** none の語で始めた節の本文に、これらの種類の ID が 1 つ以上あること（例: 連携先の「なし（理由）」の理由の CST） */
+  noneKinds?: string[];
   /** none と同じく表を置かない節の本文の始まりの語。--subitem では受け付け、判定では不合格にする（例: 「未決定」） */
   pending?: string[];
   /** 列ごとに、値が EARS の型（docs/reference/process/gates.md の「EARS の型」）に合うこと */
@@ -63,6 +65,8 @@ export interface TableRule {
   paths?: string[];
   /** 列 column の値として、別ファイルの表の列の値（前後の ` を外したもの）のすべてが現れること（例: 稼働記録の疎通に、疎通の確認の全行） */
   valuesFrom?: { column: string; from: ColumnRef };
+  /** 列の値で同じ文書の別の表の行を引く（例: 負荷試験結果の実行の URL を、実行の履歴の行に） */
+  lookup?: LookupRule;
   /**
    * 列 column の値（`<parent>/<名前>/`）と、リポジトリの parent の直下のディレクトリ（. で始まるものを除く）をそろえる。
    * 値のディレクトリがあること（table.dir.missing）と、各ディレクトリが値にあること（table.dir.unlisted）
@@ -75,6 +79,30 @@ export interface TableRule {
     /** false なら、各ディレクトリが値にあるかの検査をしない（値のディレクトリがあることだけを見る）。既定は true */
     unlisted?: boolean;
   };
+}
+
+/**
+ * 列 column の値（前後の ` を外したもの。skip の値の行を除く）が、同じ文書の節 section の表の列 key にあること（table.lookup.missing）。
+ * inputs があれば、引いた行の列（キー）の値が、入力記録の「入力」（値）の行のコミットと同じこと（table.cell.input）
+ */
+export interface LookupRule {
+  column: string;
+  section: string;
+  key: string;
+  /** 引かない値（例: 実行が無い行の「—」） */
+  skip?: string[];
+  /** 引いた行の列 → 入力記録の「入力」（例: { "fe": "6-4 E2E 結果" }） */
+  inputs?: Record<string, string>;
+}
+
+/**
+ * 成果物と一緒に要るファイル（ルートからの相対パス）。column があれば、path の {id} を、節 section の表の列 column の
+ * 各値（前後の ` を外したもの）に置き換えたパスのそれぞれ（例: 負荷試験のシナリオごとのスクリプト）
+ */
+export interface CompanionRule {
+  path: string;
+  section?: string;
+  column?: string;
 }
 
 /** 節 section の直下に、見出しが pattern（正規表現）に合う節が 1 つ以上あること（例: Runbook の「初動: ALT-<n>」） */
@@ -185,6 +213,8 @@ export interface ArtifactRule {
   fields?: FieldRule[];
   blocks?: BlockRule[];
   headings?: HeadingRule[];
+  /** 成果物と一緒に要るファイル（例: 試験のスクリプト）。無ければ file.companion.missing */
+  companions?: CompanionRule[];
   /** この節に書いたパスが存在すること（参照元の節） */
   sourceSection?: string;
   /** 判定でだけ行い、--subitem では行わない */
@@ -227,6 +257,11 @@ export interface ScopeRule {
   referencing?: { column: string; scope: string };
   /** 子の ID: 集合 childrenOf の各 ID の子（「<親の ID>-」で始まる、定義された ID） */
   childrenOf?: string;
+  /**
+   * 節に列のそろった表が無ければ（表を置かない節。例: 「該当なし」「なし（理由）」）、空の集合にする。
+   * 文書か節が無いときは、今までどおり集合を決められない
+   */
+  emptyWithoutTable?: boolean;
 }
 
 export interface CoverageRule {
@@ -249,6 +284,8 @@ export interface CoverageRule {
    * （例: Runbook の「### 初動: ALT-<n> <アラート>」）
    */
   inHeading?: string;
+  /** referencedIn の参照を、表の列 column の値（前後の ` を外したもの）が equals の行に限る（例: 結果が合格の行） */
+  inRow?: { column: string; equals: string };
   /**
    * 逆向きの検査: referencedIn（inSection・inColumn・inBlock で絞る）にある each の参照のそれぞれが、
    * file の節 section で定義されていること（例: 構成図のリソースが一覧にある）

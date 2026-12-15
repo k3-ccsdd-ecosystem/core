@@ -24,6 +24,7 @@ import {
   parseTables,
   type Section,
   sectionHasContent,
+  type Table,
   unquoteCell,
 } from "./markdown.js";
 import type {
@@ -32,9 +33,11 @@ import type {
   CellRef,
   CheckResult,
   ColumnRef,
+  CompanionRule,
   FieldRule,
   Finding,
   HeadingRule,
+  LookupRule,
   TableRule,
 } from "./types.js";
 
@@ -143,7 +146,22 @@ function checkTableIn(
     // 判定でだけ行う表の検査は値だけを見る（表の欠落は通常の検査が報告する）
     if (t.gateOnly) return findings;
     const first = firstContentLine(doc, section)?.replace(/^[-*]\s+/, "");
-    if (t.none && first !== undefined && t.none.some((w) => first.startsWith(w))) return findings;
+    if (t.none && first !== undefined && t.none.some((w) => first.startsWith(w))) {
+      if (t.noneKinds && ctx.ids) {
+        const body = doc.lines.slice(section.startLine - 1, section.endLine);
+        const found = ctx.ids
+          .tokens(file, body)
+          .some((tk) => tk.kind !== null && (t.noneKinds ?? []).includes(tk.kind));
+        if (!found) {
+          err(
+            "table.none.kind",
+            `節「${name}」の本文に ${t.noneKinds.join(" / ")} の ID がありません（表を置かないときは理由に書く）`,
+            section.heading.line,
+          );
+        }
+      }
+      return findings;
+    }
     const pending = first === undefined ? undefined : t.pending?.find((w) => first.startsWith(w));
     if (pending !== undefined) {
       // 表を置かない節として受け付け、判定でだけ不合格にする（例: 非機能要件書の「未決定」）
@@ -218,6 +236,14 @@ function checkTableIn(
     for (const row of table.rows) {
       const v = row.cells[i] ?? "";
       if (v === "" || patterns.some((p) => new RegExp(p, "u").test(v))) continue;
+      if (t.gateOnly) {
+        err(
+          "table.cell.gate",
+          `節「${name}」の表の列「${column}」が「${v}」です（判定には形式 ${patterns.join(" / ")} が必要）`,
+          row.line,
+        );
+        continue;
+      }
       err(
         "table.cell.invalid",
         `節「${name}」の表の列「${column}」の値「${v}」が形式 ${patterns.join(" / ")} のどれにも合いません`,
@@ -393,6 +419,9 @@ function checkTableIn(
       }
     }
   }
+  if (t.lookup) {
+    findings.push(...checkLookup(doc, file, name, table, t.lookup, ctx, t.gateOnly === true));
+  }
   if (t.dirs) {
     const { column, parent } = t.dirs;
     const i = col(column);
@@ -428,6 +457,63 @@ function checkTableIn(
       for (const d of t.dirs.unlisted === false ? [] : listDirectories(root, parent)) {
         if (listed.has(`${parent}/${d}`)) continue;
         err("table.dir.unlisted", `${parent}/${d}/ が、${where}にありません`, table.line);
+      }
+    }
+  }
+  return findings;
+}
+
+/** 列の値で同じ文書の別の表の行を引き、引いた行の列を入力記録のコミットとそろえる（tables[].lookup） */
+function checkLookup(
+  doc: MarkdownDoc,
+  file: string,
+  name: string,
+  table: Table,
+  l: LookupRule,
+  ctx: ArtifactContext,
+  gateOnly: boolean,
+): Finding[] {
+  const findings: Finding[] = [];
+  const err = (code: string, message: string, line?: number) =>
+    findings.push({ code, severity: "error", message, file, line });
+  const ci = table.header.indexOf(l.column);
+  if (ci < 0) {
+    err("table.column.missing", `節「${name}」の表に列「${l.column}」がありません`, table.line);
+    return findings;
+  }
+  // 引く先の節・表・列の欠落は、その表の検査が報告する
+  const target = findSection(doc, l.section);
+  const other = target
+    ? parseTables(doc, target).find((tb) => tb.header.includes(l.key))
+    : undefined;
+  if (!other) return findings;
+  const ki = other.header.indexOf(l.key);
+  for (const row of table.rows) {
+    const v = unquoteCell(row.cells[ci] ?? "");
+    if (v === "" || hasPlaceholder(v) || (l.skip ?? []).includes(v)) continue;
+    const hit = other.rows.find((r) => unquoteCell(r.cells[ki] ?? "") === v);
+    if (!hit) {
+      // 判定でだけ行う表の検査は値だけを見る（引けない行は通常の検査が報告する）
+      if (gateOnly) continue;
+      err(
+        "table.lookup.missing",
+        `節「${name}」の表の列「${l.column}」の「${v}」が、節「${l.section}」の表の列「${l.key}」にありません`,
+        row.line,
+      );
+      continue;
+    }
+    for (const [column, input] of Object.entries(l.inputs ?? {})) {
+      const oi = other.header.indexOf(column);
+      // 列の欠落は引く先の表の検査が、入力記録の行の欠落は入力記録の検査が報告する
+      const pinned = ctx.inputCommits?.get(input);
+      if (oi < 0 || pinned === undefined) continue;
+      const got = unquoteCell(hit.cells[oi] ?? "");
+      if (got !== pinned) {
+        err(
+          "table.cell.input",
+          `節「${name}」の表の「${v}」の行の、節「${l.section}」の列「${column}」の値「${got}」が、入力記録の「${input}」のコミット ${pinned} と違います`,
+          row.line,
+        );
       }
     }
   }
@@ -531,6 +617,38 @@ export function checkHeadings(doc: MarkdownDoc, file: string, h: HeadingRule): F
   ];
 }
 
+/** 成果物と一緒に要るファイルがあること（column があれば、表の列の値ごとのパス） */
+export function checkCompanion(
+  root: string,
+  doc: MarkdownDoc,
+  file: string,
+  c: CompanionRule,
+): Finding[] {
+  let paths = [c.path];
+  if (c.column !== undefined) {
+    const section = findSection(doc, c.section ?? "");
+    const column = c.column;
+    const table = section
+      ? parseTables(doc, section).find((t) => t.header.includes(column))
+      : undefined;
+    // 節・表の欠落は sections と tables の検査が報告する
+    if (!table) return [];
+    const ci = table.header.indexOf(column);
+    paths = table.rows
+      .map((r) => unquoteCell(r.cells[ci] ?? ""))
+      .filter((v) => v !== "" && !hasPlaceholder(v))
+      .map((v) => c.path.replaceAll("{id}", v));
+  }
+  return [...new Set(paths)]
+    .filter((p) => !exists(root, posix.normalize(p)))
+    .map((p) => ({
+      code: "file.companion.missing",
+      severity: "error" as const,
+      message: `${p} がありません`,
+      file,
+    }));
+}
+
 const looksLikePath = (p: string) =>
   p !== "" &&
   !/\s/.test(p) &&
@@ -623,6 +741,7 @@ function checkFile(
   for (const f of rule.fields ?? []) findings.push(...checkField(doc, file, f, ctx));
   for (const b of rule.blocks ?? []) findings.push(...checkBlock(doc, file, b));
   for (const h of rule.headings ?? []) findings.push(...checkHeadings(doc, file, h));
+  for (const c of rule.companions ?? []) findings.push(...checkCompanion(root, doc, file, c));
   if (rule.sourceSection) {
     for (const p of sourcePaths(doc, file, rule.sourceSection)) {
       if (!pathResolves(root, p.path)) {

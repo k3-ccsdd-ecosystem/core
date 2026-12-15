@@ -95,7 +95,21 @@ function validateStageKeys(rules: StageRules, problems: string[]): string[] {
       problems.push(`成果物 ${a.id} に path か files のどちらか一方が必要です`);
     }
     for (const t of a.tables ?? []) {
-      kinds.push(...Object.values(t.kinds ?? {}).flat());
+      kinds.push(...Object.values(t.kinds ?? {}).flat(), ...(t.noneKinds ?? []));
+      if (t.noneKinds !== undefined && !(t.none?.length ?? 0)) {
+        problems.push(`成果物 ${a.id} の節 ${t.section} の noneKinds には none が必要です`);
+      }
+      if (t.lookup !== undefined) {
+        const l = t.lookup;
+        if (![l.column, l.section, l.key].every((v) => typeof v === "string" && v !== "")) {
+          problems.push(
+            `成果物 ${a.id} の節 ${t.section} の lookup に column、section、key が必要です`,
+          );
+        }
+        if (Object.keys(l.inputs ?? {}).length > 0 && !(rules.inputs?.length ?? 0)) {
+          problems.push("tables[].lookup.inputs を使うとき、inputs[] が必要です");
+        }
+      }
       const regexes: [string, string][] = [
         ...Object.values(t.kindsOrPatterns ?? {})
           .flat()
@@ -128,6 +142,20 @@ function validateStageKeys(rules: StageRules, problems: string[]): string[] {
       if (!isRegExp(h.pattern)) {
         problems.push(
           `成果物 ${a.id} の headings[].pattern が正規表現として読めません: ${h.pattern}`,
+        );
+      }
+    }
+    for (const c of a.companions ?? []) {
+      const perRow = c.column !== undefined || c.section !== undefined;
+      if (typeof c.path !== "string" || c.path === "") {
+        problems.push(`成果物 ${a.id} の companions[] に path が必要です`);
+      } else if (perRow && (!c.section || !c.column || !c.path.includes("{id}"))) {
+        problems.push(
+          `成果物 ${a.id} の companions[] で行ごとに置くときは section、column と path の {id} が必要です`,
+        );
+      } else if (!perRow && c.path.includes("{id}")) {
+        problems.push(
+          `成果物 ${a.id} の companions[] の path の {id} には section と column が必要です`,
         );
       }
     }
@@ -168,6 +196,9 @@ function validateStageKeys(rules: StageRules, problems: string[]): string[] {
     if (refScope !== undefined && !(refScope in scopes)) {
       problems.push(`範囲 ${name} が参照する範囲 ${refScope} が scopes にありません`);
     }
+    if (s.emptyWithoutTable !== undefined && s.childrenOf !== undefined) {
+      problems.push(`範囲 ${name} の emptyWithoutTable は childrenOf と併せて使えません`);
+    }
     if (s.childrenOf === undefined && (!s.file || !s.section || !s.column)) {
       problems.push(`範囲 ${name} に file、section、column（または childrenOf）が必要です`);
     }
@@ -178,6 +209,14 @@ function validateStageKeys(rules: StageRules, problems: string[]): string[] {
     }
     if (c.definedIn !== undefined && !c.referencedIn?.length) {
       problems.push(`対応の検査 ${c.id} の definedIn には referencedIn が必要です`);
+    }
+    if (
+      c.inRow !== undefined &&
+      (typeof c.inRow.column !== "string" ||
+        typeof c.inRow.equals !== "string" ||
+        !c.referencedIn?.length)
+    ) {
+      problems.push(`対応の検査 ${c.id} の inRow には column、equals と referencedIn が必要です`);
     }
   }
   const usesInput = (rules.artifacts ?? []).some((a) =>
@@ -463,8 +502,22 @@ function idChecks(
       const h = scan.docs.get(t.file)?.headings.find((x) => x.line === t.line);
       return h !== undefined && headingRe.exec(h.text)?.[1] === t.id;
     };
+    // 参照のある行の、別の列の値（例: 結果の表で「結果」が「合格」の行）
+    const inRow = (t: IdToken) => {
+      if (!c.inRow) return true;
+      const doc = scan.docs.get(t.file);
+      if (!doc) return false;
+      if (!tableCache.has(t.file)) tableCache.set(t.file, parseTables(doc));
+      for (const tb of tableCache.get(t.file) ?? []) {
+        const row = tb.rows.find((r) => r.line === t.line);
+        if (!row) continue;
+        const i = tb.header.indexOf(c.inRow.column);
+        return i >= 0 && unquoteCell(row.cells[i] ?? "") === c.inRow.equals;
+      }
+      return false;
+    };
     const where = (files: string[]) =>
-      `${files.join(", ")}${c.inSection ? ` の節「${c.inSection}」` : ""}${c.inColumn ? ` の列「${c.inColumn}」` : ""}${c.inBlock ? " のコードブロック" : ""}${c.inHeading ? ` の見出し（${c.inHeading}）` : ""}`;
+      `${files.join(", ")}${c.inSection ? ` の節「${c.inSection}」` : ""}${c.inColumn ? ` の列「${c.inColumn}」` : ""}${c.inRow ? ` の${c.inRow.column}が「${c.inRow.equals}」の行` : ""}${c.inBlock ? " のコードブロック" : ""}${c.inHeading ? ` の見出し（${c.inHeading}）` : ""}`;
     if (c.definedIn) {
       // 逆向きの検査: 参照のそれぞれが、決まった節で定義されている
       const { file, section } = c.definedIn;
@@ -474,7 +527,7 @@ function idChecks(
       for (const t of references) {
         if (t.kind !== c.each || seen.has(`${t.file}:${t.id}`)) continue;
         if (!matchesAny(t.file, c.referencedIn ?? []) || !inSection(t) || !inColumn(t)) continue;
-        if (!inBlock(t) || !inHeading(t)) continue;
+        if (!inRow(t) || !inBlock(t) || !inHeading(t)) continue;
         seen.add(`${t.file}:${t.id}`);
         const d = resolver.local.get(t.id);
         if (d && s && d.file === file && d.line >= s.startLine && d.line <= s.endLine) continue;
@@ -501,6 +554,7 @@ function idChecks(
             matchesAny(t.file, c.referencedIn ?? []) &&
             inSection(t) &&
             inColumn(t) &&
+            inRow(t) &&
             inBlock(t) &&
             inHeading(t),
         );
