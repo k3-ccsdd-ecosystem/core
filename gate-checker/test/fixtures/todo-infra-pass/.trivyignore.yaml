@@ -1,0 +1,6 @@
+misconfigurations:
+  - id: AWS-0132
+    paths:
+      - modules/be-host/main.tf
+    statement: THR-2 受容（決めた人 example-owner）
+    expired_at: 2027-03-15

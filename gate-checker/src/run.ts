@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ArtifactContext, checkArtifact, finalize } from "./artifacts.js";
+import { checkCountermeasures, checkIgnoreFile } from "./countermeasures.js";
 import { checkTokens } from "./dtcg.js";
 import { exists, globFiles, matchesAny, readText, stemOf } from "./files.js";
 import { checkGenerated, type PinnedSource } from "./generated.js";
@@ -128,6 +129,44 @@ function validateStageKeys(rules: StageRules, problems: string[]): string[] {
           );
         }
       }
+      const at = `成果物 ${a.id} の節 ${t.section}`;
+      if (t.inBlock !== undefined && (!Array.isArray(t.inBlock.columns) || !t.inBlock.section)) {
+        problems.push(`${at} の inBlock に columns（配列）と section が必要です`);
+      }
+      for (const m of t.memberOf ?? []) {
+        if (!m.column || !Array.isArray(m.from) || m.from.length === 0) {
+          problems.push(`${at} の memberOf[] に column と from（1 つ以上）が必要です`);
+        } else if (m.from.some((r) => !r.section || !r.column)) {
+          problems.push(`${at} の memberOf[].from[] に section と column が必要です`);
+        }
+      }
+      if (t.uniqueRows !== undefined && !(Array.isArray(t.uniqueRows) && t.uniqueRows.length > 0)) {
+        problems.push(`${at} の uniqueRows は列名の配列にします`);
+      }
+      const e = t.expectedRows;
+      if (
+        e !== undefined &&
+        (!Array.isArray(e.columns) ||
+          e.columns.length !== 2 ||
+          !Array.isArray(e.from) ||
+          e.from.some((f) => !f.section || !f.column || typeof f.values !== "object"))
+      ) {
+        problems.push(
+          `${at} の expectedRows に columns（2 つ）と from（section、column、values）が必要です`,
+        );
+      }
+      for (const r of t.refRows ?? []) {
+        if (![r.column, r.idKind, r.section, r.key].every((v) => typeof v === "string" && v)) {
+          problems.push(`${at} の refRows[] に column、idKind、section、key が必要です`);
+        }
+        kinds.push(r.idKind);
+      }
+      if (t.lookup?.after !== undefined) {
+        const af = t.lookup.after;
+        if (![af.column, af.section, af.of].every((v) => typeof v === "string" && v)) {
+          problems.push(`${at} の lookup.after に column、section、of が必要です`);
+        }
+      }
       for (const [key, p] of regexes) {
         try {
           new RegExp(p, "u");
@@ -250,6 +289,51 @@ function validateStageKeys(rules: StageRules, problems: string[]): string[] {
   for (const o of rules.openapi ?? []) {
     if (typeof o.path !== "string") problems.push(`OpenAPI の成果物 ${o.id} に path が必要です`);
     kinds.push(o.idKind, ...(o.refKinds ?? []));
+  }
+  const cm = rules.countermeasures;
+  if (cm !== undefined) {
+    const filled = (o: object | undefined, keys: string[]) =>
+      o !== undefined && keys.every((k) => typeof (o as Record<string, unknown>)[k] === "string");
+    if (
+      !filled(cm.options, ["file", "section", "threat", "option", "place"]) ||
+      !filled(cm.decisions, ["file", "section", "threat", "decision", "option", "chosen"]) ||
+      !filled(cm.choice, ["subitem"]) ||
+      !Array.isArray(cm.choice?.unselectable)
+    ) {
+      problems.push(
+        "countermeasures に options（file、section、threat、option、place）、decisions（file、section、threat、decision、option、chosen）、choice（subitem、unselectable）が必要です",
+      );
+    }
+    if (
+      cm.report !== undefined &&
+      (!filled(cm.report, ["subitem", "file", "section", "threat", "decision"]) ||
+        !Array.isArray(cm.report.exempt) ||
+        Object.values(cm.report.links ?? {}).some((p) => !isRegExp(p)))
+    ) {
+      problems.push(
+        "countermeasures.report に subitem、file、section、threat、decision、links（列名 → 正規表現）、exempt が必要です",
+      );
+    }
+    const m = cm.modules;
+    if (
+      m !== undefined &&
+      (!filled(m, ["subitem", "unlisted"]) || !Array.isArray(m.dirs) || !Array.isArray(m.places))
+    ) {
+      problems.push("countermeasures.modules に subitem、dirs、unlisted、places が必要です");
+    }
+  }
+  const ig = rules.ignoreFile;
+  if (ig !== undefined) {
+    if (
+      ![ig.id, ig.title, ig.subitem, ig.path, ig.idKind].every((v) => typeof v === "string") ||
+      !Array.isArray(ig.decision?.allowed) ||
+      typeof ig.expiry?.file !== "string"
+    ) {
+      problems.push(
+        "ignoreFile に id、title、subitem、path、idKind、decision（allowed を含む）、expiry が必要です",
+      );
+    }
+    kinds.push(ig.idKind);
   }
   return kinds;
 }
@@ -493,7 +577,9 @@ function idChecks(
       const s = doc ? findSection(doc, c.inSection) : undefined;
       return s !== undefined && t.line >= s.startLine && t.line <= s.endLine;
     };
-    const inColumn = (t: IdToken) => !c.inColumn || columnOf(t) === c.inColumn;
+    const columns =
+      c.inColumn === undefined ? undefined : Array.isArray(c.inColumn) ? c.inColumn : [c.inColumn];
+    const inColumn = (t: IdToken) => !columns || columns.includes(columnOf(t) ?? "");
     const inBlock = (t: IdToken) =>
       !c.inBlock || scan.docs.get(t.file)?.inFence[t.line - 1] === true;
     const headingRe = c.inHeading === undefined ? undefined : new RegExp(c.inHeading, "u");
@@ -517,7 +603,7 @@ function idChecks(
       return false;
     };
     const where = (files: string[]) =>
-      `${files.join(", ")}${c.inSection ? ` の節「${c.inSection}」` : ""}${c.inColumn ? ` の列「${c.inColumn}」` : ""}${c.inRow ? ` の${c.inRow.column}が「${c.inRow.equals}」の行` : ""}${c.inBlock ? " のコードブロック" : ""}${c.inHeading ? ` の見出し（${c.inHeading}）` : ""}`;
+      `${files.join(", ")}${c.inSection ? ` の節「${c.inSection}」` : ""}${columns ? ` の列「${columns.join("」か「")}」` : ""}${c.inRow ? ` の${c.inRow.column}が「${c.inRow.equals}」の行` : ""}${c.inBlock ? " のコードブロック" : ""}${c.inHeading ? ` の見出し（${c.inHeading}）` : ""}`;
     if (c.definedIn) {
       // 逆向きの検査: 参照のそれぞれが、決まった節で定義されている
       const { file, section } = c.definedIn;
@@ -904,6 +990,17 @@ export function runGate(options: RunOptions): RunOutput {
       subitem: g.subitem,
       check: checkGenerated(root, g, sources.get(g.input), gate),
     });
+  if (rules.countermeasures) {
+    for (const c of checkCountermeasures(root, rules.countermeasures, gate)) {
+      bySubitem.push({ subitem: c.subitem ?? "", check: c });
+    }
+  }
+  if (rules.ignoreFile) {
+    bySubitem.push({
+      subitem: rules.ignoreFile.subitem,
+      check: checkIgnoreFile(root, rules.ignoreFile, classifier),
+    });
+  }
   for (const r of inputs.records) {
     // 固定先の更新の検知（main の取得）は、入力記録を検査するときだけ行う
     const detectUpdates = options.detectUpdates !== false && (gate || subitem === r.rule.subitem);

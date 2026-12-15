@@ -52,6 +52,8 @@ const EXTRA_ALLOW = {
     "Bash(gh variable list *)",
     "Bash(gh api repos/*/environments*)",
     "Bash(gh api repos/*/actions/permissions/fork-pr-contributor-approval)",
+    // 段階 11 の単価の取得（宛先を固定したスクリプトだけ。L368）
+    "Bash(node .ccsdd/scripts/aws-price.mjs *)",
   ],
 };
 /** infra の Bash と Read の deny（L302）: state を書き換える・値を表示する terraform、承認と設定の変更、gh api の書き込み、aws、値と plan のファイル */
@@ -408,6 +410,19 @@ describe("雛形の種類ごとの settings（L95）", () => {
       "infra",
       "terraform -chdir=envs/poc providers lock -platform=linux_amd64 -platform=darwin_arm64",
     ],
+    // 段階 11 の単価の取得（L368）、スキャンの結果と apply・試験の実行の読み取り、依頼と Issue（足す allow は単価の取得だけ）
+    ["infra", "node .ccsdd/scripts/aws-price.mjs AmazonEC2 ap-northeast-1"],
+    [
+      "infra",
+      "node .ccsdd/scripts/aws-price.mjs AmazonEC2 ap-northeast-1 --match TermType=OnDemand 'Instance Type=t3.micro' --match 'usageType=APN1-EBS:VolumeUsage.gp3'",
+    ],
+    ["infra", "gh run list --workflow ci.yml --branch main --limit 1 --json databaseId,url"],
+    ["infra", "gh run list --workflow apply.yml --branch main --limit 10 --json databaseId,url"],
+    [
+      "infra",
+      "gh issue create --title 'THR-1: 配信にレートの制限を置く' --label stage-11 --body-file .ccsdd/runs/issue-body-11-5-waf.md",
+    ],
+    ["infra", "gh pr view 12 --repo example-org/todo-be --json url,state"],
   ] as const)("%s の allow かつ deny でない: %s", (type, cmd) => {
     expect(deniedIn(SETTINGS[type], cmd)).toBe(false);
     expect(allowedIn(SETTINGS[type], cmd)).toBe(true);
@@ -436,6 +451,12 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["spec", "tflint"],
     ["fe", "gh secret list"],
     ["be", "gh api repos/a/b/environments"],
+    // 単価の取得は infra のスクリプトだけ。汎用の通信とほかの種類には許さない（L359、L368）
+    ["spec", "node .ccsdd/scripts/aws-price.mjs AmazonEC2 ap-northeast-1"],
+    ["fe", "node .ccsdd/scripts/aws-price.mjs AmazonEC2 ap-northeast-1"],
+    ["be", "node .ccsdd/scripts/aws-price.mjs AmazonEC2 ap-northeast-1"],
+    ["infra", "node .ccsdd/scripts/run-stage.sh"],
+    ["infra", "curl https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/index.json"],
   ] as const)("%s の allow に無い: %s", (type, cmd) => {
     expect(allowedIn(SETTINGS[type], cmd)).toBe(false);
   });

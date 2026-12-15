@@ -44,7 +44,7 @@
 - 「人が起動」の行は、[段階に共通の操作](../common.md) の「ヘッドレスの起動」で起動する。「対話」の行は、同じく「対話の始め方」で対話を始めて、入口の行を入力する
 - 「所有者」の行は、Claude に代わりに行わせない。apply の承認、workflow の手動の起動、environment の承認、AWS の請求の画面の確認は、配布する settings が Claude に許可しないか、Claude が AWS の認証情報を持たない
 - 判定の行（判定を伝える、判定の PR のマージ）の進め方は、[段階に共通の操作](../common.md) の「人の判定の受け渡し」にある
-- 起動スクリプトの段階 11 の skill（`ccsdd-security-cost`）と、`ccsdd-issues`・`ccsdd-implement`・`ccsdd-test-result`・`ccsdd-gate` の段階 11 の分は実装前
+- 雛形 template-infra の段階 11 の分（CI の job `security-scan`、`controls/`、`docs/11-security-cost/`）は実装前
 
 ## 3. 所有者の操作の手順
 
@@ -97,5 +97,8 @@
 - 11-6 の PR の `pr-body` が「`Refs:` の ID `THR-<n>` が定義されていません」で不合格になった: 11-1 の成果物を `stage-11` に push 済みかを確かめる。push したら、PR の CI を再実行する
 - 判定の PR の `security-scan` が失敗した: 除外に無い指摘が残っている。指摘を 11-1 で脅威にし、11-4 で判断を渡す。対策なら 11-5・11-6 で直す
 - 判定の後に `security-scan` が失敗した: 除外の期限（見直しの日）が来たか、新しい指摘が出た。段階 11 を見直す（[段階に共通の操作](../common.md) の「再判定」）
+- `security-scan` の結果の行の `invalidIgnores` に除外がある: `.trivyignore.yaml` の形が違う。種類が `misconfigurations` か `vulnerabilities`、`statement` が `THR-<n>` で始まる、`expired_at` が引用符なしの `YYYY-MM-DD` かを確かめ、11-4 を起動し直す
+- 判定の前から `security-scan` が失敗した: 入力記録の fe・be の行が読めない、Trivy か fe・be の取得に失敗した、lock ファイルが無い。ログの理由を読み、取得の失敗なら CI を再実行する（判定記録の有無によらず失敗にする）
+- 公開の入口や開発の依存の脆弱性が結果の行に出ない: Trivy は 443 番の公開を指摘せず、fe・be の devDependencies を既定で検査しない。指摘が無くても 11-1 の検討で脅威を考える
 - 判定が保留か No-Go になった: 次の操作は [段階に共通の操作](../common.md) の「人の判定の受け渡し」の 6 にある
 - 判定の後に成果物を変える: [段階に共通の操作](../common.md) の「再判定」

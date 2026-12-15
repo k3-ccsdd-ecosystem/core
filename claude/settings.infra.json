@@ -61,7 +61,8 @@
       "Bash(terraform -chdir=* fmt *)",
       "Bash(terraform -chdir=* validate*)",
       "Bash(terraform -chdir=* plan *)",
-      "Bash(terraform -chdir=* providers lock *)"
+      "Bash(terraform -chdir=* providers lock *)",
+      "Bash(node .ccsdd/scripts/aws-price.mjs *)"
     ],
     "deny": [
       "Bash(gh pr merge *)",

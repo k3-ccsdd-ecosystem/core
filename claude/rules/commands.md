@@ -22,7 +22,7 @@
 | 段階全体の機械チェック | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --no-write` |
 | PR と CI | `gh pr view stage-<n>`、`gh pr checks stage-<n>` |
 
-段階 3〜10 では、加えて次のコマンドを使う（fe・be の settings の allow にある。infra の settings の allow には、段階のラベルと Issue を再び開くコマンドがあり、`npm run build`・`npm run contract`・`npm run generate:api`・`npm run e2e` が無い。段階 7〜10 はそれらの npm のコマンドを使わない）:
+段階 3〜11 では、加えて次のコマンドを使う（fe・be の settings の allow にある。infra の settings の allow には、段階のラベルと Issue を再び開くコマンドがあり、`npm run build`・`npm run contract`・`npm run generate:api`・`npm run e2e` が無い。段階 7〜10 はそれらの npm のコマンドを使わない）:
 
 | すること | コマンド |
 |---|---|
@@ -100,6 +100,19 @@
 
 - 段階 10 でも、試験の workflow の起動（`gh workflow run`）、job `approve` の承認、`gh run rerun`、`aws` は所有者が行い、Claude は実行しない（settings の deny にある）。手元で `k6` を実行しない（settings の deny にある。スクリプトの検査は試験の workflow の job `check` が行う）
 - 稼働環境の URL、New Relic のアカウント ID と画面の URL、NerdGraph の問い合わせの本文を、成果物・Issue・PR・報告に書かない（`security.md`）
+
+段階 11（infra）では、段階 8〜10 の表のコマンドに加えて次の形を使う（infra の settings の allow にある。段階 11 で足す許可は `aws-price.mjs` だけ。L368）:
+
+| すること | コマンド |
+|---|---|
+| 単価の取得（11-2・11-3） | `node .ccsdd/scripts/aws-price.mjs <サービスコード> <リージョンコード> --match "<列名>=<値>" … --match …`（条件を渡さなければ列名の一覧） |
+| 脆弱性スキャンの結果の行（11-1） | `gh run list --workflow ci.yml --branch main --limit 20 --json databaseId,headSha,conclusion,createdAt,url`、`gh run view <番号> --json jobs`、`gh run view <番号> --log --job <job security-scan の ID>` |
+| 対策の適用の実行（11-7） | `gh run list --workflow apply.yml --branch main --limit 20 --json databaseId,headSha,conclusion,createdAt,url`（デプロイし直したなら `deploy.yml` も同じ形） |
+| 試験の実行と結果の行（11-7） | 段階 10 の表の 10-4・10-5 の行と同じ |
+| Issue と PR の URL（11-8） | `gh issue view <番号> --repo <組織>/<リポジトリ> --json number,title,state,url`、`gh pr view <番号> --repo <組織>/<リポジトリ> --json number,state,url` |
+
+- 段階 11 でも、試験の workflow の起動、apply の承認、`gh run rerun`、`aws` は所有者が行い、Claude は実行しない（settings の deny にある）。手元で `trivy` を実行しない（脆弱性スキャンは CI の job `security-scan` が行う）
+- 単価の取得に `curl` と WebFetch を使わない（L359）。AWS のアカウント ID、請求の画面の URL、通知先のメールアドレスを、成果物・Issue・PR・報告に書かない（`security.md`）
 
 - 固定先のファイルは `git show` で読むだけにし、作業ツリーにコピーしない。取り出し先（`.ccsdd/inputs/`）は gate-check と雛形のコマンドが書き、AI は編集しない
 - 依存の導入（`npm ci`、`npm install`）と、ビルド・試験の設定の変更は行わない。依存が足りないときは報告する
