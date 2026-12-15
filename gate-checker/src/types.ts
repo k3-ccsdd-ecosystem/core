@@ -79,6 +79,51 @@ export interface TableRule {
     /** false なら、各ディレクトリが値にあるかの検査をしない（値のディレクトリがあることだけを見る）。既定は true */
     unlisted?: boolean;
   };
+  /** 列 columns の値（前後の ` を外したもの）が、同じ文書の節 section のコードブロックの中にあること（例: データフロー図の要素の名前） */
+  inBlock?: { columns: string[]; section: string };
+  /** 列 column の値（前後の ` を外したもの）が、from のどれかの表の列の値にあること（例: 送り手が「要素」にある） */
+  memberOf?: MemberOfRule[];
+  /** 列 columns の値の組が、表の中で重ならないこと（例: 同じ脅威の中の案の番号） */
+  uniqueRows?: string[];
+  /** 別の表の行ごとに、決まった値の組の行があること（例: 要素の種類ごとに検討する STRIDE の種類） */
+  expectedRows?: ExpectedRowsRule;
+  /** 列 column の ID ごとに、別の表でその ID の行を引き、列の値がこの行と同じこと（例: 検討の結果の THR の対象と種類） */
+  refRows?: RefRowsRule[];
+}
+
+/** 別の表の列（file を省くと同じ文書） */
+export interface TableColumnRef {
+  file?: string;
+  section: string;
+  column: string;
+}
+
+/** 列 column の値が、from の表の列の値のどれかにあること（table.cell.unknown） */
+export interface MemberOfRule {
+  column: string;
+  from: TableColumnRef[];
+}
+
+/**
+ * 表の列 columns[0] と columns[1] の値の組として、from の表の各行の列 column の値と、その行の列 by の値ごとの
+ * values[<by の値>]（by が無ければ values["*"]）の各値の組がそろうこと（table.row.missing）
+ */
+export interface ExpectedRowsRule {
+  columns: [string, string];
+  from: { section: string; column: string; by?: string; values: Record<string, string[]> }[];
+}
+
+/**
+ * 列 column にある idKind の ID ごとに、別の表（file を省くと同じ文書）の列 key がその ID の行を引き、
+ * same の各列（この表の列 → 引いた行の列）の値が同じこと（table.cell.mismatch）。引けない ID は飛ばす
+ */
+export interface RefRowsRule {
+  column: string;
+  idKind: string;
+  file?: string;
+  section: string;
+  key: string;
+  same: Record<string, string>;
 }
 
 /**
@@ -93,6 +138,11 @@ export interface LookupRule {
   skip?: string[];
   /** 引いた行の列 → 入力記録の「入力」（例: { "fe": "6-4 E2E 結果" }） */
   inputs?: Record<string, string>;
+  /**
+   * 引いた行の列 column の日時（YYYY-MM-DD HH:MM）が、同じ文書の節 section の表の列 of の日時のどれよりも後であること
+   * （table.cell.order。例: 再試験の実行が対策の適用の後）
+   */
+  after?: { column: string; section: string; of: string };
 }
 
 /**
@@ -131,6 +181,8 @@ export interface RowValueRule {
   pattern?: string;
   /** 値（前後の ` を外したもの）が、入力記録の「入力」が input の行のコミットと同じこと */
   input?: string;
+  /** 値（前後の ` を外したもの）が、別ファイルの表のセルの値と同じこと（セルが無ければ、元の文書の検査が報告する） */
+  sameAs?: CellRef;
 }
 
 /** 表の行ごとの警告 */
@@ -275,8 +327,8 @@ export interface CoverageRule {
   referencedIn?: string[];
   /** referencedIn の参照を、この節（Markdown の見出し）の中に限る */
   inSection?: string;
-  /** referencedIn の参照を、この列（Markdown の表の見出し）のセルの中に限る */
-  inColumn?: string;
+  /** referencedIn の参照を、この列（Markdown の表の見出し。配列ならどれか）のセルの中に限る */
+  inColumn?: string | string[];
   /** referencedIn の参照を、コードブロックの中に限る */
   inBlock?: boolean;
   /**
@@ -438,6 +490,68 @@ export interface PreviousRule {
   passing?: number[];
 }
 
+/**
+ * 対策の案の選択と置き場（段階 11）。案の表の行を「脅威」と「案」で引き、判断が chosen の行の案の置き場を決める
+ */
+export interface CountermeasureRule {
+  /** 案の表（例: 対策一覧の「対策」） */
+  options: { file: string; section: string; threat: string; option: string; place: string };
+  /** 判断の表（例: 判断記録の「判断」）と、案を選ぶ判断の値 */
+  decisions: {
+    file: string;
+    section: string;
+    threat: string;
+    decision: string;
+    option: string;
+    chosen: string;
+  };
+  /**
+   * 判断の検査（小項目 subitem）: 判断が chosen の行の案が、案の表の同じ脅威にあり（choice.missing）、
+   * その置き場が unselectable でない（choice.unselectable）
+   */
+  choice: { subitem: string; unselectable: string[] };
+  /**
+   * 記録の検査（小項目 subitem）: 表の判断が chosen で、選んだ案の置き場が exempt でない行の、
+   * links の列（列名 → 正規表現）の値が合う（choice.link）
+   */
+  report?: {
+    subitem: string;
+    file: string;
+    section: string;
+    threat: string;
+    decision: string;
+    links: Record<string, string>;
+    exempt: string[];
+  };
+  /**
+   * 置き場のディレクトリの検査（判定でだけ。小項目 subitem）。選んだ案の置き場と places の値のうち、
+   * dirs のどれかの直下（<親>/<名前>/）がリポジトリにあり（module.missing）、unlisted の直下の各ディレクトリが
+   * そのどれかである（module.unlisted）。resource があれば、resource.in の値のファイルかディレクトリ（の .tf）に
+   * resource.type のリソースがある（module.resource）
+   */
+  modules?: {
+    subitem: string;
+    dirs: string[];
+    unlisted: string;
+    places: ColumnRef[];
+    resource?: { in: ColumnRef; type: string };
+  };
+}
+
+/**
+ * 脆弱性スキャンの除外のファイル（Trivy の .trivyignore.yaml）。各指摘の statement が idKind の ID で始まり、
+ * 判断の表のその ID の行の値が allowed のどれかで、expired_at が expiry のセルと同じこと。ファイルが無ければ検査しない
+ */
+export interface IgnoreFileRule {
+  id: string;
+  title: string;
+  subitem: string;
+  path: string;
+  idKind: string;
+  decision: { file: string; section: string; key: string; column: string; allowed: string[] };
+  expiry: CellRef;
+}
+
 /** rules/stage-<n>.json */
 export interface StageRules {
   stage: number;
@@ -457,6 +571,8 @@ export interface StageRules {
   consistency?: ConsistencyRule[];
   gherkin?: GherkinRule[];
   previous?: PreviousRule;
+  countermeasures?: CountermeasureRule;
+  ignoreFile?: IgnoreFileRule;
   record: RecordRule;
 }
 

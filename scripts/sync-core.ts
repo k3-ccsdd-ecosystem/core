@@ -30,6 +30,7 @@ export const MAPPINGS: { from: string; to: string }[] = [
   { from: "docs/reference/process/", to: ".ccsdd/docs/reference/process/" },
   { from: "docs/reference/tools/", to: ".ccsdd/docs/reference/tools/" },
   { from: "scripts/run-stage.sh", to: ".ccsdd/scripts/run-stage.sh" },
+  { from: "scripts/aws-price.mjs", to: ".ccsdd/scripts/aws-price.mjs" },
   // 輸入物（L175）。vendored/<種類>/skills/<skill 名>/ を .claude/skills/<skill 名>/ へ（vendoredDest）
   { from: "vendored/", to: ".claude/skills/" },
 ];
@@ -44,7 +45,7 @@ export function isRepoType(value: unknown): value is RepoType {
   return typeof value === "string" && (TYPES as readonly string[]).includes(value);
 }
 
-/** 段階番号 → 段階を行う雛形の種類。段階 7〜10 の skill と subagent は infra だけに配る。段階 11 以降は種類が決まるまで配らない */
+/** 段階番号 → 段階を行う雛形の種類。段階 7〜11 の skill と subagent は infra だけに配る。段階 12 以降は種類が決まるまで配らない */
 export const STAGE_TYPES: Readonly<Record<string, RepoType>> = {
   "1": "spec",
   "2": "spec",
@@ -56,6 +57,12 @@ export const STAGE_TYPES: Readonly<Record<string, RepoType>> = {
   "8": "infra",
   "9": "infra",
   "10": "infra",
+  "11": "infra",
+};
+
+/** 1 つの種類だけに配るスクリプト（core のパス → 種類）。段階 11 の単価の取得は infra だけ（L359） */
+export const SCRIPT_TYPES: Readonly<Record<string, RepoType>> = {
+  "scripts/aws-price.mjs": "infra",
 };
 
 /** 段階に依らず全種類に配る skill と subagent（L90） */
@@ -133,6 +140,7 @@ export function agentSkills(text: string): string[] {
  * - テンプレート: templates/common/ は全種類、templates/<種類>/ はその種類
  * - 輸入物（L175）: vendored/common/skills/ は全種類、vendored/<種類>/skills/ はその種類。
  *   vendored/ のほかのファイル（輸入の記録 vendored.lock など）は配らない（L176）
+ * - 段階のスクリプト: SCRIPT_TYPES の種類（例: 単価の取得 aws-price.mjs は infra）
  * - それ以外（rule、gate-checker、工程定義書、run-stage.sh）は全種類
  * 輸入物の skill 名が claude/skills/ の skill 名と重なれば誤り（L175）。
  * read は ref の時点のファイルの内容を返す（無ければ undefined）。
@@ -219,7 +227,8 @@ export function classifySources(
     } else if (template) {
       const dir = template[1] ?? "";
       types = dir === "common" ? ALL_TYPES : isRepoType(dir) ? new Set([dir]) : NO_TYPES;
-    } else types = ALL_TYPES;
+    } else if (SCRIPT_TYPES[source]) types = new Set([SCRIPT_TYPES[source]]);
+    else types = ALL_TYPES;
     result.set(source, types);
   }
   return result;

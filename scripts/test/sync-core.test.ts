@@ -273,7 +273,8 @@ function fakeCore(): string {
     "claude/skills/ccsdd-pipeline/SKILL.md": skill("ccsdd-pipeline", "8"),
     "claude/skills/ccsdd-alert-test/SKILL.md": skill("ccsdd-alert-test", "9"),
     "claude/skills/ccsdd-test-result/SKILL.md": skill("ccsdd-test-result", "10"),
-    "claude/skills/ccsdd-later/SKILL.md": skill("ccsdd-later", "11"),
+    "claude/skills/ccsdd-security-cost/SKILL.md": skill("ccsdd-security-cost", "11"),
+    "claude/skills/ccsdd-later/SKILL.md": skill("ccsdd-later", "12"),
     "claude/agents/reviewer.md": agent("reviewer", []),
     "claude/agents/planner.md": agent("planner", ["ccsdd-planning"]),
     "claude/agents/ux-designer.md": agent("ux-designer", ["ccsdd-ux-design"]),
@@ -320,6 +321,8 @@ function fakeCore(): string {
     "docs/explanation/decisions-local.md": "decisions\n",
     "docs/explanation/overview.md": "overview\n",
     "scripts/run-stage.sh": "#!/usr/bin/env bash\n",
+    // 1 つの種類だけに配るスクリプト（段階 11 の単価の取得は infra だけ。L359）
+    "scripts/aws-price.mjs": "// price\n",
     "scripts/sync-core.ts": "// sync\n",
     // 輸入物（L175）: 置き場のディレクトリ名で種類を決め、輸入の記録は配らない（L176）
     "vendored/vendored.lock": "{}\n",
@@ -414,12 +417,14 @@ const BY_TYPE: Record<RepoType, string[]> = {
     ".claude/skills/ccsdd-issues/SKILL.md",
   ],
   infra: [
+    ".ccsdd/scripts/aws-price.mjs",
     ".ccsdd/templates/infra/07-nfr/requirements.md",
     ".claude/agents/infra-designer.md",
     ".claude/skills/ccsdd-alert-test/SKILL.md",
     ".claude/skills/ccsdd-inputs/SKILL.md",
     ".claude/skills/ccsdd-nfr/SKILL.md",
     ".claude/skills/ccsdd-pipeline/SKILL.md",
+    ".claude/skills/ccsdd-security-cost/SKILL.md",
     ".claude/skills/ccsdd-test-result/SKILL.md",
   ],
 };
@@ -453,7 +458,7 @@ describe("種類ごとの配布物（偽の core）", () => {
     },
   );
 
-  it("段階 7〜10 の skill は infra だけに配り、種類の決まっていない段階（11 以降）だけの skill はどの種類にも配らない", () => {
+  it("段階 7〜11 の skill と単価の取得のスクリプトは infra だけに配り、種類の決まっていない段階（12 以降）だけの skill はどの種類にも配らない", () => {
     const core = fakeCore();
     for (const type of TYPES) {
       const sources = listSources(core, "HEAD", type).map((s) => s.source);
@@ -461,6 +466,8 @@ describe("種類ごとの配布物（偽の core）", () => {
       expect(sources.some((s) => s.includes("ccsdd-pipeline"))).toBe(type === "infra");
       expect(sources.some((s) => s.includes("ccsdd-alert-test"))).toBe(type === "infra");
       expect(sources.some((s) => s.includes("ccsdd-test-result"))).toBe(type === "infra");
+      expect(sources.some((s) => s.includes("ccsdd-security-cost"))).toBe(type === "infra");
+      expect(sources.includes("scripts/aws-price.mjs")).toBe(type === "infra");
       expect(sources.some((s) => s.includes("ccsdd-later"))).toBe(false);
     }
   });

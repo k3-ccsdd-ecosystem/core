@@ -271,6 +271,25 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
 - `gateOnly` の表の規則の `patterns` に合わない値も、`allowedValues` と同じく `table.cell.gate`（エラー）にする。判定でだけ求める形（例: 上限に「未決定」が無い）を、`--subitem` で受け付ける形と分けて表すため
 - `gateOnly` の表の規則の `lookup` は、引けない値を報告しない（判定でない規則が報告する）。`inputs` の照合だけを行う
 
+### 段階 11 で足したキー
+
+[gates.md](../process/gates.md) の「段階 11 の完了条件」を、宣言で表すためのキー。
+
+| キー | 内容 |
+|---|---|
+| `tables[].inBlock` | 列 `columns` の値（前後の `` ` `` を外したもの）が、同じ文書の節 `section` のコードブロックの中にあること。無ければ `table.block.missing`（エラー。例: 要素の名前がデータフロー図にある） |
+| `tables[].memberOf` | 列 `column` の値が、`from` のどれかの表（`file` を省くと同じ文書）の列の値にあること。無ければ `table.cell.unknown`（エラー。例: 送り手が「要素」にある） |
+| `tables[].uniqueRows` | 列 `columns` の値の組が表の中で重ならないこと。重なれば `table.row.duplicate`（エラー） |
+| `tables[].expectedRows` | `from` の表の各行の列 `column` の値と、その行の列 `by` の値ごとの `values` の各値の組が、この表の列 `columns` の行にあること。無ければ `table.row.missing`（エラー。例: 要素の種類ごとに検討する STRIDE の種類） |
+| `tables[].refRows` | 列 `column` の `idKind` の ID ごとに、別の表の列 `key` でその ID の行を引き、`same`（この表の列 → 引いた行の列）の値が同じこと。違えば `table.cell.mismatch`（エラー）。引けない ID は飛ばす |
+| `tables[].lookup.after` | 引いた行の列 `column` の日時（`YYYY-MM-DD HH:MM`）が、同じ文書の節 `section` の表の列 `of` の日時のどれよりも後であること。違えば `table.cell.order`（エラー。例: 再試験の実行が対策の適用の後） |
+| `tables[].rowValues[].sameAs` | 行の値が、別ファイルの表のセルの値と同じこと。違えば `table.cell.mismatch`（エラー）。セルが無ければ、元の文書の検査が報告する |
+| `coverage[].inColumn`（配列） | `referencedIn` の参照を、配列のどれかの列のセルに限る |
+| `countermeasures` | 対策の案の選択と置き場。`choice`（小項目 11-4）は、判断が `chosen` の行の案が案の表の同じ脅威にあり（`choice.missing`）、置き場が `unselectable` でない（`choice.unselectable`）こと。`report`（11-8）は、選んだ案の置き場が `exempt` でない行の `links` の列が正規表現に合う（`choice.link`）こと。`modules`（判定でだけ）は、選んだ案と `places` の置き場のディレクトリがあり（`module.missing`）、`unlisted` の直下のディレクトリがそのどれかで（`module.unlisted`）、`resource.in` の置き場に `resource.type` のリソースがある（`module.resource`）こと。どれもエラー |
+| `ignoreFile` | 脆弱性スキャンの除外のファイル（`.trivyignore.yaml`）。YAML として読め、種類が `misconfigurations` か `vulnerabilities` で、各項目に `id` があり、`expired_at` が引用符なし（`ignore.format`）、`statement` が `idKind` の ID で始まり（`ignore.statement`）、その ID の判断が `allowed` のどれかで（`ignore.decision`）、`expired_at` が `expiry` のセルと同じ（`ignore.expiry`）こと。どれもエラー。ファイルが無ければ検査しない（`skip`） |
+
+- `countermeasures` の検査の ID は `countermeasures:choice`、`countermeasures:report`、`countermeasures:modules`、`ignoreFile` の検査の ID は `ignore:<id>`。`--subitem` では、その小項目の検査だけを行う（`countermeasures:modules` は行わない）
+
 ### 規則を変えるとき
 
 1. [gates.md](../process/gates.md) の完了条件を、設計 PR で直す

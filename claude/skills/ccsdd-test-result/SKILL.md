@@ -1,18 +1,18 @@
 ---
 name: ccsdd-test-result
-description: 段階 10 の中項目「実施」と「確認」を行う。小項目 10-4 外部結合試験の実施、10-5 負荷試験の実施（SLI で計測）、10-6 不具合の起票と再試験。所有者が起動して承認した試験の workflow（system-test.yml）の実行の結果の行を gh の読み取りで確かめて結果と実行の履歴に記録し、不合格か未計測のシナリオを不具合の一覧に書き、所有者が渡した原因ごとに fe・be への依頼の Issue を作るか infra の Issue を再び開く。試験の結果の記録、不具合の起票・状態の更新を頼まれたときに使う。
-argument-hint: "10-4 | 10-5 | 10-6 [原因（YYYY-MM-DD、決めた人: <GitHub アカウント>）: TST-<n> = <fe | be | infra #<Issue 番号> | シナリオ>、…]"
+description: 段階 10 の中項目「実施」と「確認」と、段階 11 の再試験を行う。小項目 10-4 外部結合試験の実施、10-5 負荷試験の実施（SLI で計測）、10-6 不具合の起票と再試験、11-7 対策適用後の再試験（対策の apply とデプロイの後の実行の結果と不具合を docs/11-security-cost/retest.md に記録）。所有者が起動して承認した試験の workflow（system-test.yml）の実行の結果の行を gh の読み取りで確かめて結果と実行の履歴に記録し、不合格か未計測のシナリオを不具合の一覧に書き、所有者が渡した原因ごとに fe・be への依頼の Issue を作るか infra の Issue を再び開く。試験の結果の記録、不具合の起票・状態の更新を頼まれたときに使う。
+argument-hint: "10-4 | 10-5 | 10-6 | 11-7 [原因（YYYY-MM-DD、決めた人: <GitHub アカウント>）: TST-<n> = <fe | be | infra #<Issue 番号> | シナリオ>、…]"
 metadata:
-  ccsdd-stage: "10"
-  ccsdd-subitems: "10-4 10-5 10-6"
+  ccsdd-stage: "10 11"
+  ccsdd-subitems: "10-4 10-5 10-6 11-7"
 ---
 
-# 実環境試験の結果と不具合（小項目 10-4、10-5、10-6）
+# 実環境試験の結果と不具合（小項目 10-4、10-5、10-6、11-7）
 
 ## 入力
 
-- 引数: `$ARGUMENTS`。最初の語は小項目 ID（`10-4`、`10-5`、`10-6`）。10-6 では残りが原因（`stage-10.md` の「不具合の依頼と再試験」の引数の形）。日付か決めた人が違う原因は、まとまりを ` / ` でつなぐ
-- 対応表と書く範囲: `.ccsdd/docs/reference/process/stages/stage-10.md`（特に「書く範囲」の 10-4〜10-6 と、「試験の実行」「SLI の実測」「不具合の依頼と再試験」）。完了条件: `.ccsdd/docs/reference/process/gates.md` の「段階 10 の完了条件」
+- 引数: `$ARGUMENTS`。最初の語は小項目 ID（`10-4`、`10-5`、`10-6`、`11-7`）。10-6 と 11-7 では残りが原因（`stage-10.md` の「不具合の依頼と再試験」の引数の形。11-7 も同じ形）。日付か決めた人が違う原因は、まとまりを ` / ` でつなぐ
+- 対応表と書く範囲: `.ccsdd/docs/reference/process/stages/stage-10.md`（特に「書く範囲」の 10-4〜10-6 と、「試験の実行」「SLI の実測」「不具合の依頼と再試験」）。11-7 は `.ccsdd/docs/reference/process/stages/stage-11.md`（「11-7 再試験結果」と「再試験」）。完了条件: `.ccsdd/docs/reference/process/gates.md` の「段階 10 の完了条件」（11-7 は「段階 11 の完了条件」）
 - 同じリポジトリの入力: `docs/10-system-test/inputs.md`（10-1）、`docs/10-system-test/integration.md`（10-2）、`docs/10-system-test/load.md`（10-3）、既にある結果と不具合の一覧
 - 結果の行の項目の正: actions の README の「段階 10 の試験の部品」（`k6-run` と `newrelic-nrql` の結果の行）。要点は `stage-10.md` の「試験の実行」の表
 - テンプレート → 出力
@@ -22,6 +22,7 @@ metadata:
 | 10-4 | `.ccsdd/templates/infra/10-system-test/integration-results.md` | `docs/10-system-test/integration-results.md` |
 | 10-5 | `.ccsdd/templates/infra/10-system-test/load-results.md` | `docs/10-system-test/load-results.md` |
 | 10-6 | `.ccsdd/templates/infra/10-system-test/defects.md` | `docs/10-system-test/defects.md` と、fe・be への依頼の Issue、再び開いた infra の Issue |
+| 11-7 | `.ccsdd/templates/infra/11-security-cost/retest.md` | `docs/11-security-cost/retest.md` と、fe・be への依頼の Issue、再び開いた 11-5 の Issue |
 
 - 守る規約: `.claude/rules/`（特に security.md、commands.md、documents.md、git-issue-pr.md）
 
@@ -43,7 +44,7 @@ metadata:
 
 成果物が既にあっても、現在のインプットから作り直して上書きする（`.claude/rules/documents.md` の「作り直し」）。ただし「実行の履歴」の既にある行は消さず、読んだ実行の行を足すだけにする。不具合の一覧の既にある行の「原因」「Issue」は、そのシナリオの行が残る限り引き継ぐ。
 
-1. 作業ブランチ `stage-10` を用意し、段階の開始を確かめる（`git-issue-pr.md` の「段階 3〜10 の作業ブランチ」。段階 10 はリモートの main をマージコミットで取り込み、作業ブランチに `docs/10-system-test/inputs.md` があること）。取り込みが競合したら、直さずに作業をやめ、競合したファイルを報告する
+1. 作業ブランチ `stage-10` を用意し、段階の開始を確かめる（`git-issue-pr.md` の「段階 3〜11 の作業ブランチ」。段階 10 はリモートの main をマージコミットで取り込み、作業ブランチに `docs/10-system-test/inputs.md` があること）。取り込みが競合したら、直さずに作業をやめ、競合したファイルを報告する
 2. 小項目ごとに書く
    - 10-4
      - 「実行と結果の行の読み方」で、`test` が `integration` の最新の実行を読む。実行が無ければ、「実行」の 4 つを「—」、全シナリオを「未実施」にし、所有者が起動する実行を報告する
@@ -65,13 +66,26 @@ metadata:
      - Issue: fe・be は依頼の Issue の URL、infra は再び開いた Issue の URL、シナリオと未決定は「—」
      - 状態: 原因が未決定なら「未決定」。そのシナリオの最新の結果が「合格」で、Issue が閉じている（`gh issue view <番号> --repo <組織>/<リポジトリ> --json number,title,state,url`。シナリオは Issue なし）ときだけ「解消」。ほかは「依頼中」
      - 前の不具合の行のうち、最新の結果が合格になったシナリオの行は消さず、上の決まりで状態を更新する
-3. 「セルフレビューの観点」で見直し、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage 10 --subitem <小項目 ID>` の終了コード 0 を確かめる。不合格なら指摘を直して再実行する（全試験の合格、全不具合の解消、試験の版の一致は判定（10-7）でだけ検査する）
-4. `git status --porcelain -- <出力のパス>` が空なら、コミットせずに 5 へ進む（「変更なし」）。差分があれば、出力のパスだけを `git add` し、`docs: <小項目 ID> <成果物名>` でコミットして、`git push -u origin stage-10` を実行する
-5. 報告する: 作った・直したファイル、シナリオごとの結果、読まなかった実行と理由、10-1 の固定先と違う版の実行、「未実施」のシナリオと所有者が起動する実行（`.ccsdd/docs/how-to/stages/stage-10.md` の「試験の起動と承認」）、作った依頼の Issue と再び開いた Issue、原因が未決定の行と原因を渡す起動の形、gate-checker の結果。次に行うこと（10-4・10-5 の後は、不合格か未計測があれば 10-6、無ければ 10-7。10-6 の後は「不具合の取り込み」の順）
+   - 11-7: 下の「11-7 再試験結果」
+3. 「セルフレビューの観点」で見直し、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage <段階番号> --subitem <小項目 ID>` の終了コード 0 を確かめる。不合格なら指摘を直して再実行する（全試験の合格、全不具合の解消、試験の版の一致は判定（10-7・11-9）でだけ検査する）
+4. `git status --porcelain -- <出力のパス>` が空なら、コミットせずに 5 へ進む（「変更なし」）。差分があれば、出力のパスだけを `git add` し、`docs: <小項目 ID> <成果物名>` でコミットして、`git push -u origin stage-<段階番号>` を実行する
+5. 報告する: 作った・直したファイル、シナリオごとの結果、読まなかった実行と理由、10-1 の固定先と違う版の実行、「未実施」のシナリオと所有者が起動する実行（`.ccsdd/docs/how-to/stages/stage-10.md` の「試験の起動と承認」）、作った依頼の Issue と再び開いた Issue、原因が未決定の行と原因を渡す起動の形、gate-checker の結果。次に行うこと（10-4・10-5 の後は、不合格か未計測があれば 10-6、無ければ 10-7。10-6 の後は「不具合の取り込み」の順。11-7 の後は、不具合があれば原因を渡して 11-7 を起動し直し、無ければ 11-8）
+
+## 11-7 再試験結果
+
+段階 10 の試験の workflow とシナリオ（`TST`）をそのまま使い、対策の適用の後の実行だけを読む（`stage-11.md` の「再試験」）。段階 10 の成果物（`docs/10-system-test/`）は変えない。
+
+1. 作業ブランチ `stage-11` を用意し、段階の開始を確かめる（`git-issue-pr.md` の「段階 3〜11 の作業ブランチ」。リモートの main をマージコミットで取り込み、`gates/gate-10.md` の判定が Go か条件付き Go）
+2. 対策の適用: `gh run list --workflow apply.yml --branch main --limit 20 --json databaseId,headSha,conclusion,createdAt,url` で、11-6 の最後の実装の PR のマージの後の成功した apply の実行を探す（`gh pr list --state merged --base main --search "THR-" --json number,mergedAt,mergeCommit` でマージを確かめる）。依頼の取り込みでデプロイし直したなら、`gh run list --workflow deploy.yml --branch main` の同じ形でその実行も探す。行ごとに種類（apply / デプロイ）、実行の URL、`headSha`、`createdAt`（`YYYY-MM-DD HH:MM`（UTC））。apply の実行が無ければ、表に行を置かずに止まり、所有者が apply を承認することを報告する
+3. 結果: 「実行と結果の行の読み方」で、「対策の適用」の最後の日時より後に始まった実行だけを読む。10-2 と 10-3 のすべての `TST` を 1 行ずつ（シナリオ、試験（外部結合 / 負荷）、結果、実行の URL）。値の対応は 10-4・10-5 と同じ（合格 / 不合格 / 未計測。実行が無ければ「未実施」で実行の URL は「—」）
+4. 実行の履歴: まだ行の無い、読んだ実行ごとに 1 行（実行の URL、シナリオ（外部結合の実行はその実行の全 `TST` を「、」で並べる）、日時、fe、be、結果）。既にある行は消さない
+5. 不具合: 10-6 と同じ（原因、依頼、Issue、状態の決め方）。原因が infra なら、渡された番号の 11-5 のモジュールの Issue を `gh issue reopen <番号> --comment "対策の適用後の再試験の不具合: TST-<n> <実行の URL>"` で再び開く。依頼の Issue の本文は `.ccsdd/runs/issue-body-request-11-7-TST-<n>.md`。無ければ、表を消して「なし（<理由>）」と書く
+6. 手順（共通）の 3〜5 を、段階番号 11 で行う。報告に、未実施のシナリオと、所有者が起動する実行（`.ccsdd/docs/how-to/stages/stage-10.md` の「試験の起動と承認」と同じ。11-7 の再試験も同じ workflow）を書く
 
 ## セルフレビューの観点
 
 - 共通: 人が読める体裁、テンプレートの節と表がそろっている、記入欄が残っていない、「参照元」のパスが存在する
 - 10-4・10-5: 10-2・10-3 の全 `TST` に結果の行がある。実行の URL・コミット・値が `gh run view` の結果の行と同じ。「実行の履歴」の前の行が消えていない。10-5 の各行の実行の URL が実行の履歴にある。k6 の計測値で合否を決めていない
 - 10-6: 不合格と未計測の全 `TST` に行がある。原因が渡されたとおりで、推測していない。原因ごとの Issue の形（fe・be・infra は URL、シナリオと未決定は「—」）。「解消」は Issue が閉じ、最新の結果が合格の行だけ
+- 11-7: 「対策の適用」に apply の行がある。結果の各実行が「対策の適用」の最後の日時より後で、実行の履歴にある。10-2・10-3 の全 `TST` に行がある。`docs/10-system-test/` を変えていない
 - 成果物・Issue・報告に、稼働環境の URL、New Relic のアカウント ID と画面の URL、問い合わせの本文、試験のデータの値が無い

@@ -41,7 +41,7 @@ metadata:
 
 成果物が既にあっても、現在のインプットから作り直して上書きする（`.claude/rules/documents.md` の「作り直し」）。
 
-1. 作業ブランチ `stage-8` を用意し、段階の開始を確かめる（`git-issue-pr.md` の「段階 3〜10 の作業ブランチ」。段階 8 は GATE-7 が main にあること）
+1. 作業ブランチ `stage-8` を用意し、段階の開始を確かめる（`git-issue-pr.md` の「段階 3〜11 の作業ブランチ」。段階 8 は GATE-7 が main にあること）
 2. 7-2 の入力記録の fe・be・spec のコミットが手元に無ければ、`git fetch https://github.com/<リポジトリ>.git <コミット>` で取得する
 3. 小項目ごとに書く
    - 8-1
