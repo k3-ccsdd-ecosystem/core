@@ -62,6 +62,8 @@ export function evaluateScopes(
     const t = section
       ? parseTables(src.doc, section).find((tb) => columns.every((c) => tb.header.includes(c)))
       : undefined;
+    // 表を置かない節（例: 「該当なし」「なし（理由）」）は空の集合（節の欠落は集合を決められない）
+    if (!t && section && rule.emptyWithoutTable) return value;
     if (!t) {
       value.problems.push(
         `${src.label} の節「${rule.section}」に列 ${columns.join(" / ")} の表がありません`,

@@ -256,6 +256,21 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
 
 - `previous` は前の段階の検査をすべて動かすため、`--subitem` では行わない
 
+### 段階 10 で足したキー
+
+[gates.md](../process/gates.md) の「段階 10 の完了条件」を、宣言で表すためのキー。
+
+| キー | 内容 |
+|---|---|
+| `tables[].noneKinds` | `none` の語で始めた節の本文に、これらの種類の ID が 1 つ以上あること。無ければ `table.none.kind`（エラー）。`none` と合わせて使う（例: 連携先の「なし（理由）」の根拠の `CST`） |
+| `tables[].lookup` | 列 `column` の値（前後の `` ` `` を外したもの。`skip` の値の行を除く）が、同じ文書の節 `section` の表の列 `key` にあること。無ければ `table.lookup.missing`（エラー）。`inputs`（引いた行の列 → 入力記録の「入力」）があれば、引いた行のその列の値が入力記録の行のコミットと同じこと。違えば `table.cell.input`（エラー） |
+| `artifacts[].companions` | 成果物と一緒に要るファイル（`path`）。`section` と `column` があれば、`path` の `{id}` を、その節の表の列の各値に置き換えたパスのそれぞれ。無ければ `file.companion.missing`（エラー。例: 負荷試験のシナリオごとのスクリプト） |
+| `scopes[].emptyWithoutTable` | 表から作る集合で、節に列のそろった表が無ければ（「該当なし」「なし（理由）」など）空の集合にする。文書か節が無いときは集合を決められない（`childrenOf` とは合わせられない） |
+| `coverage[].inRow` | `referencedIn` の参照を、表の列 `column` の値（前後の `` ` `` を外したもの）が `equals` の行に限る（例: 解消した不具合のシナリオに、結果が合格の行がある） |
+
+- `gateOnly` の表の規則の `patterns` に合わない値も、`allowedValues` と同じく `table.cell.gate`（エラー）にする。判定でだけ求める形（例: 上限に「未決定」が無い）を、`--subitem` で受け付ける形と分けて表すため
+- `gateOnly` の表の規則の `lookup` は、引けない値を報告しない（判定でない規則が報告する）。`inputs` の照合だけを行う
+
 ### 規則を変えるとき
 
 1. [gates.md](../process/gates.md) の完了条件を、設計 PR で直す

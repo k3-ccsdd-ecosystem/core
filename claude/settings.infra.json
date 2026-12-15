@@ -162,6 +162,8 @@
       "Bash(gh api --input*)",
       "Bash(gh api * --input*)",
       "Bash(aws *)",
+      "Bash(k6)",
+      "Bash(k6 *)",
       "Bash(gh repo delete *)",
       "Bash(gh release delete *)",
       "Bash(gh secret delete *)",

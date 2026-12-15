@@ -31,7 +31,7 @@ metadata:
 
 成果物が既にあっても、現在のインプットから作り直して上書きする（`.claude/rules/documents.md` の「作り直し」）。
 
-1. 作業ブランチを用意し、段階の開始を確かめる（`git-issue-pr.md` の「段階 3〜9 の作業ブランチ」）
+1. 作業ブランチを用意し、段階の開始を確かめる（`git-issue-pr.md` の「段階 3〜10 の作業ブランチ」）
 2. `gh issue list --label stage-6 --state open --json number,title` で開いている Issue を確かめ、あれば報告に書く（接続の済んでいない画面の E2E は不合格になる）
 3. MVP の受け入れ条件の `.feature` を、段階 3 の入力記録の固定先から `git show <コミット>:docs/02-ux/stories/US-<n>.feature` で読む。`.feature` を変えず、作業ツリーにコピーしない
 4. ステップの定義を、構成規約の置き場と書き方で書く。Given・When・Then の文のとおりに画面を操作し、Then を確かめる。受け入れ条件に無い操作と確認を足さない

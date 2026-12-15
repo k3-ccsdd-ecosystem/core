@@ -35,7 +35,7 @@ import { commitAll, gitIn, gitInit } from "./remotes.ts";
 
 afterEach(cleanup);
 
-const stages = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const stages = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const rulesOf = (stage: number) => loadRules(RULES_DIR, stage).rules;
 /** Markdown の成果物、入力記録、判定記録 */
 const artifactRules = (stage: number): ArtifactRule[] => {

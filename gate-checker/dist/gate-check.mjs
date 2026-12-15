@@ -7690,7 +7690,20 @@ function checkTableIn(doc, file, t, section, ctx) {
   if (!table) {
     if (t.gateOnly) return findings;
     const first = firstContentLine(doc, section)?.replace(/^[-*]\s+/, "");
-    if (t.none && first !== void 0 && t.none.some((w) => first.startsWith(w))) return findings;
+    if (t.none && first !== void 0 && t.none.some((w) => first.startsWith(w))) {
+      if (t.noneKinds && ctx.ids) {
+        const body = doc.lines.slice(section.startLine - 1, section.endLine);
+        const found = ctx.ids.tokens(file, body).some((tk) => tk.kind !== null && (t.noneKinds ?? []).includes(tk.kind));
+        if (!found) {
+          err(
+            "table.none.kind",
+            `節「${name}」の本文に ${t.noneKinds.join(" / ")} の ID がありません（表を置かないときは理由に書く）`,
+            section.heading.line
+          );
+        }
+      }
+      return findings;
+    }
     const pending = first === void 0 ? void 0 : t.pending?.find((w) => first.startsWith(w));
     if (pending !== void 0) {
       if (ctx.gate) {
@@ -7762,6 +7775,14 @@ function checkTableIn(doc, file, t, section, ctx) {
     for (const row of table.rows) {
       const v = row.cells[i] ?? "";
       if (v === "" || patterns.some((p) => new RegExp(p, "u").test(v))) continue;
+      if (t.gateOnly) {
+        err(
+          "table.cell.gate",
+          `節「${name}」の表の列「${column}」が「${v}」です（判定には形式 ${patterns.join(" / ")} が必要）`,
+          row.line
+        );
+        continue;
+      }
       err(
         "table.cell.invalid",
         `節「${name}」の表の列「${column}」の値「${v}」が形式 ${patterns.join(" / ")} のどれにも合いません`,
@@ -7934,6 +7955,9 @@ function checkTableIn(doc, file, t, section, ctx) {
       }
     }
   }
+  if (t.lookup) {
+    findings.push(...checkLookup(doc, file, name, table, t.lookup, ctx, t.gateOnly === true));
+  }
   if (t.dirs) {
     const { column, parent } = t.dirs;
     const i = col(column);
@@ -7968,6 +7992,47 @@ function checkTableIn(doc, file, t, section, ctx) {
       for (const d of t.dirs.unlisted === false ? [] : listDirectories(root, parent)) {
         if (listed.has(`${parent}/${d}`)) continue;
         err("table.dir.unlisted", `${parent}/${d}/ が、${where}にありません`, table.line);
+      }
+    }
+  }
+  return findings;
+}
+function checkLookup(doc, file, name, table, l, ctx, gateOnly) {
+  const findings = [];
+  const err = (code, message, line) => findings.push({ code, severity: "error", message, file, line });
+  const ci = table.header.indexOf(l.column);
+  if (ci < 0) {
+    err("table.column.missing", `節「${name}」の表に列「${l.column}」がありません`, table.line);
+    return findings;
+  }
+  const target = findSection(doc, l.section);
+  const other = target ? parseTables(doc, target).find((tb) => tb.header.includes(l.key)) : void 0;
+  if (!other) return findings;
+  const ki = other.header.indexOf(l.key);
+  for (const row of table.rows) {
+    const v = unquoteCell(row.cells[ci] ?? "");
+    if (v === "" || hasPlaceholder(v) || (l.skip ?? []).includes(v)) continue;
+    const hit = other.rows.find((r) => unquoteCell(r.cells[ki] ?? "") === v);
+    if (!hit) {
+      if (gateOnly) continue;
+      err(
+        "table.lookup.missing",
+        `節「${name}」の表の列「${l.column}」の「${v}」が、節「${l.section}」の表の列「${l.key}」にありません`,
+        row.line
+      );
+      continue;
+    }
+    for (const [column, input] of Object.entries(l.inputs ?? {})) {
+      const oi = other.header.indexOf(column);
+      const pinned = ctx.inputCommits?.get(input);
+      if (oi < 0 || pinned === void 0) continue;
+      const got = unquoteCell(hit.cells[oi] ?? "");
+      if (got !== pinned) {
+        err(
+          "table.cell.input",
+          `節「${name}」の表の「${v}」の行の、節「${l.section}」の列「${column}」の値「${got}」が、入力記録の「${input}」のコミット ${pinned} と違います`,
+          row.line
+        );
       }
     }
   }
@@ -8051,6 +8116,23 @@ function checkHeadings(doc, file, h) {
     }
   ];
 }
+function checkCompanion(root, doc, file, c) {
+  let paths = [c.path];
+  if (c.column !== void 0) {
+    const section = findSection(doc, c.section ?? "");
+    const column = c.column;
+    const table = section ? parseTables(doc, section).find((t) => t.header.includes(column)) : void 0;
+    if (!table) return [];
+    const ci = table.header.indexOf(column);
+    paths = table.rows.map((r) => unquoteCell(r.cells[ci] ?? "")).filter((v) => v !== "" && !hasPlaceholder(v)).map((v) => c.path.replaceAll("{id}", v));
+  }
+  return [...new Set(paths)].filter((p) => !exists(root, posix.normalize(p))).map((p) => ({
+    code: "file.companion.missing",
+    severity: "error",
+    message: `${p} がありません`,
+    file
+  }));
+}
 var looksLikePath = (p) => p !== "" && !/\s/.test(p) && !/^[a-z][a-z0-9+.-]*:/i.test(p) && (p.includes("/") || /\.(md|feature|json|ya?ml)$/.test(p));
 function sourcePaths(doc, file, sectionName) {
   const section = findSection(doc, sectionName);
@@ -8114,6 +8196,7 @@ function checkFile(root, file, rule, ctx) {
   for (const f of rule.fields ?? []) findings.push(...checkField(doc, file, f, ctx));
   for (const b of rule.blocks ?? []) findings.push(...checkBlock(doc, file, b));
   for (const h of rule.headings ?? []) findings.push(...checkHeadings(doc, file, h));
+  for (const c of rule.companions ?? []) findings.push(...checkCompanion(root, doc, file, c));
   if (rule.sourceSection) {
     for (const p of sourcePaths(doc, file, rule.sourceSection)) {
       if (!pathResolves(root, p.path)) {
@@ -18640,6 +18723,7 @@ function evaluateScopes(scopes, lookup, ids, definedIds) {
       (c) => c !== void 0
     );
     const t = section ? parseTables(src.doc, section).find((tb) => columns.every((c) => tb.header.includes(c))) : void 0;
+    if (!t && section && rule.emptyWithoutTable) return value;
     if (!t) {
       value.problems.push(
         `${src.label} の節「${rule.section}」に列 ${columns.join(" / ")} の表がありません`
@@ -18697,7 +18781,21 @@ function validateStageKeys(rules, problems) {
       problems.push(`成果物 ${a.id} に path か files のどちらか一方が必要です`);
     }
     for (const t of a.tables ?? []) {
-      kinds.push(...Object.values(t.kinds ?? {}).flat());
+      kinds.push(...Object.values(t.kinds ?? {}).flat(), ...t.noneKinds ?? []);
+      if (t.noneKinds !== void 0 && !(t.none?.length ?? 0)) {
+        problems.push(`成果物 ${a.id} の節 ${t.section} の noneKinds には none が必要です`);
+      }
+      if (t.lookup !== void 0) {
+        const l = t.lookup;
+        if (![l.column, l.section, l.key].every((v) => typeof v === "string" && v !== "")) {
+          problems.push(
+            `成果物 ${a.id} の節 ${t.section} の lookup に column、section、key が必要です`
+          );
+        }
+        if (Object.keys(l.inputs ?? {}).length > 0 && !(rules.inputs?.length ?? 0)) {
+          problems.push("tables[].lookup.inputs を使うとき、inputs[] が必要です");
+        }
+      }
       const regexes = [
         ...Object.values(t.kindsOrPatterns ?? {}).flat().map((p) => ["kindsOrPatterns", p]),
         ...Object.values(t.patterns ?? {}).flat().map((p) => ["patterns", p]),
@@ -18726,6 +18824,20 @@ function validateStageKeys(rules, problems) {
       if (!isRegExp(h.pattern)) {
         problems.push(
           `成果物 ${a.id} の headings[].pattern が正規表現として読めません: ${h.pattern}`
+        );
+      }
+    }
+    for (const c of a.companions ?? []) {
+      const perRow = c.column !== void 0 || c.section !== void 0;
+      if (typeof c.path !== "string" || c.path === "") {
+        problems.push(`成果物 ${a.id} の companions[] に path が必要です`);
+      } else if (perRow && (!c.section || !c.column || !c.path.includes("{id}"))) {
+        problems.push(
+          `成果物 ${a.id} の companions[] で行ごとに置くときは section、column と path の {id} が必要です`
+        );
+      } else if (!perRow && c.path.includes("{id}")) {
+        problems.push(
+          `成果物 ${a.id} の companions[] の path の {id} には section と column が必要です`
         );
       }
     }
@@ -18759,6 +18871,9 @@ function validateStageKeys(rules, problems) {
     if (refScope !== void 0 && !(refScope in scopes)) {
       problems.push(`範囲 ${name} が参照する範囲 ${refScope} が scopes にありません`);
     }
+    if (s.emptyWithoutTable !== void 0 && s.childrenOf !== void 0) {
+      problems.push(`範囲 ${name} の emptyWithoutTable は childrenOf と併せて使えません`);
+    }
     if (s.childrenOf === void 0 && (!s.file || !s.section || !s.column)) {
       problems.push(`範囲 ${name} に file、section、column（または childrenOf）が必要です`);
     }
@@ -18769,6 +18884,9 @@ function validateStageKeys(rules, problems) {
     }
     if (c.definedIn !== void 0 && !c.referencedIn?.length) {
       problems.push(`対応の検査 ${c.id} の definedIn には referencedIn が必要です`);
+    }
+    if (c.inRow !== void 0 && (typeof c.inRow.column !== "string" || typeof c.inRow.equals !== "string" || !c.referencedIn?.length)) {
+      problems.push(`対応の検査 ${c.id} の inRow には column、equals と referencedIn が必要です`);
     }
   }
   const usesInput = (rules.artifacts ?? []).some(
@@ -18989,7 +19107,20 @@ function idChecks(root, p, scopes, gate) {
       const h = scan.docs.get(t.file)?.headings.find((x) => x.line === t.line);
       return h !== void 0 && headingRe.exec(h.text)?.[1] === t.id;
     };
-    const where = (files) => `${files.join(", ")}${c.inSection ? ` の節「${c.inSection}」` : ""}${c.inColumn ? ` の列「${c.inColumn}」` : ""}${c.inBlock ? " のコードブロック" : ""}${c.inHeading ? ` の見出し（${c.inHeading}）` : ""}`;
+    const inRow = (t) => {
+      if (!c.inRow) return true;
+      const doc = scan.docs.get(t.file);
+      if (!doc) return false;
+      if (!tableCache.has(t.file)) tableCache.set(t.file, parseTables(doc));
+      for (const tb of tableCache.get(t.file) ?? []) {
+        const row = tb.rows.find((r) => r.line === t.line);
+        if (!row) continue;
+        const i = tb.header.indexOf(c.inRow.column);
+        return i >= 0 && unquoteCell(row.cells[i] ?? "") === c.inRow.equals;
+      }
+      return false;
+    };
+    const where = (files) => `${files.join(", ")}${c.inSection ? ` の節「${c.inSection}」` : ""}${c.inColumn ? ` の列「${c.inColumn}」` : ""}${c.inRow ? ` の${c.inRow.column}が「${c.inRow.equals}」の行` : ""}${c.inBlock ? " のコードブロック" : ""}${c.inHeading ? ` の見出し（${c.inHeading}）` : ""}`;
     if (c.definedIn) {
       const { file, section } = c.definedIn;
       const doc = scan.docs.get(file);
@@ -18998,7 +19129,7 @@ function idChecks(root, p, scopes, gate) {
       for (const t of references) {
         if (t.kind !== c.each || seen.has(`${t.file}:${t.id}`)) continue;
         if (!matchesAny(t.file, c.referencedIn ?? []) || !inSection(t) || !inColumn(t)) continue;
-        if (!inBlock(t) || !inHeading(t)) continue;
+        if (!inRow(t) || !inBlock(t) || !inHeading(t)) continue;
         seen.add(`${t.file}:${t.id}`);
         const d = resolver.local.get(t.id);
         if (d && s && d.file === file && d.line >= s.startLine && d.line <= s.endLine) continue;
@@ -19019,7 +19150,7 @@ function idChecks(root, p, scopes, gate) {
       if (scope && !scope.ids.has(d.id)) continue;
       if (c.referencedIn) {
         const referenced = references.some(
-          (t) => t.id === d.id && matchesAny(t.file, c.referencedIn ?? []) && inSection(t) && inColumn(t) && inBlock(t) && inHeading(t)
+          (t) => t.id === d.id && matchesAny(t.file, c.referencedIn ?? []) && inSection(t) && inColumn(t) && inRow(t) && inBlock(t) && inHeading(t)
         );
         if (!referenced) {
           findings.push({
