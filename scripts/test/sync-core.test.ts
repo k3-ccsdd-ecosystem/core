@@ -271,7 +271,8 @@ function fakeCore(): string {
     "claude/skills/ccsdd-integration/SKILL.md": skill("ccsdd-integration", "6"),
     "claude/skills/ccsdd-nfr/SKILL.md": skill("ccsdd-nfr", "7"),
     "claude/skills/ccsdd-pipeline/SKILL.md": skill("ccsdd-pipeline", "8"),
-    "claude/skills/ccsdd-later/SKILL.md": skill("ccsdd-later", "9"),
+    "claude/skills/ccsdd-alert-test/SKILL.md": skill("ccsdd-alert-test", "9"),
+    "claude/skills/ccsdd-later/SKILL.md": skill("ccsdd-later", "10"),
     "claude/agents/reviewer.md": agent("reviewer", []),
     "claude/agents/planner.md": agent("planner", ["ccsdd-planning"]),
     "claude/agents/ux-designer.md": agent("ux-designer", ["ccsdd-ux-design"]),
@@ -414,6 +415,7 @@ const BY_TYPE: Record<RepoType, string[]> = {
   infra: [
     ".ccsdd/templates/infra/07-nfr/requirements.md",
     ".claude/agents/infra-designer.md",
+    ".claude/skills/ccsdd-alert-test/SKILL.md",
     ".claude/skills/ccsdd-inputs/SKILL.md",
     ".claude/skills/ccsdd-nfr/SKILL.md",
     ".claude/skills/ccsdd-pipeline/SKILL.md",
@@ -449,12 +451,13 @@ describe("種類ごとの配布物（偽の core）", () => {
     },
   );
 
-  it("段階 7・8 の skill は infra だけに配り、種類の決まっていない段階（9 以降）だけの skill はどの種類にも配らない", () => {
+  it("段階 7〜9 の skill は infra だけに配り、種類の決まっていない段階（10 以降）だけの skill はどの種類にも配らない", () => {
     const core = fakeCore();
     for (const type of TYPES) {
       const sources = listSources(core, "HEAD", type).map((s) => s.source);
       expect(sources.some((s) => s.includes("ccsdd-nfr"))).toBe(type === "infra");
       expect(sources.some((s) => s.includes("ccsdd-pipeline"))).toBe(type === "infra");
+      expect(sources.some((s) => s.includes("ccsdd-alert-test"))).toBe(type === "infra");
       expect(sources.some((s) => s.includes("ccsdd-later"))).toBe(false);
     }
   });

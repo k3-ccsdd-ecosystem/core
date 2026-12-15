@@ -164,6 +164,14 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
     ["8", "8-7", "ccsdd-infra-design"],
     ["8", "8-8", "ccsdd-pipeline"],
     ["8", "8-9", "ccsdd-gate"],
+    ["9", "9-1", "ccsdd-observability"],
+    ["9", "9-2", "ccsdd-observability"],
+    ["9", "9-3", "ccsdd-observability"],
+    ["9", "9-4", "ccsdd-observability"],
+    ["9", "9-5", "ccsdd-issues"],
+    ["9", "9-6", "ccsdd-implement"],
+    ["9", "9-7", "ccsdd-alert-test"],
+    ["9", "9-8", "ccsdd-gate"],
   ])("段階 %s の小項目 %s は %s で起動する", (stage, subitem, skill) => {
     const r = runStage([stage, subitem]);
     expect(r.status).toBe(0);
@@ -221,7 +229,7 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
     expect(r.out).toContain('claude -p "/ccsdd-gate 1-8 判定: Go"');
   });
 
-  // 機能仕様書の F1-7 の入口の表の 7 行（判定の入口は判定の小項目ごと）
+  // 機能仕様書の F1-7 の入口の表の 8 行（判定の入口は判定の小項目ごと）
   const DIALOG_ENTRIES = [
     ["1", "1-2", "着想を伝える", "ccsdd-planning"],
     ["1", "1-6", "外部条件を伝える", "ccsdd-constraints"],
@@ -237,6 +245,8 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
     ["6", "6-5", "判定を伝える", "ccsdd-gate"],
     ["7", "7-4", "判定を伝える", "ccsdd-gate"],
     ["8", "8-9", "判定を伝える", "ccsdd-gate"],
+    ["9", "9-7", "結果を伝える", "ccsdd-alert-test"],
+    ["9", "9-8", "判定を伝える", "ccsdd-gate"],
   ] as const;
 
   it.each(DIALOG_ENTRIES)(

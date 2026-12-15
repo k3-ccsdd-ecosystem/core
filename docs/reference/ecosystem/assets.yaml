@@ -214,6 +214,7 @@ functions:
       - claude/skills/ccsdd-ui-mock/SKILL.md # 3-3 の「要件を伝える」「デザインを選ぶ」、3-8 の「結果を伝える」
       - claude/skills/ccsdd-nfr/SKILL.md # 7-3 の「要件を伝える」（L280）
       - claude/skills/ccsdd-gate/SKILL.md # 判定の小項目の「判定を伝える」（L194）
+      - claude/skills/ccsdd-alert-test/SKILL.md # 9-7 の「結果を伝える」（不合格のアラートのモジュールの Issue の再オープンの前の 1 回の確認。L338）
       - templates/fe/03-ui/evaluation.md # 結果の渡し方（対話の始め方）
       - templates/fe/03-ui/design.md # 案の見方と選び方（対話の始め方）
       - claude/rules/delegation.md # 人が伝える事項を AI が決めない
@@ -802,3 +803,23 @@ functions:
       - .github/workflows/deploy.yml # job smoke
     actions:
       - smoke/action.yml # 疎通の確認の部品
+  F9-9:
+    core:
+      - claude/skills/ccsdd-observability/SKILL.md # 9-1〜9-4（運用体制、SLI 定義、アラート定義、依頼。L329〜L333）
+      - claude/skills/ccsdd-issues/SKILL.md # 9-5（監視のモジュールごとの Issue）
+      - claude/skills/ccsdd-implement/SKILL.md # 9-6（main への PR、New Relic の provider、発報試験用のしきい値の変数、New Relic の認証の失敗での停止。L335〜L337）
+      - claude/skills/ccsdd-alert-test/SKILL.md # 9-7（Runbook と発報試験結果、不合格のモジュールの Issue の再オープン。L338、L339）
+      - claude/skills/ccsdd-gate/SKILL.md # 9-8（可観測性承認）
+      - claude/agents/infra-designer.md
+      - claude/agents/infra-developer.md
+      - claude/agents/reviewer.md # 段階 9 の成果物と監視の IaC コードのレビュー
+      - templates/infra/09-observability/
+      - gate-checker/rules/stage-9.json # 段階 7・8 の合格と GATE-8 の判定（previous）、目標値の SLI、SLI のアラート、アラートの Runbook と発報試験、監視のモジュールのディレクトリ（L338）
+      - gate-checker/src/run.ts # 前の段階の検査（previous）、見出しの中の参照（coverage[].inHeading）
+      - gate-checker/src/artifacts.ts # 節の下の見出し（headings）、別ファイルの列の値を含むディレクトリの照合（dirs.alsoListedIn、dirs.unlisted）
+      - gate-checker/src/types.ts
+      - scripts/sync-core.ts # 段階 9 の skill を infra に配る（L340）
+      - claude/rules/git-issue-pr.md # 段階 9 の作業ブランチの main の取り込み、9-6 の実装ブランチは main から、9-4 の依頼の Issue
+      - claude/rules/commands.md # 段階 9 の監視の IaC の検査と apply の実行の読み取りのコマンド
+      - claude/rules/security.md # New Relic のアカウント ID、画面の URL、キーの値、通知先のメールを書かない（L336、L337）
+      - claude/rules/delegation.md # 段階 9 の設計と作成の担当

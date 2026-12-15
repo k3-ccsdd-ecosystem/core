@@ -25,7 +25,7 @@ metadata:
 
 ## 手順
 
-1. 作業ブランチ `stage-8` を用意し、段階の開始を確かめる（`git-issue-pr.md` の「段階 3〜8 の作業ブランチ」）
+1. 作業ブランチ `stage-8` を用意し、段階の開始を確かめる（`git-issue-pr.md` の「段階 3〜9 の作業ブランチ」）
 2. 小項目ごとに確かめて書く
    - 8-5
      - このリポジトリの名前を `gh repo view --json nameWithOwner` で読む

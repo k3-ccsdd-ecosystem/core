@@ -34,6 +34,7 @@ import type {
   ColumnRef,
   FieldRule,
   Finding,
+  HeadingRule,
   TableRule,
 } from "./types.js";
 
@@ -412,13 +413,21 @@ function checkTableIn(
           );
         }
       }
-      for (const d of listDirectories(root, parent)) {
+      // 別ファイルの表の列の値も一覧とみなす（元の文書・表の欠落は、元の文書の検査が報告する）
+      const also = t.dirs.alsoListedIn ?? [];
+      for (const ref of also) {
+        for (const v of readColumn(root, ref) ?? []) {
+          if (v === "" || hasPlaceholder(v)) continue;
+          listed.add(posix.normalize(v).replace(/\/$/, ""));
+        }
+      }
+      const where = [
+        `節「${name}」の表の列「${column}」`,
+        ...also.map((r) => `${r.file} の節「${r.section}」の列「${r.column}」`),
+      ].join("、");
+      for (const d of t.dirs.unlisted === false ? [] : listDirectories(root, parent)) {
         if (listed.has(`${parent}/${d}`)) continue;
-        err(
-          "table.dir.unlisted",
-          `${parent}/${d}/ が、節「${name}」の表の列「${column}」にありません`,
-          table.line,
-        );
+        err("table.dir.unlisted", `${parent}/${d}/ が、${where}にありません`, table.line);
       }
     }
   }
@@ -503,6 +512,23 @@ export function checkBlock(doc: MarkdownDoc, file: string, b: BlockRule): Findin
       file,
       line: s.heading.line,
     }));
+}
+
+/** 節の直下に、見出しが pattern に合う節が 1 つ以上あること */
+export function checkHeadings(doc: MarkdownDoc, file: string, h: HeadingRule): Finding[] {
+  const parent = findSection(doc, h.section);
+  if (!parent) return []; // 節の欠落は sections の検査で報告する
+  const re = new RegExp(h.pattern, "u");
+  if (childSections(doc, parent).some((s) => re.test(s.heading.text))) return [];
+  return [
+    {
+      code: "section.heading.missing",
+      severity: "error",
+      message: `節「${h.section}」の下に、見出しが ${h.pattern} に合う節がありません`,
+      file,
+      line: parent.heading.line,
+    },
+  ];
 }
 
 const looksLikePath = (p: string) =>
@@ -596,6 +622,7 @@ function checkFile(
   for (const t of rule.tables ?? []) findings.push(...checkTable(doc, file, t, ctx));
   for (const f of rule.fields ?? []) findings.push(...checkField(doc, file, f, ctx));
   for (const b of rule.blocks ?? []) findings.push(...checkBlock(doc, file, b));
+  for (const h of rule.headings ?? []) findings.push(...checkHeadings(doc, file, h));
   if (rule.sourceSection) {
     for (const p of sourcePaths(doc, file, rule.sourceSection)) {
       if (!pathResolves(root, p.path)) {

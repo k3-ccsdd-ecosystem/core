@@ -39,6 +39,7 @@ import {
   type Finding,
   type GateResult,
   type IdConfig,
+  type PreviousRule,
   type StageRules,
 } from "./types.js";
 import { TOOL_NAME, TOOL_VERSION } from "./version.js";
@@ -62,6 +63,16 @@ export interface RunOutput {
   result: GateResult;
   /** 書き出したファイル（ルートからの相対パス） */
   written?: string;
+}
+
+function isRegExp(p: unknown): boolean {
+  if (typeof p !== "string") return false;
+  try {
+    new RegExp(p, "u");
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function readJson<T>(path: string): T {
@@ -94,6 +105,13 @@ function validateStageKeys(rules: StageRules, problems: string[]): string[] {
           r.pattern === undefined ? [] : [["rowValues[].pattern", r.pattern]],
         ),
       ];
+      for (const ref of t.dirs?.alsoListedIn ?? []) {
+        if (!ref.file || !ref.section || !ref.column) {
+          problems.push(
+            `成果物 ${a.id} の節 ${t.section} の dirs.alsoListedIn に file、section、column が必要です`,
+          );
+        }
+      }
       for (const [key, p] of regexes) {
         try {
           new RegExp(p, "u");
@@ -103,6 +121,35 @@ function validateStageKeys(rules: StageRules, problems: string[]): string[] {
           );
         }
       }
+    }
+    for (const h of a.headings ?? []) {
+      if (!isRegExp(h.pattern)) {
+        problems.push(
+          `成果物 ${a.id} の headings[].pattern が正規表現として読めません: ${h.pattern}`,
+        );
+      }
+    }
+  }
+  for (const c of rules.coverage ?? []) {
+    if (c.inHeading !== undefined && !isRegExp(c.inHeading)) {
+      problems.push(`対応の検査 ${c.id} の inHeading が正規表現として読めません: ${c.inHeading}`);
+    }
+  }
+  const prev = rules.previous;
+  if (prev !== undefined) {
+    const before = (n: unknown) =>
+      Number.isInteger(n) && (n as number) >= 1 && (n as number) < rules.stage;
+    if (
+      prev.record !== undefined &&
+      (!before(prev.record.stage) || !Array.isArray(prev.record.decisions))
+    ) {
+      problems.push("previous.record に、この段階より前の stage と decisions（配列）が必要です");
+    }
+    if (
+      prev.passing !== undefined &&
+      !(Array.isArray(prev.passing) && prev.passing.every(before))
+    ) {
+      problems.push("previous.passing は、この段階より前の段階番号の配列にします");
     }
   }
   for (const i of rules.inputs ?? []) {
@@ -408,8 +455,14 @@ function idChecks(
     const inColumn = (t: IdToken) => !c.inColumn || columnOf(t) === c.inColumn;
     const inBlock = (t: IdToken) =>
       !c.inBlock || scan.docs.get(t.file)?.inFence[t.line - 1] === true;
+    const headingRe = c.inHeading === undefined ? undefined : new RegExp(c.inHeading, "u");
+    const inHeading = (t: IdToken) => {
+      if (!headingRe) return true;
+      const h = scan.docs.get(t.file)?.headings.find((x) => x.line === t.line);
+      return h !== undefined && headingRe.exec(h.text)?.[1] === t.id;
+    };
     const where = (files: string[]) =>
-      `${files.join(", ")}${c.inSection ? ` の節「${c.inSection}」` : ""}${c.inColumn ? ` の列「${c.inColumn}」` : ""}${c.inBlock ? " のコードブロック" : ""}`;
+      `${files.join(", ")}${c.inSection ? ` の節「${c.inSection}」` : ""}${c.inColumn ? ` の列「${c.inColumn}」` : ""}${c.inBlock ? " のコードブロック" : ""}${c.inHeading ? ` の見出し（${c.inHeading}）` : ""}`;
     if (c.definedIn) {
       // 逆向きの検査: 参照のそれぞれが、決まった節で定義されている
       const { file, section } = c.definedIn;
@@ -419,7 +472,7 @@ function idChecks(
       for (const t of references) {
         if (t.kind !== c.each || seen.has(`${t.file}:${t.id}`)) continue;
         if (!matchesAny(t.file, c.referencedIn ?? []) || !inSection(t) || !inColumn(t)) continue;
-        if (!inBlock(t)) continue;
+        if (!inBlock(t) || !inHeading(t)) continue;
         seen.add(`${t.file}:${t.id}`);
         const d = resolver.local.get(t.id);
         if (d && s && d.file === file && d.line >= s.startLine && d.line <= s.endLine) continue;
@@ -446,7 +499,8 @@ function idChecks(
             matchesAny(t.file, c.referencedIn ?? []) &&
             inSection(t) &&
             inColumn(t) &&
-            inBlock(t),
+            inBlock(t) &&
+            inHeading(t),
         );
         if (!referenced) {
           findings.push({
@@ -695,6 +749,59 @@ function inputSources(inputs: InputsState): Map<string, PinnedSource> {
   return map;
 }
 
+/**
+ * 同じリポジトリの前の段階（docs/reference/process/gates.md の段階 9 の「前の段階」。L340）:
+ * 判定記録の判定の値と、前の段階の完了条件の検査（判定記録を含む。PR ごとの検査と同じ形）の合否
+ */
+function checkPrevious(options: RunOptions, rule: PreviousRule): CheckResult {
+  const { root } = options;
+  const findings: Finding[] = [];
+  if (rule.record) {
+    const { stage, decisions } = rule.record;
+    const path = `gates/gate-${stage}.md`;
+    if (!exists(root, path)) {
+      findings.push({
+        code: "previous.record.missing",
+        severity: "error",
+        message: `段階 ${stage} の判定記録 ${path} がありません`,
+        file: path,
+      });
+    } else {
+      const doc = parseMarkdown(readText(root, path));
+      const decision = findFields(doc, "判定")[0];
+      if (!decision || !decisions.includes(decision.value)) {
+        findings.push({
+          code: "previous.record.decision",
+          severity: "error",
+          message: `段階 ${stage} の判定記録の判定が「${decision?.value ?? ""}」です（${decisions.join(" か ")} が必要）`,
+          file: path,
+          line: decision?.line,
+        });
+      }
+    }
+  }
+  for (const stage of rule.passing ?? []) {
+    const { result } = runGate({
+      stage,
+      root,
+      rulesDir: options.rulesDir,
+      record: true,
+      write: false,
+      now: options.now,
+    });
+    if (result.passed) continue;
+    const failed = result.checks.filter((c) => c.status === "fail").map((c) => c.title);
+    const shown =
+      failed.slice(0, 5).join("、") + (failed.length > 5 ? ` ほか ${failed.length - 5} 件` : "");
+    findings.push({
+      code: "previous.failed",
+      severity: "error",
+      message: `段階 ${stage}（${result.gate} ${result.title}）の完了条件の検査が不合格です（不合格の検査: ${shown}）。再判定が要る段階のため、段階 ${stage} を再判定する（.ccsdd/docs/reference/process/common.md の「再判定」）`,
+    });
+  }
+  return check("previous", "前の段階", findings);
+}
+
 export function runGate(options: RunOptions): RunOutput {
   const { stage, root, subitem } = options;
   const loaded = loadRules(options.rulesDir, stage);
@@ -748,6 +855,8 @@ export function runGate(options: RunOptions): RunOutput {
     });
   }
   let checks = bySubitem.sort((a, b) => compareIds(a.subitem, b.subitem)).map((x) => x.check);
+  // 前の段階の検査は判定でだけ行う（小項目の機械チェックの合否に含めないため、前の段階の検査も動かさない）
+  if (gate && rules.previous) checks.unshift(checkPrevious(options, rules.previous));
 
   const scopes = evaluateScopes(
     rules.scopes ?? {},
