@@ -170,7 +170,8 @@ Issue のコメントの `雛形の骨組みの取り込み: <パス> <パス> �
   - 通知先のメールアドレスは `sensitive` の変数 `alert_email` にする（既定値を置かない）
   - ライセンスキーは、構成規約のパラメータ名の SSM Parameter Store の SecureString を、BE のホストがユニットの起動の前にインスタンスのロールで読み、root だけが読める `/run` の下のファイルに書いて、環境変数 `NEW_RELIC_LICENSE_KEY` で渡す。Terraform はパラメータを作らず、値を読むデータソース（`aws_ssm_parameter`）を使わない（L336）
   - ブラウザエージェントの値は、`newrelic_browser_application` から構成規約の名前の IaC の出力（`browser_application_id`・`browser_license_key`）にする。New Relic のアカウント ID と `trustKey` を出力にしない（L336）
-  - BE の起動の形の変更（`--import newrelic/esm-loader.mjs`）を含む Issue では、PR の本文の「マージの前に確かめること」に、Issue の完了の条件の「8-8 の稼働記録のデプロイの be のコミットが、計装の取り込みを含む」を確かめることを添える（L333）
+  - BE の起動の形は、systemd のユニットの起動の引数 `--import newrelic/esm-loader.mjs -r newrelic` にする。`--import` はモジュールの読み込みのフックを登録するだけで、エージェントの本体は `-r newrelic` がアプリより先に読み込む（L383）
+  - BE のホストのユーザーデータを変える Issue（起動の形の変更を含む）では、PR の本文の「マージの前に確かめること」に、Issue の完了の条件の「8-8 の稼働記録のデプロイの be のコミットが、計装の取り込みを含む」と、順（be の取り込みのデプロイ（8-8）→ この PR のマージと apply → 8-8 の稼働記録のデプロイの実行の再実行 → 疎通（再実行の job `smoke` の成功））と、再実行できないとき（(a) 8-8 のデプロイの実行から 30 日を過ぎた、(b) 8-8 のデプロイの後に、デプロイの workflow が読む IaC の出力を足した・変えた）に当たらないことを確かめることを添える。報告の「人に頼むこと」に、マージの後の手順（apply の承認 → 8-8 の稼働記録のデプロイの実行の再実行（Re-run all jobs）と承認 → 疎通の確認）を書く。マージで CI が Issue を閉じるため（`stage-09.md` の「計装の分担」。L333、L385）
 - 書かないこと: 他のモジュール、SLI 定義とアラート一覧に無いリソース、`bootstrap/`、workflow、秘密の値、キーの値、通知先のメールアドレス、New Relic のアカウント ID と画面の URL、`*.tfvars`、成果物（`docs/`）
 - 手順: 「8-6 IaC コード」の 1〜5 と同じ。2 の tflint には、モジュールごとに `tflint --chdir=observability/<モジュール> --config=../../.tflint.hcl` を足す（`commands.md` の「段階 9（infra）」）。4 は、最初の監視の実装の PR の CI の plan が New Relic の認証で失敗したら、所有者の設定の問題のため、コードを直さずに、確かめた事実（失敗した job とエラーの要点。値は写さない）と、所有者が確かめること（段階 9 の手順の「New Relic の準備」の変数と secret の名前、パラメータの置き場、plan 用のロールの読み取りの権限）を報告して止まる（L337）
 
