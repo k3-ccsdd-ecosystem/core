@@ -71,9 +71,32 @@ describe("main", () => {
   });
 
   it("完了条件が無い段階は 2", () => {
-    const r = run(["--stage", "12", "--root", tempDir(), "--no-write"]);
+    // 段階 1〜12 はすべて完了条件を持つため、ids.json だけを置いた完了条件のディレクトリで確かめる
+    const rules = tempDir();
+    writeFileSync(join(rules, "ids.json"), readFileSync(join(RULES_DIR, "ids.json")));
+    const r = run(["--stage", "12", "--root", tempDir(), "--rules-dir", rules, "--no-write"]);
     expect(r.code).toBe(2);
     expect(r.err).toContain("stage-12.json");
+  });
+
+  it("段階 12 のリリース記録が無い間の小項目 12-3 は、リリース記録の検査を対象外にして 0", () => {
+    const remotes = createRemotes();
+    const prev = process.env[GIT_BASE_ENV];
+    process.env[GIT_BASE_ENV] = remotes.base;
+    try {
+      const root = productRoot("todo-infra-pass", remotes);
+      const r = run(["--stage", "12", "--root", root, "--subitem", "12-3"]);
+      expect(r.code).toBe(0);
+      expect(r.out).toContain(
+        "[対象外] 12-3 リリース記録 docs/12-release/release-record.md（判定の後に作る成果物で、ファイルが無い）",
+      );
+      expect(r.out).toContain("[対象外] 12-3 実施のコミットの判定と計画");
+      expect(r.out).toContain("結果: 合格");
+    } finally {
+      if (prev === undefined) delete process.env[GIT_BASE_ENV];
+      else process.env[GIT_BASE_ENV] = prev;
+      removeRemotes();
+    }
   });
 
   it("--help と --version", () => {

@@ -1875,13 +1875,13 @@ var require_stringifyCollection = __commonJS({
       const stringify2 = flow ? stringifyFlowCollection : stringifyBlockCollection;
       return stringify2(collection, ctx, options);
     }
-    function stringifyBlockCollection({ comment, items }, ctx, { blockItemPrefix, flowChars, itemIndent, onChompKeep, onComment }) {
+    function stringifyBlockCollection({ comment, items: items2 }, ctx, { blockItemPrefix, flowChars, itemIndent, onChompKeep, onComment }) {
       const { indent, options: { commentString } } = ctx;
       const itemCtx = Object.assign({}, ctx, { indent: itemIndent, type: null });
       let chompKeep = false;
       const lines = [];
-      for (let i = 0; i < items.length; ++i) {
-        const item = items[i];
+      for (let i = 0; i < items2.length; ++i) {
+        const item = items2[i];
         let comment2 = null;
         if (identity.isNode(item)) {
           if (!chompKeep && item.spaceBefore)
@@ -1924,7 +1924,7 @@ ${indent}${line}` : "\n";
         onChompKeep();
       return str;
     }
-    function stringifyFlowCollection({ items }, ctx, { flowChars, itemIndent }) {
+    function stringifyFlowCollection({ items: items2 }, ctx, { flowChars, itemIndent }) {
       const { indent, indentStep, flowCollectionPadding: fcPadding, options: { commentString } } = ctx;
       itemIndent += indentStep;
       const itemCtx = Object.assign({}, ctx, {
@@ -1935,8 +1935,8 @@ ${indent}${line}` : "\n";
       let reqNewline = false;
       let linesAtValue = 0;
       const lines = [];
-      for (let i = 0; i < items.length; ++i) {
-        const item = items[i];
+      for (let i = 0; i < items2.length; ++i) {
+        const item = items2[i];
         let comment = null;
         if (identity.isNode(item)) {
           if (item.spaceBefore)
@@ -1967,7 +1967,7 @@ ${indent}${line}` : "\n";
           reqNewline = true;
         let str = stringify.stringify(item, itemCtx, () => comment = null);
         reqNewline || (reqNewline = lines.length > linesAtValue || str.includes("\n"));
-        if (i < items.length - 1) {
+        if (i < items2.length - 1) {
           str += ",";
         } else if (ctx.options.trailingComma) {
           if (ctx.options.lineWidth > 0) {
@@ -2024,9 +2024,9 @@ var require_YAMLMap = __commonJS({
     var identity = require_identity();
     var Pair = require_Pair();
     var Scalar2 = require_Scalar();
-    function findPair(items, key) {
+    function findPair(items2, key) {
       const k = identity.isScalar(key) ? key.value : key;
-      for (const it of items) {
+      for (const it of items2) {
         if (identity.isPair(it)) {
           if (it.key === key || it.key === k)
             return it;
@@ -3974,12 +3974,12 @@ var require_util_map_includes = __commonJS({
   "node_modules/yaml/dist/compose/util-map-includes.js"(exports) {
     "use strict";
     var identity = require_identity();
-    function mapIncludes(ctx, items, search) {
+    function mapIncludes(ctx, items2, search) {
       const { uniqueKeys } = ctx.options;
       if (uniqueKeys === false)
         return false;
       const isEqual = typeof uniqueKeys === "function" ? uniqueKeys : (a, b) => a === b || identity.isScalar(a) && identity.isScalar(b) && a.value === b.value;
-      return items.some((pair) => isEqual(pair.key, search));
+      return items2.some((pair) => isEqual(pair.key, search));
     }
     exports.mapIncludes = mapIncludes;
   }
@@ -7681,7 +7681,23 @@ function isRequired(root, rule) {
     const value = findFields(parseMarkdown(readText(root, w.file)), w.key)[0]?.value;
     return value === w.equals ? { required: true } : { required: false, reason: `${w.file} の「${w.key}」が「${w.equals}」ではない` };
   }
+  if (rule.afterGate) return { required: false, reason: "判定の後に作る成果物で、ファイルが無い" };
   return { required: rule.required ?? true };
+}
+var NO_PREVIOUS = "—（初回）";
+function previousCommit(root, file, input) {
+  if (!exists(root, file)) return void 0;
+  const doc = parseMarkdown(readText(root, file));
+  const table = tableWith(doc, "更新履歴", ["入力", "旧コミット"]);
+  if (!table) return void 0;
+  const ii = table.header.indexOf("入力");
+  const oi = table.header.indexOf("旧コミット");
+  const row = table.rows.findLast(
+    (r) => unquoteCell(r.cells[ii] ?? "").split(/[、,，\s]+/).includes(input)
+  );
+  if (!row) return void 0;
+  const old = unquoteCell(row.cells[oi] ?? "");
+  return /^[0-9a-f]{40}$/.test(old) ? old : NO_PREVIOUS;
 }
 function checkTable(doc, file, t, ctx = DEFAULT_CONTEXT) {
   if (t.gateOnly && !ctx.gate) return [];
@@ -7877,19 +7893,57 @@ function checkTableIn(doc, file, t, section, ctx) {
       const v = row.cells[vi] ?? "";
       if (v === "") continue;
       const at = `節「${name}」の表の「${r.key.equals}」の行の列「${r.column}」`;
+      const invalid = (message) => r.severity === "warning" ? findings.push({
+        code: "table.cell.warning",
+        severity: "warning",
+        message,
+        file,
+        line: row.line
+      }) : err("table.cell.invalid", message, row.line);
       if (r.oneOf && !r.oneOf.includes(v)) {
-        err(
-          "table.cell.invalid",
-          `${at}の値「${v}」は ${r.oneOf.join(" / ")} のいずれでもありません`,
-          row.line
-        );
+        invalid(`${at}の値「${v}」は ${r.oneOf.join(" / ")} のいずれでもありません`);
       }
       const banned = r.notStartsWith?.find((w) => v.startsWith(w));
       if (banned !== void 0) {
-        err("table.cell.invalid", `${at}を「${banned}」にできません`, row.line);
+        invalid(`${at}を「${banned}」にできません`);
       }
       if (r.pattern !== void 0 && !new RegExp(r.pattern, "u").test(v)) {
-        err("table.cell.invalid", `${at}の値「${v}」が形式 ${r.pattern} に合いません`, row.line);
+        invalid(`${at}の値「${v}」が形式 ${r.pattern} に合いません`);
+      }
+      const plain = unquoteCell(v);
+      const exempt = (r.exempt ?? []).includes(plain);
+      const refs = !exempt && !hasPlaceholder(plain);
+      if (refs && r.inColumn) {
+        const ref = r.inColumn;
+        const d = docOf(doc, ref.file, ctx.root);
+        const values = d ? columnIn(d, ref.section, ref.column) : void 0;
+        if (values !== void 0 && !values.includes(plain)) {
+          err(
+            "table.cell.unknown",
+            `${at}の値「${plain}」が、${ref.file ? `${ref.file} の` : ""}節「${ref.section}」の列「${ref.column}」にありません`,
+            row.line
+          );
+        }
+      }
+      if (refs && r.dir !== void 0 && ctx.root !== void 0) {
+        const dir = posix.normalize(r.dir.replaceAll("{value}", plain)).replace(/\/$/, "");
+        if (!isDirectory(ctx.root, dir)) {
+          err(
+            "table.dir.missing",
+            `${at}の値「${plain}」のディレクトリ ${dir}/ がありません`,
+            row.line
+          );
+        }
+      }
+      if (refs && r.history && ctx.root !== void 0) {
+        const want = previousCommit(ctx.root, r.history.file, r.history.input);
+        if (want !== void 0 && plain !== want) {
+          err(
+            "table.cell.history",
+            `${at}の値「${plain}」が、${r.history.file} の「更新履歴」の ${r.history.input} の最後の行の旧コミット（${want}）と違います`,
+            row.line
+          );
+        }
       }
       const pinned = r.input === void 0 ? void 0 : ctx.inputCommits?.get(r.input);
       if (pinned !== void 0 && unquoteCell(v) !== pinned) {
@@ -7899,7 +7953,7 @@ function checkTableIn(doc, file, t, section, ctx) {
           row.line
         );
       }
-      const same = r.sameAs && ctx.root !== void 0 ? readCell(ctx.root, r.sameAs) : void 0;
+      const same = r.sameAs && ctx.root !== void 0 && !exempt ? readCell(ctx.root, r.sameAs) : void 0;
       if (r.sameAs && same !== void 0 && !hasPlaceholder(same) && unquoteCell(v) !== same) {
         err(
           "table.cell.mismatch",
@@ -7917,11 +7971,11 @@ function checkTableIn(doc, file, t, section, ctx) {
     }
     for (const row of table.rows) {
       if (unquoteCell(row.cells[ki] ?? "") !== w.key.equals) continue;
-      const shown = w.columns.map((c) => `${c}「${row.cells[col(c)] ?? ""}」`).join("、");
+      const shown2 = w.columns.map((c) => `${c}「${row.cells[col(c)] ?? ""}」`).join("、");
       findings.push({
         code: "table.row.warning",
         severity: "warning",
-        message: `${w.message}（節「${name}」の表の「${w.key.equals}」の行）: ${shown}`,
+        message: `${w.message}（節「${name}」の表の「${w.key.equals}」の行）: ${shown2}`,
         file,
         line: row.line
       });
@@ -8080,8 +8134,8 @@ function checkRelations(doc, file, name, table, t, ctx) {
         seen.add(key);
         continue;
       }
-      const shown = t.uniqueRows.map((c, k) => `${c}「${parts[k]}」`).join("、");
-      err("table.row.duplicate", `節「${name}」の表で、${shown}の行が重なっています`, row.line);
+      const shown2 = t.uniqueRows.map((c, k) => `${c}「${parts[k]}」`).join("、");
+      err("table.row.duplicate", `節「${name}」の表で、${shown2}の行が重なっています`, row.line);
     }
   }
   if (t.expectedRows) {
@@ -9043,7 +9097,7 @@ function checkJson(root, rule, inputNames) {
         for (const message of compareKeys(Object.keys(v), shape.keys, at, where)) {
           err("json.values.mismatch", message);
         }
-        for (const [list, items] of shape.rows) {
+        for (const [list, items2] of shape.rows) {
           const rows = v[list];
           if (rows === void 0) continue;
           if (!Array.isArray(rows)) {
@@ -9059,7 +9113,7 @@ function checkJson(root, rule, inputNames) {
               err("json.values.type", `${rowAt}がオブジェクトではありません`);
               return;
             }
-            for (const message of compareKeys(Object.keys(row), items, rowAt, where)) {
+            for (const message of compareKeys(Object.keys(row), items2, rowAt, where)) {
               err("json.values.mismatch", message);
             }
           });
@@ -9634,12 +9688,12 @@ var AstNode = class {
   }
   // biome-ignore lint/suspicious/noExplicitAny: keys and values are heterogeneous AST entries
   add(type, obj) {
-    let items = this.subItems.get(type);
-    if (items === void 0) {
-      items = [];
-      this.subItems.set(type, items);
+    let items2 = this.subItems.get(type);
+    if (items2 === void 0) {
+      items2 = [];
+      this.subItems.set(type, items2);
     }
-    items.push(obj);
+    items2.push(obj);
   }
   getSingle(ruleType) {
     return (this.subItems.get(ruleType) || [])[0];
@@ -18234,10 +18288,10 @@ var GherkinClassicTokenMatcher = class {
   getTags(line) {
     const uncommentedLine = line.trimmedLineText.split(/\s#/g, 2)[0];
     let column = line.indent + 1;
-    const items = uncommentedLine.split("@");
+    const items2 = uncommentedLine.split("@");
     const tags = [];
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i].trimRight();
+    for (let i = 0; i < items2.length; i++) {
+      const item = items2[i].trimRight();
       if (item.length === 0) {
         continue;
       }
@@ -18246,7 +18300,7 @@ var GherkinClassicTokenMatcher = class {
       }
       const span = { column, text: `@${item}` };
       tags.push(span);
-      column += countSymbols(items[i]) + 1;
+      column += countSymbols(items2[i]) + 1;
     }
     return tags;
   }
@@ -18260,13 +18314,13 @@ var GherkinClassicTokenMatcher = class {
     }
     return false;
   }
-  setTokenMatched(token, matchedType, text, keyword, indent, keywordType, items) {
+  setTokenMatched(token, matchedType, text, keyword, indent, keywordType, items2) {
     token.matchedType = matchedType;
     token.matchedText = text;
     token.matchedKeyword = keyword;
     token.matchedKeywordType = keywordType;
     token.matchedIndent = typeof indent === "number" ? indent : token.line == null ? 0 : token.line.indent;
-    token.matchedItems = items || [];
+    token.matchedItems = items2 || [];
     token.location.column = token.matchedIndent + 1;
     token.matchedGherkinDialect = this.dialectName;
   }
@@ -18997,6 +19051,291 @@ function checkOpenApi(rule, text, ids) {
   return finalize(result);
 }
 
+// gate-checker/src/release.ts
+var import_yaml3 = __toESM(require_dist(), 1);
+var isPlaceholder2 = (v) => /\{\{[^{}]*\}\}/.test(v);
+var items = (v) => v.replace(/`/g, "").split(/[、,，\s]+/).filter((x) => x !== "");
+var sameSet = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
+var shown = (s) => [...s].sort().join("、") || "なし";
+function cellIn(doc, ref) {
+  const table = tableWith(doc, ref.section, [ref.key.column, ref.column]);
+  if (!table) return void 0;
+  const ki = table.header.indexOf(ref.key.column);
+  const vi = table.header.indexOf(ref.column);
+  const row = table.rows.find((r) => unquoteCell(r.cells[ki] ?? "") === ref.key.equals);
+  return row ? unquoteCell(row.cells[vi] ?? "") : void 0;
+}
+var isObject2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+function readWorkflow(text) {
+  let data;
+  try {
+    data = (0, import_yaml3.parse)(text);
+  } catch (e) {
+    return { error: String(e instanceof Error ? e.message : e).split("\n")[0] ?? "" };
+  }
+  if (!isObject2(data)) return { error: "YAML の最上位がマップではありません" };
+  const on = data.on;
+  const dispatch = on === "workflow_dispatch" || Array.isArray(on) && on.includes("workflow_dispatch") || isObject2(on) && "workflow_dispatch" in on;
+  const wd = isObject2(on) ? on.workflow_dispatch : void 0;
+  const inputs = new Set(isObject2(wd) && isObject2(wd.inputs) ? Object.keys(wd.inputs) : []);
+  const jobs = isObject2(data.jobs) ? data.jobs : {};
+  const environmentJobs = new Set(
+    Object.entries(jobs).filter(([, j]) => isObject2(j) && j.environment !== void 0 && j.environment !== null).map(([name]) => name)
+  );
+  return { dispatch, inputs, jobs: new Set(Object.keys(jobs)), environmentJobs };
+}
+function checkWorkflow(root, rule) {
+  const findings = [];
+  const result = {
+    id: `workflow:${rule.id}`,
+    title: `${rule.subitem} ${rule.title}`,
+    subitem: rule.subitem,
+    target: rule.file,
+    status: "pass",
+    findings
+  };
+  const c = rule.columns;
+  const table = exists(root, rule.file) ? tableWith(parseMarkdown(readText(root, rule.file)), rule.section, [
+    c.operation,
+    c.workflow,
+    c.inputs,
+    c.job
+  ]) : void 0;
+  if (!table) {
+    result.status = "skip";
+    result.reason = `${rule.file} の節「${rule.section}」の表が無い`;
+    return result;
+  }
+  const err = (code, message, line) => findings.push({ code, severity: "error", message, file: rule.file, line });
+  const col = (row, name) => unquoteCell(row.cells[table.header.indexOf(name)] ?? "");
+  const known = new Set(
+    (readColumn(root, rule.workflowFrom) ?? []).flatMap(
+      (v) => [...v.matchAll(/[^\s`'"（）()、,，]+\.ya?ml/g)].map((m) => m[0])
+    )
+  );
+  const ops = rule.operations;
+  const rows = table.rows.map((r) => ({
+    op: col(r, c.operation),
+    workflow: col(r, c.workflow),
+    inputs: col(r, c.inputs),
+    job: col(r, c.job),
+    line: r.line
+  }));
+  if (rows.some((r) => [r.op, r.workflow, r.inputs, r.job].some(isPlaceholder2))) {
+    return finalize(result);
+  }
+  for (const [op, name] of [
+    [ops.dispatch, "起動"],
+    [ops.smoke, "疎通"]
+  ]) {
+    if (!rows.some((r) => r.op === op)) {
+      err(
+        "workflow.step.missing",
+        `節「${rule.section}」の表に、${c.operation}が「${op}」の行（${name}）がありません`,
+        table.line
+      );
+    }
+  }
+  const byWorkflow = /* @__PURE__ */ new Map();
+  for (const r of rows) {
+    if (r.workflow === "" || r.workflow === "—") continue;
+    if (known.size > 0 && !known.has(r.workflow)) {
+      err(
+        "workflow.path",
+        `節「${rule.section}」の表の${c.workflow}「${r.workflow}」が、${rule.workflowFrom.file} の「${rule.workflowFrom.column}」の workflow（${shown(known)}）にありません`,
+        r.line
+      );
+    }
+    byWorkflow.set(r.workflow, [...byWorkflow.get(r.workflow) ?? [], r]);
+  }
+  const envValue = rule.environment ? readCellFile(root, rule.environment.cell) : void 0;
+  for (const [path, list] of byWorkflow) {
+    const first = list[0]?.line;
+    if (!exists(root, path)) {
+      err("workflow.missing", `workflow ${path} がありません`, first);
+      continue;
+    }
+    const wf = readWorkflow(readText(root, path));
+    if ("error" in wf) {
+      err("workflow.parse", `workflow ${path} を YAML として読めません（${wf.error}）`, first);
+      continue;
+    }
+    for (const r of list.filter((x) => x.op === ops.dispatch)) {
+      if (!wf.dispatch) {
+        err("workflow.dispatch", `workflow ${path} に on.workflow_dispatch がありません`, r.line);
+        continue;
+      }
+      const given = new Map(
+        items(r.inputs === "—" ? "" : r.inputs).map((x) => {
+          const at = x.indexOf("=");
+          return at < 0 ? [x, ""] : [x.slice(0, at), x.slice(at + 1)];
+        })
+      );
+      if (!sameSet(new Set(given.keys()), wf.inputs)) {
+        err(
+          "workflow.inputs",
+          `起動の行の${c.inputs}の名前（${shown(given.keys())}）が、${path} の on.workflow_dispatch.inputs（${shown(wf.inputs)}）と違います`,
+          r.line
+        );
+      }
+      const env = rule.environment;
+      const value = env ? given.get(env.input) : void 0;
+      if (env && value !== void 0 && envValue !== void 0 && !isPlaceholder2(envValue) && !(env.exempt ?? []).includes(envValue) && value !== envValue) {
+        err(
+          "workflow.environment",
+          `起動の行の入力 ${env.input} の値「${value}」が、${env.cell.file} の節「${env.cell.section}」の「${env.cell.key.equals}」（${envValue}）と違います`,
+          r.line
+        );
+      }
+    }
+    const approved = new Set(
+      list.filter((x) => x.op === ops.approve).flatMap((x) => items(x.job === "—" ? "" : x.job))
+    );
+    if (!sameSet(approved, wf.environmentJobs)) {
+      err(
+        "workflow.approvals",
+        `承認の行の${c.job}（${shown(approved)}）が、${path} の environment を持つ job（${shown(wf.environmentJobs)}）と違います`,
+        first
+      );
+    }
+    for (const r of list.filter((x) => x.op === ops.smoke)) {
+      const jobs = items(r.job === "—" ? "" : r.job);
+      if (jobs.length === 0) {
+        err("workflow.job.missing", `疎通の行に${c.job}がありません`, r.line);
+      }
+      for (const j of jobs.filter((x) => !wf.jobs.has(x))) {
+        err("workflow.job.missing", `疎通の行の job ${j} が ${path} にありません`, r.line);
+      }
+    }
+  }
+  return finalize(result);
+}
+function readCellFile(root, ref) {
+  return exists(root, ref.file) ? cellIn(parseMarkdown(readText(root, ref.file)), ref) : void 0;
+}
+function originRepo(root) {
+  const url = git(root, ["remote", "get-url", "origin"]);
+  const m = url ? /github\.com[/:]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/.exec(url) : null;
+  return m?.[1];
+}
+function checkRelease(root, rule) {
+  const findings = [];
+  const result = {
+    id: `release:${rule.id}`,
+    title: `${rule.subitem} ${rule.title}`,
+    subitem: rule.subitem,
+    target: rule.file,
+    status: "pass",
+    findings
+  };
+  const skip = (reason) => {
+    result.status = "skip";
+    result.reason = reason;
+    return result;
+  };
+  if (!exists(root, rule.file)) return skip("判定の後に作る成果物で、ファイルが無い");
+  const table = tableWith(parseMarkdown(readText(root, rule.file)), rule.section, ["項目", "値"]);
+  if (!table) return skip(`節「${rule.section}」の表が無い`);
+  const value = /* @__PURE__ */ new Map();
+  for (const r of table.rows) {
+    const item = unquoteCell(r.cells[table.header.indexOf("項目")] ?? "");
+    if (!value.has(item))
+      value.set(item, { v: unquoteCell(r.cells[table.header.indexOf("値")] ?? ""), line: r.line });
+  }
+  const err = (code, message, line) => findings.push({ code, severity: "error", message, file: rule.file, line });
+  if (rule.runUrl !== void 0) {
+    const run = value.get(rule.runUrl);
+    const repo = originRepo(root);
+    const prefix = `https://github.com/${repo}/actions/runs/`;
+    if (run && repo && !run.v.toLowerCase().startsWith(prefix.toLowerCase())) {
+      err(
+        "release.run.repo",
+        `「${rule.runUrl}」の ${run.v} が、このリポジトリ（${repo}）の GitHub Actions の実行の URL ではありません`,
+        run.line
+      );
+    }
+  }
+  const c = value.get(rule.commit);
+  if (!c || !/^[0-9a-f]{40}$/.test(c.v)) return finalize(result);
+  if (git(root, ["rev-parse", "--show-prefix"]) !== "") {
+    return skip("git の作業ツリーのトップでないため、実施のコミットを読めない");
+  }
+  const commit = git(root, ["rev-parse", "--verify", "--quiet", `${c.v}^{commit}`]);
+  if (commit === null || !runGit(root, ["merge-base", "--is-ancestor", commit, "HEAD"]).ok) {
+    err(
+      "release.commit",
+      `「${rule.commit}」のコミット ${c.v} が HEAD の履歴にありません（実施の実行のコミットは main の履歴にある）`,
+      c.line
+    );
+    return finalize(result);
+  }
+  const blobs = readBlobs(root, commit, [
+    rule.record.path,
+    ...rule.same.map((s) => s.cell.file),
+    ...(rule.inputs ?? []).map((i) => i.file)
+  ]);
+  const docAt = (path) => {
+    const b = blobs.get(path);
+    return b ? parseMarkdown(b.toString("utf8")) : void 0;
+  };
+  const at = `実施のコミット ${c.v.slice(0, 12)}`;
+  const record = docAt(rule.record.path);
+  const decision = record ? findFields(record, "判定")[0]?.value ?? "" : void 0;
+  if (decision === void 0) {
+    err("release.record.missing", `${at}に判定記録 ${rule.record.path} がありません`, c.line);
+  } else if (!rule.record.decisions.includes(decision)) {
+    err(
+      "release.record.decision",
+      `${at}の ${rule.record.path} の判定が「${decision || "（なし）"}」です（${rule.record.decisions.join(" か ")} が必要）`,
+      c.line
+    );
+  }
+  for (const s of rule.same) {
+    const mine = value.get(s.item);
+    if (!mine) continue;
+    const doc = docAt(s.cell.file);
+    const theirs = doc ? cellIn(doc, s.cell) : void 0;
+    if (theirs === void 0) {
+      err(
+        "release.source.missing",
+        `${at}の ${s.cell.file} の節「${s.cell.section}」に「${s.cell.key.equals}」の行がありません`,
+        mine.line
+      );
+    } else if (mine.v !== theirs) {
+      err(
+        "release.mismatch",
+        `「${s.item}」の「${mine.v}」が、${at}の ${s.cell.file} の節「${s.cell.section}」の「${s.cell.key.equals}」（${theirs}）と違います`,
+        mine.line
+      );
+    }
+  }
+  for (const i of rule.inputs ?? []) {
+    const mine = value.get(i.item);
+    if (!mine) continue;
+    const doc = docAt(i.file);
+    const pinned = doc ? cellIn(doc, {
+      file: i.file,
+      section: "固定する参照先",
+      key: { column: "入力", equals: i.input },
+      column: "コミット"
+    }) : void 0;
+    if (pinned === void 0) {
+      err(
+        "release.source.missing",
+        `${at}の入力記録 ${i.file} に「${i.input}」の行がありません`,
+        mine.line
+      );
+    } else if (mine.v !== pinned) {
+      err(
+        "release.mismatch",
+        `「${i.item}」の「${mine.v}」が、${at}の入力記録 ${i.file} の「${i.input}」のコミット（${pinned}）と違います`,
+        mine.line
+      );
+    }
+  }
+  return finalize(result);
+}
+
 // gate-checker/src/scan.ts
 function readDocument(file, path, text, ids, kinds) {
   if (path.endsWith(".feature")) {
@@ -19148,8 +19487,10 @@ function evaluateScopes(scopes, lookup, ids, definedIds) {
     const parent = rule.referencing ? evaluate(rule.referencing.scope) : void 0;
     if (parent) value.problems.push(...parent.problems);
     for (const row of t.rows) {
-      if (rule.where && unquoteCell(cell(row.cells, rule.where.column)) !== rule.where.equals) {
-        continue;
+      if (rule.where) {
+        const v = unquoteCell(cell(row.cells, rule.where.column));
+        if (rule.where.equals !== void 0 && v !== rule.where.equals) continue;
+        if (rule.where.startsWith !== void 0 && !v.startsWith(rule.where.startsWith)) continue;
       }
       if (rule.referencing && parent) {
         const refs = ids.tokens(src.label, [cell(row.cells, rule.referencing.column)]);
@@ -19394,7 +19735,67 @@ function validateStageKeys(rules, problems) {
     }
     kinds.push(ig.idKind);
   }
+  const str = (v) => typeof v === "string" && v !== "";
+  const cellRef = (c) => {
+    const r = c;
+    return [r?.file, r?.section, r?.column, r?.key?.column].every(str) && typeof r?.key?.equals === "string";
+  };
+  for (const a of rules.artifacts ?? []) {
+    if (a.afterGate === true && a.path === void 0) {
+      problems.push(`成果物 ${a.id} の afterGate には path が必要です`);
+    }
+    for (const t of a.tables ?? []) {
+      for (const r of t.rowValues ?? []) {
+        const at = `成果物 ${a.id} の節 ${t.section} の rowValues（${r.key?.equals}）`;
+        if (r.inColumn !== void 0 && !(str(r.inColumn.section) && str(r.inColumn.column))) {
+          problems.push(`${at} の inColumn に section と column が必要です`);
+        }
+        if (r.dir !== void 0 && !(str(r.dir) && r.dir.includes("{value}"))) {
+          problems.push(`${at} の dir に {value} を含むパスが必要です`);
+        }
+        if (r.history !== void 0 && !(str(r.history.file) && str(r.history.input))) {
+          problems.push(`${at} の history に file と input が必要です`);
+        }
+        if (r.severity !== void 0 && r.severity !== "error" && r.severity !== "warning") {
+          problems.push(`${at} の severity は error か warning です`);
+        }
+      }
+    }
+  }
+  for (const [name, s] of Object.entries(scopes)) {
+    if (s.where !== void 0 && !(str(s.where.column) && (typeof s.where.equals === "string" || str(s.where.startsWith)))) {
+      problems.push(`範囲 ${name} の where に column と、equals か startsWith が必要です`);
+    }
+  }
+  const pinned = rules.previous?.pinned;
+  if (pinned !== void 0 && (!str(pinned.file) || !Array.isArray(pinned.decisions) || !Array.isArray(pinned.rows) || pinned.rows.some((r) => !str(r.input) || !Array.isArray(r.stages)))) {
+    problems.push("previous.pinned に file、rows（input と stages）、decisions が必要です");
+  }
+  if (pinned !== void 0 && !(rules.inputs?.length ?? 0)) {
+    problems.push("previous.pinned を使うとき、inputs[] が必要です");
+  }
+  const wf = rules.workflow;
+  if (wf !== void 0 && (![wf.id, wf.title, wf.subitem, wf.file, wf.section].every(str) || ![wf.columns?.operation, wf.columns?.workflow, wf.columns?.inputs, wf.columns?.job].every(
+    str
+  ) || ![wf.operations?.dispatch, wf.operations?.approve, wf.operations?.smoke].every(str) || ![wf.workflowFrom?.file, wf.workflowFrom?.section, wf.workflowFrom?.column].every(str) || wf.environment !== void 0 && !(str(wf.environment.input) && cellRef(wf.environment.cell)))) {
+    problems.push(
+      "workflow に id、title、subitem、file、section、columns（operation、workflow、inputs、job）、operations（dispatch、approve、smoke）、workflowFrom（file、section、column）が必要です（environment には input と cell）"
+    );
+  }
+  const rel = rules.release;
+  if (rel !== void 0 && (![rel.id, rel.title, rel.subitem, rel.file, rel.section, rel.commit, rel.record?.path].every(
+    str
+  ) || !Array.isArray(rel.record?.decisions) || !Array.isArray(rel.same) || rel.same.some((s) => !str(s.item) || !cellRef(s.cell)) || (rel.inputs ?? []).some((i) => ![i.item, i.file, i.input].every(str)))) {
+    problems.push(
+      "release に id、title、subitem、file、section、commit、record（path、decisions）、same（item と cell）が必要です（inputs には item、file、input）"
+    );
+  }
   return kinds;
+}
+function afterGatePaths(rules) {
+  return (rules.artifacts ?? []).flatMap(
+    (a) => a.afterGate === true && a.path !== void 0 ? [a.path] : []
+  );
 }
 function loadRules(rulesDir, stage) {
   const ids = readJson(join3(rulesDir, "ids.json"));
@@ -19775,16 +20176,17 @@ function checkTarget(root, doc, rules) {
     }
     const changed = git(root, ["diff", "--name-only", "--no-renames", commit, "--", spec]);
     const untracked = git(root, ["ls-files", "--others", "--exclude-standard", "--", spec]);
+    const after = new Set(afterGatePaths(rules).map(normalizePath));
     const files = [...(changed ?? "").split("\n"), ...(untracked ?? "").split("\n")].filter(
-      (f) => f !== ""
+      (f) => f !== "" && !after.has(normalizePath(f))
     );
     if (changed === null || untracked === null) {
       err("record.target.commit", `「対象」のコミット ${value} との差分を読めません`, line);
     } else if (files.length > 0) {
-      const shown = files.slice(0, 5).join("、") + (files.length > 5 ? ` ほか ${files.length - 5} 件` : "");
+      const shown2 = files.slice(0, 5).join("、") + (files.length > 5 ? ` ほか ${files.length - 5} 件` : "");
       err(
         "record.target.changed",
-        `「対象」のコミット ${value.slice(0, 12)} の後に段階の成果物が変わっています（${shown}）。判定の小項目を起動し直して判定記録を書き直す`,
+        `「対象」のコミット ${value.slice(0, 12)} の後に段階の成果物が変わっています（${shown2}）。判定の小項目を起動し直して判定記録を書き直す`,
         line
       );
     }
@@ -19822,9 +20224,10 @@ function inputSources(inputs) {
   }
   return map;
 }
-function checkPrevious(options, rule) {
+function checkPrevious(options, rule, inputs) {
   const { root } = options;
   const findings = [];
+  if (rule.pinned) findings.push(...checkPinnedRecords(rule.pinned, inputs));
   if (rule.record) {
     const { stage, decisions } = rule.record;
     const path = `gates/gate-${stage}.md`;
@@ -19849,8 +20252,9 @@ function checkPrevious(options, rule) {
       }
     }
   }
+  const cache = options.previousCache ?? /* @__PURE__ */ new Map();
   for (const stage of rule.passing ?? []) {
-    const { result } = runGate({
+    const result = cache.get(stage) ?? runGate({
       stage,
       root,
       rulesDir: options.rulesDir,
@@ -19858,18 +20262,64 @@ function checkPrevious(options, rule) {
       write: false,
       now: options.now,
       // 更新の検知は警告だけで合否を変えないため、前の段階の検査では main を取得しない
-      detectUpdates: false
-    });
+      detectUpdates: false,
+      previousCache: cache
+    }).result;
+    cache.set(stage, result);
     if (result.passed) continue;
     const failed = result.checks.filter((c) => c.status === "fail").map((c) => c.title);
-    const shown = failed.slice(0, 5).join("、") + (failed.length > 5 ? ` ほか ${failed.length - 5} 件` : "");
+    const shown2 = failed.slice(0, 5).join("、") + (failed.length > 5 ? ` ほか ${failed.length - 5} 件` : "");
     findings.push({
       code: "previous.failed",
       severity: "error",
-      message: `段階 ${stage}（${result.gate} ${result.title}）の完了条件の検査が不合格です（不合格の検査: ${shown}）。再判定が要る段階のため、段階 ${stage} を再判定する（.ccsdd/docs/reference/process/common.md の「再判定」）`
+      message: `段階 ${stage}（${result.gate} ${result.title}）の完了条件の検査が不合格です（不合格の検査: ${shown2}）。再判定が要る段階のため、段階 ${stage} を再判定する（.ccsdd/docs/reference/process/common.md の「再判定」）`
     });
   }
   return check("previous", "前の段階", findings);
+}
+function checkPinnedRecords(rule, inputs) {
+  const findings = [];
+  const file = rule.file;
+  const err = (code, message, line) => findings.push({ code, severity: "error", message, file, line });
+  const rows = inputs.records.find((r) => normalizePath(r.rule.path) === normalizePath(file))?.rows;
+  for (const { input, stages } of rule.rows) {
+    const st = rows?.find((r) => r.row.input === input);
+    if (!st) {
+      err("previous.pinned.missing", `入力記録 ${file} に「${input}」の行がありません`);
+      continue;
+    }
+    const { repo, commit, line } = st.row;
+    if (!st.available || inputs.top === null) {
+      err(
+        "previous.pinned.unavailable",
+        `「${input}」の固定先（${repo} のコミット ${commit.slice(0, 7)}）を読めないため、段階 ${stages.join("・")} の判定記録を確かめられません`,
+        line
+      );
+      continue;
+    }
+    const paths = stages.map((n) => `gates/gate-${n}.md`);
+    const blobs = readBlobs(inputs.top, commit, paths);
+    for (const path of paths) {
+      const blob = blobs.get(path);
+      if (!blob) {
+        err(
+          "previous.pinned.missing",
+          `「${input}」の固定先（${repo} のコミット ${commit.slice(0, 7)}）に判定記録 ${path} がありません`,
+          line
+        );
+        continue;
+      }
+      const decision = findFields(parseMarkdown(blob.toString("utf8")), "判定")[0]?.value ?? "";
+      if (!rule.decisions.includes(decision)) {
+        err(
+          "previous.pinned.decision",
+          `「${input}」の固定先（${repo} のコミット ${commit.slice(0, 7)}）の ${path} の判定が「${decision}」です（${rule.decisions.join(" か ")} が必要）`,
+          line
+        );
+      }
+    }
+  }
+  return findings;
 }
 function runGate(options) {
   const { stage, root, subitem } = options;
@@ -19924,6 +20374,10 @@ function runGate(options) {
       check: checkIgnoreFile(root, rules.ignoreFile, classifier)
     });
   }
+  if (rules.workflow)
+    bySubitem.push({ subitem: rules.workflow.subitem, check: checkWorkflow(root, rules.workflow) });
+  if (rules.release)
+    bySubitem.push({ subitem: rules.release.subitem, check: checkRelease(root, rules.release) });
   for (const r of inputs.records) {
     const detectUpdates = options.detectUpdates !== false && (gate || subitem === r.rule.subitem);
     bySubitem.push({
@@ -19932,7 +20386,7 @@ function runGate(options) {
     });
   }
   let checks = bySubitem.sort((a, b) => compareIds(a.subitem, b.subitem)).map((x) => x.check);
-  if (gate && rules.previous) checks.unshift(checkPrevious(options, rules.previous));
+  if (gate && rules.previous) checks.unshift(checkPrevious(options, rules.previous, inputs));
   const scopes = evaluateScopes(
     rules.scopes ?? {},
     (file, fromInputs) => {
@@ -20102,11 +20556,19 @@ function runPrCheck(options) {
     const n = Number(branchStage);
     reasons.set(n, [...reasons.get(n) ?? [], "branch"]);
   }
+  const previousCache = /* @__PURE__ */ new Map();
   const stages = [...reasons.keys()].sort((a, b) => a - b).map((stage) => {
     const why2 = reasons.get(stage) ?? [];
     const required = changed.has(stage) || why2.includes("branch");
     try {
-      const { result } = runGate({ stage, root, rulesDir, record: true, write: false });
+      const { result } = runGate({
+        stage,
+        root,
+        rulesDir,
+        record: true,
+        write: false,
+        previousCache
+      });
       const level = result.passed ? "pass" : required ? "fail" : "warn";
       return { stage, reasons: why2, changed: changed.has(stage), level, result };
     } catch (e) {
@@ -20121,16 +20583,26 @@ function runPrCheck(options) {
     }
   });
   const postGate = [];
+  const afterGate = (stage) => {
+    try {
+      return new Set(afterGatePaths(loadRules(rulesDir, stage).rules));
+    } catch (e) {
+      if (e instanceof ConfigError) return /* @__PURE__ */ new Set();
+      throw e;
+    }
+  };
   if (options.toMain) {
-    for (const [stage, paths] of [...docsChanged].sort((a, b) => a[0] - b[0])) {
+    for (const [stage, all] of [...docsChanged].sort((a, b) => a[0] - b[0])) {
       const record = `gates/gate-${stage}.md`;
       if (recordChanged.has(stage)) continue;
+      const paths = all.filter((p) => !afterGate(stage).has(p));
+      if (paths.length === 0) continue;
       if (!runGit(root, ["cat-file", "-e", `${mergeBase}:${record}`]).ok) continue;
-      const shown = paths.slice(0, 5).join("、") + (paths.length > 5 ? ` ほか ${paths.length - 5} 件` : "");
+      const shown2 = paths.slice(0, 5).join("、") + (paths.length > 5 ? ` ほか ${paths.length - 5} 件` : "");
       postGate.push({
         code: "pr.rejudge.required",
         severity: "error",
-        message: `判定済みの段階 ${stage} の成果物を変えていますが、判定記録 ${record} を変えていません（${shown}）。成果物の変更は、作業ブランチ stage-${stage} で再判定して判定の PR で main に入れる`,
+        message: `判定済みの段階 ${stage} の成果物を変えていますが、判定記録 ${record} を変えていません（${shown2}）。成果物の変更は、作業ブランチ stage-${stage} で再判定して判定の PR で main に入れる`,
         file: paths[0]
       });
     }

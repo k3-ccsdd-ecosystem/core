@@ -38,9 +38,9 @@
 
 | ID | テンプレート | skill | subagent | 機械チェック |
 |---|---|---|---|---|
-| 12-1 | `infra/12-release/plan.md` | `ccsdd-release`（実装前） | infra-designer | 必須節、表の全列、範囲が 7-2 の固定先と MVP、環境の有無、手順とデプロイの workflow の整合、ロールバックの戻し先と稼働記録の一致、判定基準の網羅、残るリスクの網羅、日付の形、表か「なし」 |
-| 12-2 | `common/gate.md` | `ccsdd-gate`（実装前） | reviewer | 段階 12 の完了条件のすべて（段階 1〜6 の判定、段階 7〜11 に再判定が要らない、計画に未決定が無いことを含む）。CI では判定記録、IaC の検査、段階の Issue の完了も |
-| 12-3 | `infra/12-release/release-record.md` | `ccsdd-pipeline`（実装前） | infra-developer | 必須節、表の全列、実行の URL・コミット・日時、実施のコミットに GATE-12 の承認、デプロイの対象が計画の範囲、全疎通の確認に結果、原因と状態の値 |
+| 12-1 | `infra/12-release/plan.md` | `ccsdd-release` | infra-designer | 必須節、表の全列、範囲が 7-2 の固定先と MVP、環境の有無、手順とデプロイの workflow の整合、ロールバックの戻し先と稼働記録の一致、判定基準の網羅、残るリスクの網羅、日付の形、表か「なし」 |
+| 12-2 | `common/gate.md` | `ccsdd-gate` | reviewer | 段階 12 の完了条件のすべて（段階 1〜6 の判定、段階 7〜11 に再判定が要らない、計画に未決定が無いことを含む）。CI では判定記録、IaC の検査、段階の Issue の完了も |
+| 12-3 | `infra/12-release/release-record.md` | `ccsdd-pipeline` | infra-developer | 必須節、表の全列、実行の URL・コミット・日時、実施のコミットに GATE-12 の承認、デプロイの対象が計画の範囲、全疎通の確認に結果、原因と状態の値 |
 
 - 対話の入口は無い。所有者が渡す事項（12-1 の計画の値、12-3 の原因）は、ヘッドレスの起動の引数で渡す（「小項目ごとの決まり」の「所有者が渡す事項」）
 - 12-3 は、段階 8 の 8-8 と同じ skill が、デプロイの workflow の実行の結果を読み取りで確かめて書く

@@ -78,7 +78,7 @@ node .ccsdd/gate-checker/dist/gate-check.mjs --pr-check --base "$BEFORE" --githu
 1. 検査する段階: 作業ツリーに判定記録 `gates/gate-<n>.md` がある段階と、`--branch` が `stage-<n>` ならその段階
 2. 変えた段階: `--base` と HEAD の分岐点から HEAD までの差分に、`docs/<段階番号 2 桁>-<英名>/` か `gates/gate-<n>.md`・`gates/gate-<n>.result.json` のファイルがある段階
 3. 検査する段階ごとに `--record` と同じ検査を行い、不合格なら、変えた段階と `--branch` の段階は失敗、ほかは警告（再判定が要る段階）にする。完了条件の規則が無い段階は失敗
-4. `--main` では、分岐点に判定記録がある段階の `docs/<段階番号 2 桁>-<英名>/` を変え、`gates/gate-<n>.md` を変えていなければ失敗（指摘のコード `pr.rejudge.required`）
+4. `--main` では、分岐点に判定記録がある段階の `docs/<段階番号 2 桁>-<英名>/` を変え、`gates/gate-<n>.md` を変えていなければ失敗（指摘のコード `pr.rejudge.required`）。規則が `afterGate` で宣言した判定の後に作る成果物（12-3 リリース記録）の変更は数えない
 
 - 結果は標準出力に出し、ファイルに書かない（`--json` では段階ごとの結果を含む JSON）
 - `--github` の注釈: 警告は `::warning title=再判定が要る段階: GATE-<n>::…`、失敗は `::error title=GATE-<n> が不合格::…`、判定の後の成果物の変更は変えたファイルを `file` にした `::error`。不合格の段階の検査の詳細は `::group::` でまとめる。注釈はチェックの結果に含まれ、ワークフローの実行の要約と PR の Checks に出る。要約（`GITHUB_STEP_SUMMARY`）は、ワークフローの実行の要約のページに段階ごとの表で出る
@@ -289,6 +289,27 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
 | `ignoreFile` | 脆弱性スキャンの除外のファイル（`.trivyignore.yaml`）。YAML として読め、種類が `misconfigurations` か `vulnerabilities` で、各項目に `id` があり、`expired_at` が引用符なし（`ignore.format`）、`statement` が `idKind` の ID で始まり（`ignore.statement`）、その ID の判断が `allowed` のどれかで（`ignore.decision`）、`expired_at` が `expiry` のセルと同じ（`ignore.expiry`）こと。どれもエラー。ファイルが無ければ検査しない（`skip`） |
 
 - `countermeasures` の検査の ID は `countermeasures:choice`、`countermeasures:report`、`countermeasures:modules`、`ignoreFile` の検査の ID は `ignore:<id>`。`--subitem` では、その小項目の検査だけを行う（`countermeasures:modules` は行わない）
+
+### 段階 12 で足したキー
+
+[gates.md](../process/gates.md) の「段階 12 の完了条件」を、宣言で表すためのキー。
+
+| キー | 内容 |
+|---|---|
+| `artifacts[].afterGate` | 判定の後に作る成果物（`path` の 1 ファイル。例: 12-3 リリース記録）。ファイルが無ければ検査しない。判定記録の「対象」との差（`record.target.changed`）と、PR ごとの判定の後の成果物の変更（`pr.rejudge.required`）に数えない（L377） |
+| `tables[].rowValues[].inColumn` | 値（前後の `` ` `` を外したもの）が、表の列（`file` を省くと同じ文書）の値のどれかであること。無ければ `table.cell.unknown`（エラー。例: 環境が 8-2 の「環境」にある） |
+| `tables[].rowValues[].dir` | 値で `{value}` を置き換えたディレクトリがあること。無ければ `table.dir.missing`（エラー。例: `envs/{value}/`） |
+| `tables[].rowValues[].history` | 値が、入力記録 `file` の「更新履歴」で「入力」に `input` を含む最後の行の旧コミットと同じこと（旧コミットが 40 桁でなければ「—（初回）」）。違えば `table.cell.history`（エラー。例: 前の版に戻すの fe と be） |
+| `tables[].rowValues[].exempt` | `inColumn`、`dir`、`history`、`sameAs` を確かめない値（例: 「未決定」） |
+| `tables[].rowValues[].severity` | `oneOf` と `pattern` に合わないときの重大度。`warning` なら `table.cell.warning`（警告。合否を変えない。例: 実施の結果が不合格） |
+| `scopes[].where.startsWith` | 列 `column` の値がこの語で始まる行だけを範囲にする（`equals` と同じく `where` の中に書く。例: 「段階 12（」） |
+| `previous.pinned` | 入力記録 `file` の「入力」が `rows[].input` の行の固定先のコミットに、`rows[].stages` の各段階の `gates/gate-<n>.md` があり、判定が `decisions` のどれかであること。無ければ `previous.pinned.missing`、取得できなければ `previous.pinned.unavailable`、違えば `previous.pinned.decision`（どれもエラー。例: 段階 12 の段階 1〜6。L376） |
+| `workflow` | 手順とデプロイの workflow の整合（L375）。`file` の節 `section` の表の行を列 `operation` の値で起動・承認・疎通に分け、`workflowFrom` の列の値の中の `….yml` を YAML として読み、起動の行の入力の名前の集まりが `on.workflow_dispatch.inputs` と同じ（`workflow.inputs`）、承認の行の job の集まりが `environment` を持つ job と同じ（`workflow.approvals`）、疎通の行の job がある（`workflow.job.missing`）こと。`environment` は、起動の行のその入力の値が範囲の環境のセルと同じこと（`workflow.environment`） |
+| `release` | 判定の後の実施の記録（L377、L378）。`file` が無ければ検査しない。表の `commit` の行のコミットが HEAD の履歴にあり（`release.commit`）、そのコミットの `record` の判定が `decisions` のどれかで（`release.record.missing`、`release.record.decision`）、`same` と `inputs` の各行がそのコミットの文書のセルと同じ（`release.mismatch`。セルが無ければ `release.source.missing`）こと。`runUrl` の行の URL は、origin が GitHub ならそのリポジトリの実行の URL であること（`release.run.repo`） |
+
+- `workflow` の検査の ID は `workflow:<id>`、`release` の検査の ID は `release:<id>`。どちらも宣言した `subitem` の `--subitem` で行う
+- `workflow` の指摘はほかに、workflow のパスの誤り（`workflow.path`、`workflow.missing`）、YAML の誤り（`workflow.parse`）、`workflow_dispatch` が無い（`workflow.dispatch`）、手順の行が無い（`workflow.step.missing`）
+- `previous.pinned` は `previous` と同じく判定でだけ行う。`previous.passing` の段階の検査の結果は、1 回の検査（`--pr-check` の段階ごとの検査を含む）の中で段階ごとに 1 回だけ求めて使い回す
 
 ### 規則を変えるとき
 

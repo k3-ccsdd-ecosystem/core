@@ -52,6 +52,8 @@ const EXTRA_ALLOW = {
     "Bash(gh variable list *)",
     "Bash(gh api repos/*/environments*)",
     "Bash(gh api repos/*/actions/permissions/fork-pr-contributor-approval)",
+    // 段階 12 の実行の承認の履歴の読み取り（承認した人。L380）
+    "Bash(gh api repos/*/actions/runs/*/approvals)",
     // 段階 11 の単価の取得（宛先を固定したスクリプトだけ。L368）
     "Bash(node .ccsdd/scripts/aws-price.mjs *)",
   ],
@@ -423,6 +425,13 @@ describe("雛形の種類ごとの settings（L95）", () => {
       "gh issue create --title 'THR-1: 配信にレートの制限を置く' --label stage-11 --body-file .ccsdd/runs/issue-body-11-5-waf.md",
     ],
     ["infra", "gh pr view 12 --repo example-org/todo-be --json url,state"],
+    // 段階 12 のデプロイの実行と承認の履歴の読み取り（足す allow は承認の履歴だけ。L380）
+    [
+      "infra",
+      "gh run list --workflow deploy.yml --branch main --limit 20 --json databaseId,displayTitle,headSha,status,conclusion,attempt,startedAt,url",
+    ],
+    ["infra", "gh run view 123 --attempt 2 --json jobs,conclusion,headSha,attempt,startedAt"],
+    ["infra", "gh api repos/example-org/todo-infra/actions/runs/123/approvals"],
   ] as const)("%s の allow かつ deny でない: %s", (type, cmd) => {
     expect(deniedIn(SETTINGS[type], cmd)).toBe(false);
     expect(allowedIn(SETTINGS[type], cmd)).toBe(true);
@@ -457,6 +466,13 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["be", "node .ccsdd/scripts/aws-price.mjs AmazonEC2 ap-northeast-1"],
     ["infra", "node .ccsdd/scripts/run-stage.sh"],
     ["infra", "curl https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/index.json"],
+    // 承認の履歴の allow は読み取りの形だけ。jq の加工、ほかの実行の情報、ほかの種類には許さない（L380）
+    ["infra", "gh api repos/example-org/todo-infra/actions/runs/123/approvals --jq .[].user.login"],
+    ["infra", "gh api repos/example-org/todo-infra/actions/runs/123/attempts/2"],
+    ["infra", "gh api repos/example-org/todo-infra/actions/runs/123/logs"],
+    ["fe", "gh api repos/a/b/actions/runs/1/approvals"],
+    ["be", "gh api repos/a/b/actions/runs/1/approvals"],
+    ["spec", "gh api repos/a/b/actions/runs/1/approvals"],
   ] as const)("%s の allow に無い: %s", (type, cmd) => {
     expect(allowedIn(SETTINGS[type], cmd)).toBe(false);
   });
@@ -514,6 +530,18 @@ describe("雛形の種類ごとの settings（L95）", () => {
     "gh api repos/a/b/environments/production --field wait_timer=0",
     "gh api repos/a/b/environments/production --raw-field x=y",
     "gh api repos/a/b/environments/production --input body.json",
+    // 承認の履歴の allow（L380）を足しても、その宛先への書き込みと保留中のデプロイの承認は deny に一致する
+    "gh api -X POST repos/a/b/actions/runs/1/approvals",
+    "gh api repos/a/b/actions/runs/1/approvals -X POST",
+    "gh api repos/a/b/actions/runs/1/approvals --method POST",
+    "gh api repos/a/b/actions/runs/1/approvals --method=POST",
+    "gh api repos/a/b/actions/runs/1/approvals -f state=approved",
+    "gh api repos/a/b/actions/runs/1/approvals -F environment_ids[]=1",
+    "gh api repos/a/b/actions/runs/1/approvals --field state=approved",
+    "gh api repos/a/b/actions/runs/1/approvals --raw-field state=approved",
+    "gh api repos/a/b/actions/runs/1/approvals --input body.json",
+    "gh api repos/a/b/actions/runs/1/pending_deployments -f state=approved",
+    "gh api repos/a/b/actions/runs/1/pending_deployments -X POST --input approve.json",
     // aws CLI
     "aws sts get-caller-identity",
     "aws s3 ls",

@@ -11,8 +11,8 @@
 
 | 対象 | 元のコミット | workflow | 読む出力 | 確かめ方 |
 |---|---|---|---|---|
-| fe | 6666666666666666666666666666666666666666 | `deploy.yml` の build-fe と deploy-fe | fe_bucket_name | 代表画面の疎通 |
-| be | 4444444444444444444444444444444444444444 | `deploy.yml` の build-be と deploy-be | be_instance_id | ヘルスチェックの疎通 |
+| fe | 6666666666666666666666666666666666666666 | `.github/workflows/deploy.yml` の build-fe と deploy-fe | fe_bucket_name | 代表画面の疎通 |
+| be | 4444444444444444444444444444444444444444 | `.github/workflows/deploy.yml` の build-be と deploy-be | be_instance_id | ヘルスチェックの疎通 |
 
 ## ロールバック
 

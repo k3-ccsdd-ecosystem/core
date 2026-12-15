@@ -1,0 +1,44 @@
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: デプロイする環境
+        required: true
+        type: string
+
+run-name: deploy ${{ inputs.environment }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo check
+  build-fe:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo build-fe
+  build-be:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo build-be
+  deploy-fe:
+    needs: build-fe
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - run: echo deploy-fe
+  deploy-be:
+    needs: build-be
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - run: echo deploy-be
+  smoke:
+    needs: [deploy-fe, deploy-be]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo smoke
