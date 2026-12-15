@@ -72,6 +72,7 @@ flowchart LR
 
 - infra は fe だけを渡されて固定し、be と spec のコミットは fe の入力記録から決める。段階 6 で結合を確かめた組み合わせを、そのまま受け取るため（L276）
 - 段階 8 は同じ infra で、段階 7 の入力記録の fe と be のコミットをビルドしてデプロイする。インフラに載せるために要る be と fe の変更は、依頼の Issue で出し、fe の段階 6 と infra の段階 7 の再判定を経て受け取る（L289、L290）
+- 段階 9 は同じ infra で、監視の SaaS（New Relic）の設定を段階 8 と同じ環境の IaC に足す。be と fe への計装は依頼の Issue で出し、段階 8 の依頼と同じ道に加えて infra の段階 8 の再判定（デプロイのやり直し）を経て受け取る（L333）
 
 - 受け渡す成果物と受け取る小項目は、工程定義書の各段階の文書の「判定と引き渡し物」と、入力の固定の小項目（3-2、4-2、6-1、7-2）のインプットにある
 - 固定先の読み方、検査、更新は、機能仕様書の F2-4（段階をまたぐ参照の固定。[functions.md](../reference/ecosystem/functions.md)）
@@ -127,7 +128,7 @@ flowchart LR
   - 工程に関わるもの: 成果物ディレクトリ、CI（トリガー、権限、job の名前と、actions の部品の呼び出し）、ruleset の定義、作り方の README
   - アプリの技術: 構成規約（ルートの `CLAUDE.md`）、アプリの骨組み、雛形の部品（fe のモックの状態の選択、見本、部品の型ごとのスタイル）、依存とビルド・試験・lint の設定、試験の基盤（応答と契約の照合）、git の設定
   - コマンド: 契約の検証、モックサーバ、E2E、API クライアントの生成
-  - infra のクラウドとの連携: Terraform の骨組み（`envs/`、`modules/`）、AWS 側の最初の準備（`bootstrap/`）、plan / apply とデプロイの workflow（L294、L304）
+  - infra のクラウドとの連携: Terraform の骨組み（`envs/`、`modules/`、段階 9 の `observability/`）、AWS 側の最初の準備（`bootstrap/`）、plan / apply とデプロイの workflow（L294、L304、L342）
 - 製品リポジトリ（工程で作る）: 成果物、入力記録、判定記録、アプリのコード
 
 補足:
@@ -157,6 +158,8 @@ flowchart LR
 | AWS 側の最初の準備の apply と、GitHub の environment・secret・変数の設定（段階 8） | 人（所有者） |
 | IaC の実装と `terraform plan` | AI（apply はしない） |
 | apply とデプロイの承認、ロールバック（段階 8） | 人（所有者。承認した job を GitHub Actions が実行する） |
+| New Relic のアカウントとキーの用意、キーの SSM Parameter Store への配置、GitHub の変数と secret の設定（段階 9） | 人（所有者） |
+| 発報試験の操作（BE の停止、試験のしきい値の変数と apply の起動）と通知の受信の確認（段階 9） | 人（所有者。結果の記録は AI） |
 | PR ごとの機械チェックと配布物の照合 | GitHub Actions |
 | 検査の合格をマージの条件にすること | ruleset |
 | 判定の PR のマージ（判定の確定） | 人 |
