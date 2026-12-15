@@ -872,3 +872,32 @@ functions:
       - newrelic-nrql/action.yml # SLI の NRQL の NerdGraph での実行と合格の条件の比較（L348）
       - newrelic-nrql/nrql.sh
       - README.md # 「段階 10 の試験の部品」「system-test.yml からの呼び方」
+  F9-11:
+    core:
+      - claude/skills/ccsdd-security-cost/SKILL.md # 11-1〜11-4、11-8（脅威一覧、対策一覧、コスト見積、判断記録と除外、評価レポート。L357、L359〜L362、L366）
+      - claude/skills/ccsdd-issues/SKILL.md # 11-5（モジュールごとの Issue、依頼の一覧と依頼の Issue。L363、L364）
+      - claude/skills/ccsdd-implement/SKILL.md # 11-6（controls/ の対策と予算アラート。L363）
+      - claude/skills/ccsdd-test-result/SKILL.md # 11-7（対策の適用の後の再試験結果。L365）
+      - claude/skills/ccsdd-gate/SKILL.md # 11-9（評価承認。L367）
+      - claude/agents/infra-designer.md
+      - claude/agents/infra-developer.md
+      - claude/agents/reviewer.md # 検討の妥当さ、案と残存リスクの対応の観点
+      - templates/infra/11-security-cost/
+      - gate-checker/rules/stage-11.json # 段階 7〜10 の合格と GATE-10 の判定（previous）、検討の網羅、判断と案、除外、予算アラートと対策のモジュール、再試験（L367）
+      - gate-checker/src/countermeasures.ts # 判断と案と置き場の対応、評価レポートの Issue と PR、対策のモジュール、除外のファイル
+      - gate-checker/src/artifacts.ts # 図のブロックの名前（inBlock）、別の表の値（memberOf、refRows）、行の重複と期待の行（uniqueRows、expectedRows）、日時の順（lookup.after）、別ファイルのセルとの一致（rowValues.sameAs）
+      - gate-checker/src/run.ts
+      - gate-checker/src/types.ts
+      - claude/settings.infra.json # permissions.allow（aws-price.mjs。L368）
+      - scripts/aws-price.mjs # 単価の取得（宛先の固定、保存しない読み取り。L359）
+      - scripts/sync-core.ts # 段階 11 の skill と aws-price.mjs を infra に配る
+      - claude/rules/git-issue-pr.md # 段階 11 の作業ブランチの main の取り込み、Issue と依頼の Issue の題
+      - claude/rules/commands.md # 段階 11 の単価の取得と実行の読み取りのコマンド
+      - claude/rules/security.md # AWS の認証情報を使わないこと、判断と実績を所有者に残すこと
+      - claude/rules/delegation.md # 段階 11 の評価と作成の担当
+    actions:
+      - trivy-scan/action.yml # Trivy の版と SHA-256 を固定した導入、IaC と lock ファイルの検査、除外と期限、結果の行（L358）
+      - trivy-scan/trivy-scan.sh
+      - trivy-scan/trivy-scan.jq
+      - terraform-check/action.yml # IaC の静的検査の対象に controls/（L363）
+      - README.md # 「段階 11 の脆弱性スキャンの部品」

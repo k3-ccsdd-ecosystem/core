@@ -78,17 +78,41 @@ export function readCell(root: string, ref: CellRef): string | undefined {
   return row ? unquoteCell(row.cells[vi] ?? "") : undefined;
 }
 
+/** 文書の節の、列 columns をすべて持つ最初の表。節・表が無ければ undefined */
+export function tableWith(doc: MarkdownDoc, section: string, columns: string[]): Table | undefined {
+  const s = findSection(doc, section);
+  return s
+    ? parseTables(doc, s).find((t) => columns.every((c) => t.header.includes(c)))
+    : undefined;
+}
+
+/** 文書の表の列の値（前後の ` を外したもの）。節・表が無ければ undefined */
+export function columnIn(doc: MarkdownDoc, section: string, column: string): string[] | undefined {
+  const table = tableWith(doc, section, [column]);
+  if (!table) return undefined;
+  const ci = table.header.indexOf(column);
+  return table.rows.map((r) => unquoteCell(r.cells[ci] ?? ""));
+}
+
 /** 別ファイルの表の列の値（前後の ` を外したもの）。ファイル・節・表が無ければ undefined */
 export function readColumn(root: string, ref: ColumnRef): string[] | undefined {
   if (!exists(root, ref.file)) return undefined;
-  const doc = parseMarkdown(readText(root, ref.file));
-  const section = findSection(doc, ref.section);
-  if (!section) return undefined;
-  const table = parseTables(doc, section).find((t) => t.header.includes(ref.column));
-  if (!table) return undefined;
-  const ci = table.header.indexOf(ref.column);
-  return table.rows.map((r) => unquoteCell(r.cells[ci] ?? ""));
+  return columnIn(parseMarkdown(readText(root, ref.file)), ref.section, ref.column);
 }
+
+/** 文書（file を省くと doc）を読む。root が無いかファイルが無ければ undefined */
+function docOf(
+  doc: MarkdownDoc,
+  file: string | undefined,
+  root: string | undefined,
+): MarkdownDoc | undefined {
+  if (file === undefined) return doc;
+  if (root === undefined || !exists(root, file)) return undefined;
+  return parseMarkdown(readText(root, file));
+}
+
+/** 日時の形（YYYY-MM-DD HH:MM）。この形どうしは文字列の大小で前後を比べられる */
+const DATETIME = /^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}$/;
 
 /** 記入欄（{{...}}）を含む値。記入欄の残りは placeholder.remaining が報告する */
 const hasPlaceholder = (v: string) => /\{\{[^{}]*\}\}/.test(v);
@@ -351,6 +375,15 @@ function checkTableIn(
           row.line,
         );
       }
+      // 別ファイルのセルが無ければ、元の文書の検査が報告する
+      const same = r.sameAs && ctx.root !== undefined ? readCell(ctx.root, r.sameAs) : undefined;
+      if (r.sameAs && same !== undefined && !hasPlaceholder(same) && unquoteCell(v) !== same) {
+        err(
+          "table.cell.mismatch",
+          `${at}の値「${v}」が、${r.sameAs.file} の節「${r.sameAs.section}」の「${r.sameAs.key.equals}」の${r.sameAs.column}「${same}」と違います`,
+          row.line,
+        );
+      }
     }
   }
   for (const w of t.warnRows ?? []) {
@@ -460,6 +493,168 @@ function checkTableIn(
       }
     }
   }
+  findings.push(...checkRelations(doc, file, name, table, t, ctx));
+  return findings;
+}
+
+/** 表の行と、同じ文書のコードブロック・ほかの表との関係（inBlock、memberOf、uniqueRows、expectedRows、refRows） */
+function checkRelations(
+  doc: MarkdownDoc,
+  file: string,
+  name: string,
+  table: Table,
+  t: TableRule,
+  ctx: ArtifactContext,
+): Finding[] {
+  const findings: Finding[] = [];
+  const err = (code: string, message: string, line?: number) =>
+    findings.push({ code, severity: "error", message, file, line });
+  const col = (column: string) => table.header.indexOf(column);
+  const missingColumn = (column: string) =>
+    err("table.column.missing", `節「${name}」の表に列「${column}」がありません`, table.line);
+  const value = (cells: string[], i: number) => unquoteCell(cells[i] ?? "");
+  const skip = (v: string) => v === "" || hasPlaceholder(v);
+
+  if (t.inBlock) {
+    const s = findSection(doc, t.inBlock.section);
+    // 節かコードブロックが無ければ、sections と blocks の検査が報告する
+    const blocks = s ? blocksIn(doc, s) : [];
+    const text = blocks.map((b) => doc.lines.slice(b.line, b.endLine - 1).join("\n")).join("\n");
+    for (const column of blocks.length > 0 ? t.inBlock.columns : []) {
+      const i = col(column);
+      if (i < 0) {
+        missingColumn(column);
+        continue;
+      }
+      for (const row of table.rows) {
+        const v = value(row.cells, i);
+        if (skip(v) || text.includes(v)) continue;
+        err(
+          "table.block.missing",
+          `節「${name}」の表の列「${column}」の「${v}」が、節「${t.inBlock.section}」のコードブロックにありません`,
+          row.line,
+        );
+      }
+    }
+  }
+
+  for (const m of t.memberOf ?? []) {
+    const i = col(m.column);
+    if (i < 0) {
+      missingColumn(m.column);
+      continue;
+    }
+    const lists = m.from.map((ref) => {
+      const d = docOf(doc, ref.file, ctx.root);
+      return d ? columnIn(d, ref.section, ref.column) : undefined;
+    });
+    // 引く先の文書・表がどれも無ければ、その文書の検査が報告する
+    if (lists.every((l) => l === undefined)) continue;
+    const known = new Set(lists.flatMap((l) => l ?? []));
+    const where = m.from
+      .map((r) => `${r.file ? `${r.file} の` : ""}節「${r.section}」の列「${r.column}」`)
+      .join("か");
+    for (const row of table.rows) {
+      const v = value(row.cells, i);
+      if (skip(v) || known.has(v)) continue;
+      err(
+        "table.cell.unknown",
+        `節「${name}」の表の列「${m.column}」の「${v}」が、${where}にありません`,
+        row.line,
+      );
+    }
+  }
+
+  if (t.uniqueRows) {
+    const idx = t.uniqueRows.map(col);
+    const absent = t.uniqueRows.filter((_, k) => (idx[k] ?? -1) < 0);
+    for (const c of absent) missingColumn(c);
+    const seen = new Set<string>();
+    for (const row of absent.length > 0 ? [] : table.rows) {
+      const parts = idx.map((i) => value(row.cells, i));
+      if (parts.some(skip)) continue;
+      const key = parts.join("\u0000");
+      if (!seen.has(key)) {
+        seen.add(key);
+        continue;
+      }
+      const shown = t.uniqueRows.map((c, k) => `${c}「${parts[k]}」`).join("、");
+      err("table.row.duplicate", `節「${name}」の表で、${shown}の行が重なっています`, row.line);
+    }
+  }
+
+  if (t.expectedRows) {
+    const [ca, cb] = t.expectedRows.columns;
+    const ia = col(ca);
+    const ib = col(cb);
+    if (ia < 0 || ib < 0) missingColumn(ia < 0 ? ca : cb);
+    else {
+      const have = new Set(
+        table.rows.map((r) => `${value(r.cells, ia)}\u0000${value(r.cells, ib)}`),
+      );
+      for (const f of t.expectedRows.from) {
+        // 引く先の節・表の欠落は、その表の検査が報告する
+        const other = tableWith(doc, f.section, f.by ? [f.column, f.by] : [f.column]);
+        if (!other) continue;
+        const ci = other.header.indexOf(f.column);
+        const bi = f.by ? other.header.indexOf(f.by) : -1;
+        for (const r of other.rows) {
+          const target = value(r.cells, ci);
+          // 種類の値の誤りは、引く先の表の allowedValues が報告する
+          const want = f.values[f.by ? value(r.cells, bi) : "*"];
+          if (skip(target) || !want) continue;
+          for (const w of want) {
+            if (have.has(`${target}\u0000${w}`)) continue;
+            err(
+              "table.row.missing",
+              `節「${name}」の表に、${ca}「${target}」・${cb}「${w}」の行がありません（節「${f.section}」の行）`,
+              table.line,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  for (const rr of t.refRows ?? []) {
+    const ci = col(rr.column);
+    if (ci < 0) {
+      missingColumn(rr.column);
+      continue;
+    }
+    const ids = ctx.ids;
+    const d = docOf(doc, rr.file, ctx.root);
+    // 引く先の文書・表の欠落は、その文書の検査が報告する
+    const other = d ? tableWith(d, rr.section, [rr.key]) : undefined;
+    if (!ids || !other) continue;
+    const ki = other.header.indexOf(rr.key);
+    const where = `${rr.file ? `${rr.file} の` : ""}節「${rr.section}」`;
+    for (const row of table.rows) {
+      for (const tk of ids.tokens(file, [row.cells[ci] ?? ""])) {
+        if (tk.kind !== rr.idKind) continue;
+        // 引けない ID（未解決の参照）は、ID の検査が報告する
+        const hit = other.rows.find((r) => value(r.cells, ki) === tk.id);
+        if (!hit) continue;
+        for (const [mine, theirs] of Object.entries(rr.same)) {
+          const mi = col(mine);
+          const ti = other.header.indexOf(theirs);
+          if (mi < 0) {
+            missingColumn(mine);
+            continue;
+          }
+          if (ti < 0) continue;
+          const a = value(row.cells, mi);
+          const b = value(hit.cells, ti);
+          if (skip(a) || skip(b) || a === b) continue;
+          err(
+            "table.cell.mismatch",
+            `節「${name}」の表の ${tk.id} の行の列「${mine}」の「${a}」が、${where}の ${tk.id} の列「${theirs}」の「${b}」と違います`,
+            row.line,
+          );
+        }
+      }
+    }
+  }
   return findings;
 }
 
@@ -488,6 +683,14 @@ function checkLookup(
     : undefined;
   if (!other) return findings;
   const ki = other.header.indexOf(l.key);
+  // 比べる日時（節 after.section の列 after.of の、形の合う最後の日時）。無ければ比べない
+  const after = l.after;
+  const latest = after
+    ? (columnIn(doc, after.section, after.of) ?? [])
+        .filter((v) => DATETIME.test(v))
+        .sort()
+        .at(-1)
+    : undefined;
   for (const row of table.rows) {
     const v = unquoteCell(row.cells[ci] ?? "");
     if (v === "" || hasPlaceholder(v) || (l.skip ?? []).includes(v)) continue;
@@ -501,6 +704,18 @@ function checkLookup(
         row.line,
       );
       continue;
+    }
+    if (after && latest !== undefined) {
+      const ai = other.header.indexOf(after.column);
+      const when = ai < 0 ? "" : unquoteCell(hit.cells[ai] ?? "");
+      // 列の欠落と日時の形の誤りは、引く先の表の検査が報告する
+      if (DATETIME.test(when) && when <= latest) {
+        err(
+          "table.cell.order",
+          `節「${name}」の表の「${v}」の、節「${l.section}」の${after.column}「${when}」が、節「${after.section}」の${after.of}の最後（${latest}）より後ではありません`,
+          row.line,
+        );
+      }
     }
     for (const [column, input] of Object.entries(l.inputs ?? {})) {
       const oi = other.header.indexOf(column);

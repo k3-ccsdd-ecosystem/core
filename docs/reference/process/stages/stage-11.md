@@ -29,7 +29,7 @@
 | 11-5 | 作成 | 対策の Issue 起票 | 11-4 判断記録、11-2 対策一覧、11-3 コスト見積 | 実装の Issue（モジュールごとに 1 件）、依頼の一覧（`docs/11-security-cost/requests.md`）、be と fe への依頼の Issue |
 | 11-6 | 作成 | 実装ループ（予算アラートと infra 側の対策） | 11-5 Issue、11-2 対策一覧、11-3 コスト見積 | IaC コード（`controls/<モジュール>/`、`envs/<環境>/`、段階 8・9 のモジュール）、実装の PR（Issue ごと） |
 | 11-7 | 確認 | 対策適用後の再試験 | 11-6 IaC コード、10-2 外部結合試験シナリオ、10-3 負荷試験シナリオ、試験の workflow の実行、所有者が渡す原因 | 再試験結果（`docs/11-security-cost/retest.md`） |
-| 11-8 | 確認 | 評価レポートの作成 | 11-4 判断記録、11-5 Issue、11-6 実装の PR、11-7 再試験結果、11-3 コスト見積、所有者が渡す費用の実績 | 評価レポート（`docs/11-security-cost/report.md`） |
+| 11-8 | 確認 | 評価レポートの作成 | 11-4 判断記録、11-5 Issue、11-6 実装の PR、11-7 再試験結果、11-3 コスト見積、所有者が渡す費用の実績 | 評価レポート（`docs/11-security-cost/evaluation.md`） |
 | 11-9 | 判定 | 評価承認 | 11-1〜11-8 の成果物 | 判定記録（`gates/gate-11.md`、`gates/gate-11.result.json`） |
 
 - 段階 11 は段階 7〜10 と同じ infra リポジトリで行い、入力の固定の小項目を持たない。他リポジトリの成果物は、7-2 と 10-1 の入力記録の固定先から読み、同じリポジトリの成果物（7-3、段階 8〜10）は作業ツリーで読む（「小項目ごとの決まり」の「入力の読み方」）
@@ -43,15 +43,15 @@
 
 | ID | テンプレート | skill | subagent | 機械チェック |
 |---|---|---|---|---|
-| 11-1 | `infra/11-security-cost/threats.md` | `ccsdd-security-cost`（実装前） | infra-designer | 必須節、データフロー図の図、表の全列、種類の値、全リソースが要素にある、全要素と全データフローに検討の行、表か「なし」、`THR` の形式・重複・参照 |
-| 11-2 | `infra/11-security-cost/countermeasures.md` | `ccsdd-security-cost`（実装前） | infra-designer | 必須節、表の全列、全脅威に対策の行、置き場の形、金額の形、単価の出所 |
-| 11-3 | `infra/11-security-cost/cost.md` | `ccsdd-security-cost`（実装前） | infra-designer | 必須節、表の全列、全リソースに見積の行、使用量の出所の値、予算アラートの置き場の形、表か「なし」 |
-| 11-4 | `infra/11-security-cost/decisions.md` | `ccsdd-security-cost`（実装前） | infra-designer | 必須節、表の全列、全脅威に判断の行、判断の値、対策の案が対策一覧にある、除外の行と判断の一致 |
-| 11-5 | `common/issue.md`、`infra/11-security-cost/requests.md` | `ccsdd-issues`（実装前） | infra-developer | 依頼の一覧の必須節、表か「なし」、表の全列、状態の値（判定の PR の CI が段階の Issue の完了を検査する） |
-| 11-6 | `common/pr.md` | `ccsdd-implement`（実装前） | infra-developer | —（実装の PR ごとに CI が IaC の検査、脆弱性スキャン、plan、PR の本文を検査する） |
-| 11-7 | `infra/11-security-cost/retest.md` | `ccsdd-test-result`（実装前） | infra-developer | 必須節、表の全列、全シナリオに結果、結果の値、実行が対策の適用の後、コミットの形、原因と状態の値 |
-| 11-8 | `infra/11-security-cost/report.md` | `ccsdd-security-cost`（実装前） | infra-designer | 必須節、表の全列、全脅威に行、対策の Issue と PR の URL、金額の形 |
-| 11-9 | `common/gate.md` | `ccsdd-gate`（実装前） | reviewer | 段階 11 の完了条件のすべて（全脅威の判断、予算アラートの実装、見直し周期、全再試験の合格、段階 7〜10 に再判定が要らないことを含む）。CI では判定記録、IaC の検査、脆弱性スキャン、段階の Issue の完了も |
+| 11-1 | `infra/11-security-cost/threats.md` | `ccsdd-security-cost` | infra-designer | 必須節、データフロー図の図、表の全列、種類の値、全リソースが要素にある、全要素と全データフローに検討の行、表か「なし」、`THR` の形式・重複・参照 |
+| 11-2 | `infra/11-security-cost/countermeasures.md` | `ccsdd-security-cost` | infra-designer | 必須節、表の全列、全脅威に対策の行、置き場の形、金額の形、単価の出所 |
+| 11-3 | `infra/11-security-cost/cost.md` | `ccsdd-security-cost` | infra-designer | 必須節、表の全列、全リソースに見積の行、使用量の出所の値、予算アラートの置き場の形、表か「なし」 |
+| 11-4 | `infra/11-security-cost/decisions.md` | `ccsdd-security-cost` | infra-designer | 必須節、表の全列、全脅威に判断の行、判断の値、対策の案が対策一覧にある、除外の行と判断の一致 |
+| 11-5 | `common/issue.md`、`infra/11-security-cost/requests.md` | `ccsdd-issues` | infra-developer | 依頼の一覧の必須節、表か「なし」、表の全列、状態の値（判定の PR の CI が段階の Issue の完了を検査する） |
+| 11-6 | `common/pr.md` | `ccsdd-implement` | infra-developer | —（実装の PR ごとに CI が IaC の検査、脆弱性スキャン、plan、PR の本文を検査する） |
+| 11-7 | `infra/11-security-cost/retest.md` | `ccsdd-test-result` | infra-developer | 必須節、表の全列、全シナリオに結果、結果の値、実行が対策の適用の後、コミットの形、原因と状態の値 |
+| 11-8 | `infra/11-security-cost/evaluation.md` | `ccsdd-security-cost` | infra-designer | 必須節、表の全列、全脅威に行、対策の Issue と PR の URL、金額の形 |
+| 11-9 | `common/gate.md` | `ccsdd-gate` | reviewer | 段階 11 の完了条件のすべて（全脅威の判断、予算アラートの実装、見直し周期、全再試験の合格、段階 7〜10 に再判定が要らないことを含む）。CI では判定記録、IaC の検査、脆弱性スキャン、段階の Issue の完了も |
 
 - 11-1〜11-4 と 11-8 は 1 つの skill が小項目ごとに作る。11-7 は、段階 10 の 10-4〜10-6 と同じ skill が、試験の workflow の実行の結果と Issue の状態を読み取りで確かめて書く
 - 対話の入口は無い。所有者が渡す事項（11-3 の見積の前提、11-4 の判断、11-7 の原因、11-8 の費用の実績）は、ヘッドレスの起動の引数で渡す（「小項目ごとの決まり」の「所有者が渡す事項」）
@@ -187,17 +187,24 @@
 
 ### 脆弱性スキャン
 
-- infra の CI の job `security-scan` が、actions の部品 `trivy-scan`（実装前）で Trivy を動かす。対象は、IaC（`envs/`、`modules/`、`observability/`、`controls/`）の設定の検査と、7-2 の入力記録の fe と be の固定先の lock ファイル（`package-lock.json`）の既知の脆弱性。重大度は HIGH と CRITICAL
+- infra の CI の job `security-scan`（template-infra は実装前）が、actions の部品 `trivy-scan` で Trivy を動かす。対象は、IaC（`envs/`、`modules/`、`observability/`、`controls/`）の設定の検査と、7-2 の入力記録の fe と be の固定先の lock ファイル（`package-lock.json`）の既知の脆弱性。重大度は HIGH と CRITICAL
 - job は `permissions: contents: read` だけで、environment、`id-token: write`、AWS の認証、secret を持たない。fe と be は公開のリポジトリを認証情報なしで取り出し、依存を入れず、lock ファイルだけを読む
-- 判定記録 `gates/gate-11.md` が木に無い間は、指摘を結果の行に出すだけで失敗にしない。木にあれば、除外に無い指摘で失敗にする（判定の PR と、判定の後の main）
-- 除外はリポジトリのルートの `.trivyignore.yaml`。11-4 の skill が、判断が受容か見送りの `THR` を表す指摘ごとに、`id`、`statement`（`THR-<n>` で始め、判断と決めた人を書く）、`expired_at`（11-4 の「次の見直し」の日）を書く。期限を過ぎると CI が失敗し、見直しを促す
-- 結果は job のログに、接頭辞 `ccsdd-result ` の 1 行の JSON で出る。11-1 の skill は、リモートの main の最新の CI の実行を `gh run list --workflow ci.yml --branch main` で探し、`gh run view <番号> --log --job <job の ID>` で読む
+- 判定記録 `gates/gate-11.md` が木に無い間は、指摘を結果の行に出すだけで失敗にしない。木にあれば、除外に無い指摘、期限切れの除外、形の誤った除外で失敗にする（判定の PR と、判定の後の main）。入力記録の行が読めない、取得の失敗、lock ファイルが無いは、判定記録の有無によらず失敗にする
+- 除外はリポジトリのルートの `.trivyignore.yaml`。11-4 の skill が、判断が受容か見送りの `THR` を表す指摘ごとに、`id`、`paths`、`statement`（`THR-<n>` で始め、判断と決めた人を書く）、`expired_at`（11-4 の「次の見直し」の日）を書く。期限を過ぎると CI が失敗し、見直しを促す
+  - 指摘の種類は `misconfigurations` と `vulnerabilities` だけを使う。ほかの種類は形の誤り
+  - `id` は Trivy の短い形（例: `AWS-0095`。`AVD-` を付けない）か `CVE-<年>-<番号>`。`paths` はリポジトリのルートからのパス（lock ファイルは `fe/package-lock.json`、`be/package-lock.json`）
+  - `expired_at` は引用符なしの `YYYY-MM-DD`。`statement` に「: 」を含めるなら、値の全体を引用符で囲む
+- 結果は job のログに、接頭辞 `ccsdd-result ` の 1 行の JSON で出る。11-1 の skill は、リモートの main の最新の CI の実行を `gh run list --workflow ci.yml --branch main` で探し、`gh run view <番号> --log --job <job の ID>` で読む。指摘は `targets[].findings[]`（`id`、`severity`、`location`、`title`、`fixed`）にあり、対象は `iac`、`fe`、`be`
+- 結果に指摘が無いことを、脅威が無いことの根拠にしない。Trivy 0.77.0 の `AWS-0107` は SSH と RDP の公開だけを指摘し、公開の入口（443 番を `0.0.0.0/0`）は指摘しない。fe と be の devDependencies は既定では検査しない（部品の入力 `include-dev-deps` が `false`）
 
 ### 単価の取得
 
 - 単価は、AWS Price List の公開ファイル（`https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/<サービスコード>/current/<リージョンコード>/index.csv`）から取る。認証は要らず、Claude は AWS の認証情報を使わない
-- 取得は core が配るスクリプト `node .ccsdd/scripts/aws-price.mjs <サービスコード> <リージョンコード> <属性>=<値> …`（実装前）で行う。スクリプトは、宛先を上の固定のホストに限り、ファイルを保存せずに CSV を 1 行ずつ読み、条件に合う行（SKU、項目、単位、単価、ファイルの版と公開日）だけを出す
-- 1 回の起動で複数の条件をまとめて渡し、大きなファイル（例: EC2 の東京リージョンの CSV は約 288 MB）を取り直す回数を減らす
+- 取得は core が配るスクリプト `node .ccsdd/scripts/aws-price.mjs <サービスコード> <リージョンコード> [--match] <列名>=<値> … [--match …]` で行う。スクリプトは、宛先を上の固定のホストに限り、ファイルを保存せずに CSV を 1 行ずつ読み、条件に合う行（SKU、項目、単位、単価、ファイルの版と公開日）だけを出す
+  - 条件の列名は CSV の列名（例: `TermType`、`Instance Type`、`CapacityStatus`、`usageType`）。`=` は一致、`~` は含む。条件を渡さなければ列名の一覧だけを出す
+  - 終了コードは 0 成功、1 取得か形式の誤り、2 引数の誤り（索引に無いコード、CSV に無い列名）
+- 1 回の起動で、条件のまとまりを `--match` で区切って渡し、大きなファイル（例: EC2 の東京リージョンの CSV は約 288 MB、全体を読むのに十数秒）を取り直す回数を減らす
+- CloudFront の日本のエッジの単価は、リージョンコード `aws-other` のファイルにある。EC2 のデータ転送（アウト）とパブリック IPv4 アドレスの単価は `AmazonEC2` のファイルに無い
 - 「単価」の出所にファイルの URL と版を、取得日に起動した日を書く。AWS 以外の費用は、公式の料金のページの URL を書く
 - 1 か月は 730 時間で計算する。無料枠と割引は差し引かない（アカウントの状態で変わり、Claude は確かめられないため）
 
@@ -253,7 +260,7 @@
 | 脅威一覧 | `docs/11-security-cost/threats.md` | 段階 12、見直し |
 | 判断記録 | `docs/11-security-cost/decisions.md` | 段階 12、見直し |
 | コスト見積 | `docs/11-security-cost/cost.md` | 段階 12 |
-| 評価レポート（脅威、対策、コスト、見直し周期） | `docs/11-security-cost/report.md` | 段階 12（リリース計画） |
+| 評価レポート（脅威、対策、コスト、見直し周期） | `docs/11-security-cost/evaluation.md` | 段階 12（リリース計画） |
 | 脆弱性スキャンの除外 | `.trivyignore.yaml` | 運用（期限で見直しを促す） |
 | IaC コード（対策と予算アラート） | `controls/` | 段階 12 |
 

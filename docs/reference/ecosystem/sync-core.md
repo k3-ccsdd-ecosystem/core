@@ -55,12 +55,13 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
 | `gate-checker/` | 完了条件の機械チェック CLI（TypeScript）。`rules/` に完了条件を宣言的に置く | `.ccsdd/gate-checker/`（`dist/` と `rules/`） | ○ | ○ | ○ | ○ |
 | `claude/` | 製品リポジトリの AI 設定（rules / agents / skills） | `.claude/` | 下の 3 行 | 下の 3 行 | 下の 3 行 | 下の 3 行 |
 | `claude/rules/`、`claude/agents/reviewer.md`、`claude/skills/ccsdd-gate/` | rule、品質担当の subagent、判定の skill | `.claude/` | ○ | ○ | ○ | ○ |
-| `claude/skills/` の段階の skill | 段階の skill | `.claude/skills/` | 段階 1・2 | 段階 3・6 | 段階 4・5 | 段階 7〜10 |
-| `claude/agents/` の工程担当の subagent | 工程担当の subagent | `.claude/agents/` | 段階 1・2 | 段階 3・6 | 段階 4・5 | 段階 7〜10 |
+| `claude/skills/` の段階の skill | 段階の skill | `.claude/skills/` | 段階 1・2 | 段階 3・6 | 段階 4・5 | 段階 7〜11 |
+| `claude/agents/` の工程担当の subagent | 工程担当の subagent | `.claude/agents/` | 段階 1・2 | 段階 3・6 | 段階 4・5 | 段階 7〜11 |
 | `claude/settings.json`、`claude/settings.fe.json`、`claude/settings.be.json`、`claude/settings.infra.json` | 雛形の種類（spec / fe / be / infra）ごとの settings（permissions） | `.claude/settings.json` | `claude/settings.json` | `claude/settings.fe.json` | `claude/settings.be.json` | `claude/settings.infra.json` |
 | `vendored/<種類>/skills/<skill 名>/` | 輸入物（skills-vendored から無改変で取り込んだ外部の skill とライセンスの写し）。輸入物ごとのライセンス（輸入の記録の SPDX の識別子）に従い、core の LICENSE（MIT）の対象の外 | `.claude/skills/<skill 名>/`（種類は置き場のディレクトリ名） | `vendored/common/skills/`、`vendored/spec/skills/` | `vendored/common/skills/`、`vendored/fe/skills/` | `vendored/common/skills/`、`vendored/be/skills/` | `vendored/common/skills/`、`vendored/infra/skills/` |
 | `vendored/vendored.lock` | 輸入の記録（出所、ライセンス、ファイルごとの hash） | 配布しない | — | — | — | — |
 | `scripts/run-stage.sh` | 製品リポジトリで段階の skill をヘッドレス起動する | `.ccsdd/scripts/run-stage.sh` | ○ | ○ | ○ | ○ |
+| `scripts/aws-price.mjs` | AWS Price List の公開ファイルから単価の行を取り出す（段階 11。L359） | `.ccsdd/scripts/aws-price.mjs` | — | — | — | ○ |
 | `scripts/sync-core.sh`（本体は `sync-core.ts`） | core の配布物を雛形の種類ごとに対象リポジトリへコピーし `core.lock` を書く | 配布しない（core から実行） | — | — | — | — |
 | `scripts/import-vendored.ts` | 輸入物の取り込みと、輸入物と輸入の記録の照合（`--check`） | 配布しない | — | — | — | — |
 | `scripts/check-spec-assets.ts` | 機能と資材の対応表（`docs/reference/ecosystem/assets.yaml`）の検査（core と、`--repo` で渡した雛形） | 配布しない | — | — | — | — |
@@ -70,7 +71,8 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
 - 種類の決め方
   - skill: SKILL.md の `metadata.ccsdd-stage` の段階。複数の種類の段階を担当する skill（`ccsdd-inputs`、`ccsdd-issues`、`ccsdd-implement`）は、その種類すべてに配る。`ccsdd-stage` の無い skill があると配布は終了コード 2
   - subagent: frontmatter の `skills` に並ぶ skill の種類の共通部分（全種類に配る skill と、core に無い skill は数えない）。`skills` に段階の skill が無ければ全種類
-  - 段階と種類の対応は `sync-core.ts` の `STAGE_TYPES`。段階 7〜10 の skill と subagent は infra だけに配り、spec / fe / be に配らない。種類の決まっていない段階 11 以降だけの skill は、どの種類にも配らない
+  - 段階と種類の対応は `sync-core.ts` の `STAGE_TYPES`。段階 7〜11 の skill と subagent は infra だけに配り、spec / fe / be に配らない。種類の決まっていない段階 12 以降だけの skill は、どの種類にも配らない
+  - スクリプト: `sync-core.ts` の `SCRIPT_TYPES` にあるスクリプトはその種類だけに配る（`aws-price.mjs` は infra だけ）。無いスクリプトは全種類に配る
   - 輸入物: 置き場のディレクトリ名（`vendored/common/` は全種類）。SKILL.md の `metadata.ccsdd-stage` は読まない。skill 名が `claude/skills/` の skill 名と重なると配布は終了コード 2。輸入の記録（`vendored/vendored.lock`）は配らない
 - settings の中身
   - fe・be の settings は、spec の allow と deny に次を足したもの。依存の導入（`npm ci`、`npm install`）は許可しない
