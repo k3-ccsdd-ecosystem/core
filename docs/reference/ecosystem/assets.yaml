@@ -549,6 +549,7 @@ functions:
       - README.md # 「製品リポジトリの作り方」
       - CLAUDE.md # 構成規約（層とディレクトリ、雛形と core が持つファイル。L283）
       - docs/07-nfr/.gitkeep
+      - docs/09-observability/.gitkeep
       - gates/.gitkeep
       - .github/workflows/
       - .github/rulesets/
@@ -824,6 +825,13 @@ functions:
       - claude/rules/commands.md # 段階 9 の監視の IaC の検査と apply の実行の読み取りのコマンド
       - claude/rules/security.md # New Relic のアカウント ID、画面の URL、キーの値、通知先のメールを書かない（L336、L337）
       - claude/rules/delegation.md # 段階 9 の設計と作成の担当
+    template-infra:
+      - observability/.gitkeep # 監視のモジュールの置き場（L335）
+      - CLAUDE.md # 構成規約（observability/ の置き場、New Relic の provider と認証、ライセンスキーの読み方、ブラウザの値の出力の名前、試験のしきい値の変数。L342）
+      - .github/workflows/ci.yml # job plan の New Relic の認証と監視の変数（L337）
+      - .github/workflows/apply.yml # job plan と apply の New Relic の認証と監視の変数、observability/ の push（L337）
+      - .github/workflows/deploy.yml # ブラウザエージェントの値の fe のビルドへの受け渡し（L336）
+      - README.md # 「New Relic の準備」（L342）
     actions:
       - ssm-parameter-env/action.yml # plan と apply の job への New Relic の User キーの受け渡し（L337）
       - terraform-check/action.yml # observability/ のモジュールの整形と tflint（L342）
