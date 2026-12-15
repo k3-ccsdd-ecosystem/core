@@ -8,7 +8,7 @@ import { checkTokens } from "./dtcg.js";
 import { exists, globFiles, matchesAny, readText, stemOf } from "./files.js";
 import { checkGenerated, type PinnedSource } from "./generated.js";
 import { checkFeature } from "./gherkin.js";
-import { git, runGit } from "./git.js";
+import { git, readBlobs, runGit } from "./git.js";
 import { IdClassifier, type IdToken, isDefinitionToken } from "./ids.js";
 import {
   checkInputs,
@@ -31,10 +31,12 @@ import {
 } from "./markdown.js";
 import { checkOpenApi } from "./openapi.js";
 import { checkPrBody, type IssueJson } from "./pr-body.js";
+import { checkRelease, checkWorkflow } from "./release.js";
 import { type FeatureState, type IdScan, Resolver, scanIds } from "./scan.js";
 import { evaluateScopes, type ScopeValue } from "./scopes.js";
 import {
   type ArtifactRule,
+  type CellRef,
   type CheckResult,
   ConfigError,
   type Finding,
@@ -60,6 +62,8 @@ export interface RunOptions {
   now?: Date;
   /** 固定先の更新の検知（main の取得。警告だけ）を行う（既定 true。前の段階の検査の中では行わない） */
   detectUpdates?: boolean;
+  /** 前の段階の検査の結果（段階 → 結果）。入れ子の前の段階の検査で同じ段階を検査し直さないために共有する */
+  previousCache?: Map<number, GateResult>;
 }
 
 export interface RunOutput {
@@ -335,7 +339,96 @@ function validateStageKeys(rules: StageRules, problems: string[]): string[] {
     }
     kinds.push(ig.idKind);
   }
+  const str = (v: unknown) => typeof v === "string" && v !== "";
+  const cellRef = (c: unknown) => {
+    const r = c as Partial<CellRef> | undefined;
+    return (
+      [r?.file, r?.section, r?.column, r?.key?.column].every(str) &&
+      typeof r?.key?.equals === "string"
+    );
+  };
+  for (const a of rules.artifacts ?? []) {
+    if (a.afterGate === true && a.path === undefined) {
+      problems.push(`成果物 ${a.id} の afterGate には path が必要です`);
+    }
+    for (const t of a.tables ?? []) {
+      for (const r of t.rowValues ?? []) {
+        const at = `成果物 ${a.id} の節 ${t.section} の rowValues（${r.key?.equals}）`;
+        if (r.inColumn !== undefined && !(str(r.inColumn.section) && str(r.inColumn.column))) {
+          problems.push(`${at} の inColumn に section と column が必要です`);
+        }
+        if (r.dir !== undefined && !(str(r.dir) && r.dir.includes("{value}"))) {
+          problems.push(`${at} の dir に {value} を含むパスが必要です`);
+        }
+        if (r.history !== undefined && !(str(r.history.file) && str(r.history.input))) {
+          problems.push(`${at} の history に file と input が必要です`);
+        }
+        if (r.severity !== undefined && r.severity !== "error" && r.severity !== "warning") {
+          problems.push(`${at} の severity は error か warning です`);
+        }
+      }
+    }
+  }
+  for (const [name, s] of Object.entries(scopes)) {
+    if (
+      s.where !== undefined &&
+      !(str(s.where.column) && (typeof s.where.equals === "string" || str(s.where.startsWith)))
+    ) {
+      problems.push(`範囲 ${name} の where に column と、equals か startsWith が必要です`);
+    }
+  }
+  const pinned = rules.previous?.pinned;
+  if (
+    pinned !== undefined &&
+    (!str(pinned.file) ||
+      !Array.isArray(pinned.decisions) ||
+      !Array.isArray(pinned.rows) ||
+      pinned.rows.some((r) => !str(r.input) || !Array.isArray(r.stages)))
+  ) {
+    problems.push("previous.pinned に file、rows（input と stages）、decisions が必要です");
+  }
+  if (pinned !== undefined && !(rules.inputs?.length ?? 0)) {
+    problems.push("previous.pinned を使うとき、inputs[] が必要です");
+  }
+  const wf = rules.workflow;
+  if (
+    wf !== undefined &&
+    (![wf.id, wf.title, wf.subitem, wf.file, wf.section].every(str) ||
+      ![wf.columns?.operation, wf.columns?.workflow, wf.columns?.inputs, wf.columns?.job].every(
+        str,
+      ) ||
+      ![wf.operations?.dispatch, wf.operations?.approve, wf.operations?.smoke].every(str) ||
+      ![wf.workflowFrom?.file, wf.workflowFrom?.section, wf.workflowFrom?.column].every(str) ||
+      (wf.environment !== undefined &&
+        !(str(wf.environment.input) && cellRef(wf.environment.cell))))
+  ) {
+    problems.push(
+      "workflow に id、title、subitem、file、section、columns（operation、workflow、inputs、job）、operations（dispatch、approve、smoke）、workflowFrom（file、section、column）が必要です（environment には input と cell）",
+    );
+  }
+  const rel = rules.release;
+  if (
+    rel !== undefined &&
+    (![rel.id, rel.title, rel.subitem, rel.file, rel.section, rel.commit, rel.record?.path].every(
+      str,
+    ) ||
+      !Array.isArray(rel.record?.decisions) ||
+      !Array.isArray(rel.same) ||
+      rel.same.some((s) => !str(s.item) || !cellRef(s.cell)) ||
+      (rel.inputs ?? []).some((i) => ![i.item, i.file, i.input].every(str)))
+  ) {
+    problems.push(
+      "release に id、title、subitem、file、section、commit、record（path、decisions）、same（item と cell）が必要です（inputs には item、file、input）",
+    );
+  }
   return kinds;
+}
+
+/** 判定の後に作る成果物のパス（record.target と pr.rejudge から外す。L377） */
+export function afterGatePaths(rules: StageRules): string[] {
+  return (rules.artifacts ?? []).flatMap((a) =>
+    a.afterGate === true && a.path !== undefined ? [a.path] : [],
+  );
 }
 
 export function loadRules(
@@ -800,7 +893,8 @@ export const stageDocsPathspec = (stage: number) =>
   `:(glob)docs/${String(stage).padStart(2, "0")}-*/**`;
 
 /**
- * 「対象」のコミットが HEAD の履歴にあり、そのコミットと作業ツリーの間で段階の成果物の置き場に差が無い（L191）。
+ * 「対象」のコミットが HEAD の履歴にあり、そのコミットと作業ツリーの間で段階の成果物の置き場に差が無い（L191。
+ * 判定の後に作る成果物は除く）。
  * ルートが git の作業ツリーのトップでないとき（git 管理外、別のリポジトリの中の試験の資材など）と、
  * コミットが 1 つも無いリポジトリ（判定記録がまだコミットされていない）では検査しない。
  */
@@ -836,8 +930,10 @@ function checkTarget(root: string, doc: MarkdownDoc, rules: StageRules): Finding
     }
     const changed = git(root, ["diff", "--name-only", "--no-renames", commit, "--", spec]);
     const untracked = git(root, ["ls-files", "--others", "--exclude-standard", "--", spec]);
+    // 判定の後に作る成果物（例: 段階 12 のリリース記録）の変更は数えない（L377）
+    const after = new Set(afterGatePaths(rules).map(normalizePath));
     const files = [...(changed ?? "").split("\n"), ...(untracked ?? "").split("\n")].filter(
-      (f) => f !== "",
+      (f) => f !== "" && !after.has(normalizePath(f)),
     );
     if (changed === null || untracked === null) {
       err("record.target.commit", `「対象」のコミット ${value} との差分を読めません`, line);
@@ -895,9 +991,10 @@ function inputSources(inputs: InputsState): Map<string, PinnedSource> {
  * 同じリポジトリの前の段階（docs/reference/process/gates.md の段階 9 の「前の段階」。L340）:
  * 判定記録の判定の値と、前の段階の完了条件の検査（判定記録を含む。PR ごとの検査と同じ形）の合否
  */
-function checkPrevious(options: RunOptions, rule: PreviousRule): CheckResult {
+function checkPrevious(options: RunOptions, rule: PreviousRule, inputs: InputsState): CheckResult {
   const { root } = options;
   const findings: Finding[] = [];
+  if (rule.pinned) findings.push(...checkPinnedRecords(rule.pinned, inputs));
   if (rule.record) {
     const { stage, decisions } = rule.record;
     const path = `gates/gate-${stage}.md`;
@@ -922,17 +1019,22 @@ function checkPrevious(options: RunOptions, rule: PreviousRule): CheckResult {
       }
     }
   }
+  const cache = options.previousCache ?? new Map<number, GateResult>();
   for (const stage of rule.passing ?? []) {
-    const { result } = runGate({
-      stage,
-      root,
-      rulesDir: options.rulesDir,
-      record: true,
-      write: false,
-      now: options.now,
-      // 更新の検知は警告だけで合否を変えないため、前の段階の検査では main を取得しない
-      detectUpdates: false,
-    });
+    const result =
+      cache.get(stage) ??
+      runGate({
+        stage,
+        root,
+        rulesDir: options.rulesDir,
+        record: true,
+        write: false,
+        now: options.now,
+        // 更新の検知は警告だけで合否を変えないため、前の段階の検査では main を取得しない
+        detectUpdates: false,
+        previousCache: cache,
+      }).result;
+    cache.set(stage, result);
     if (result.passed) continue;
     const failed = result.checks.filter((c) => c.status === "fail").map((c) => c.title);
     const shown =
@@ -944,6 +1046,60 @@ function checkPrevious(options: RunOptions, rule: PreviousRule): CheckResult {
     });
   }
   return check("previous", "前の段階", findings);
+}
+
+/**
+ * 他リポジトリの段階の判定記録（docs/reference/process/gates.md の段階 12 の「前の段階」。L376）:
+ * 入力記録の行の固定先のコミットにある gates/gate-<n>.md の判定の値
+ */
+function checkPinnedRecords(
+  rule: NonNullable<PreviousRule["pinned"]>,
+  inputs: InputsState,
+): Finding[] {
+  const findings: Finding[] = [];
+  const file = rule.file;
+  const err = (code: string, message: string, line?: number) =>
+    findings.push({ code, severity: "error", message, file, line });
+  const rows = inputs.records.find((r) => normalizePath(r.rule.path) === normalizePath(file))?.rows;
+  for (const { input, stages } of rule.rows) {
+    const st = rows?.find((r) => r.row.input === input);
+    if (!st) {
+      err("previous.pinned.missing", `入力記録 ${file} に「${input}」の行がありません`);
+      continue;
+    }
+    const { repo, commit, line } = st.row;
+    if (!st.available || inputs.top === null) {
+      // 形式と取得の失敗は入力記録の検査が報告する
+      err(
+        "previous.pinned.unavailable",
+        `「${input}」の固定先（${repo} のコミット ${commit.slice(0, 7)}）を読めないため、段階 ${stages.join("・")} の判定記録を確かめられません`,
+        line,
+      );
+      continue;
+    }
+    const paths = stages.map((n) => `gates/gate-${n}.md`);
+    const blobs = readBlobs(inputs.top, commit, paths);
+    for (const path of paths) {
+      const blob = blobs.get(path);
+      if (!blob) {
+        err(
+          "previous.pinned.missing",
+          `「${input}」の固定先（${repo} のコミット ${commit.slice(0, 7)}）に判定記録 ${path} がありません`,
+          line,
+        );
+        continue;
+      }
+      const decision = findFields(parseMarkdown(blob.toString("utf8")), "判定")[0]?.value ?? "";
+      if (!rule.decisions.includes(decision)) {
+        err(
+          "previous.pinned.decision",
+          `「${input}」の固定先（${repo} のコミット ${commit.slice(0, 7)}）の ${path} の判定が「${decision}」です（${rule.decisions.join(" か ")} が必要）`,
+          line,
+        );
+      }
+    }
+  }
+  return findings;
 }
 
 export function runGate(options: RunOptions): RunOutput {
@@ -1001,6 +1157,10 @@ export function runGate(options: RunOptions): RunOutput {
       check: checkIgnoreFile(root, rules.ignoreFile, classifier),
     });
   }
+  if (rules.workflow)
+    bySubitem.push({ subitem: rules.workflow.subitem, check: checkWorkflow(root, rules.workflow) });
+  if (rules.release)
+    bySubitem.push({ subitem: rules.release.subitem, check: checkRelease(root, rules.release) });
   for (const r of inputs.records) {
     // 固定先の更新の検知（main の取得）は、入力記録を検査するときだけ行う
     const detectUpdates = options.detectUpdates !== false && (gate || subitem === r.rule.subitem);
@@ -1011,7 +1171,7 @@ export function runGate(options: RunOptions): RunOutput {
   }
   let checks = bySubitem.sort((a, b) => compareIds(a.subitem, b.subitem)).map((x) => x.check);
   // 前の段階の検査は判定でだけ行う（小項目の機械チェックの合否に含めないため、前の段階の検査も動かさない）
-  if (gate && rules.previous) checks.unshift(checkPrevious(options, rules.previous));
+  if (gate && rules.previous) checks.unshift(checkPrevious(options, rules.previous, inputs));
 
   const scopes = evaluateScopes(
     rules.scopes ?? {},

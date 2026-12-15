@@ -74,8 +74,10 @@ export function evaluateScopes(
     const parent = rule.referencing ? evaluate(rule.referencing.scope) : undefined;
     if (parent) value.problems.push(...parent.problems);
     for (const row of t.rows) {
-      if (rule.where && unquoteCell(cell(row.cells, rule.where.column)) !== rule.where.equals) {
-        continue;
+      if (rule.where) {
+        const v = unquoteCell(cell(row.cells, rule.where.column));
+        if (rule.where.equals !== undefined && v !== rule.where.equals) continue;
+        if (rule.where.startsWith !== undefined && !v.startsWith(rule.where.startsWith)) continue;
       }
       if (rule.referencing && parent) {
         const refs = ids.tokens(src.label, [cell(row.cells, rule.referencing.column)]);

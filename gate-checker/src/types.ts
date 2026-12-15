@@ -183,6 +183,19 @@ export interface RowValueRule {
   input?: string;
   /** 値（前後の ` を外したもの）が、別ファイルの表のセルの値と同じこと（セルが無ければ、元の文書の検査が報告する） */
   sameAs?: CellRef;
+  /** 値（前後の ` を外したもの）が、表の列（file を省くと同じ文書）の値のどれかであること（例: 環境が 8-2 の「環境」にある） */
+  inColumn?: TableColumnRef;
+  /** 値（前後の ` を外したもの）で {value} を置き換えたパスのディレクトリがあること（例: envs/{value}/） */
+  dir?: string;
+  /**
+   * 値が、入力記録 file の「更新履歴」で「入力」に input（例: "6-3"）を含む最後の行の旧コミットと同じこと。
+   * 旧コミットが 40 桁でなければ（初回の「—」、増えた入力の「追加」）「—（初回）」と同じこと
+   */
+  history?: { file: string; input: string };
+  /** inColumn・dir・history・sameAs を確かめない値（例: 「未決定」） */
+  exempt?: string[];
+  /** oneOf・pattern に合わないときの重大度（既定 error。warning は table.cell.warning で、合否を変えない） */
+  severity?: Severity;
 }
 
 /** 表の行ごとの警告 */
@@ -271,6 +284,12 @@ export interface ArtifactRule {
   sourceSection?: string;
   /** 判定でだけ行い、--subitem では行わない */
   gateOnly?: boolean;
+  /**
+   * 判定の後に作る成果物（例: 12-3 リリース記録。L377）。ファイルが無ければ検査せず（required は false とみなす）、
+   * 判定記録の「対象」のコミットとの差（record.target.changed）と、PR ごとの判定の後の成果物の変更の検査
+   * （pr.rejudge.required）に数えない。path で 1 つのファイルを指す
+   */
+  afterGate?: boolean;
 }
 
 /** ID の定義場所。files に一致するファイルの定義位置にある ID を定義とみなす */
@@ -303,8 +322,8 @@ export interface ScopeRule {
   section?: string;
   /** 集める ID を書いた列 */
   column?: string;
-  /** 行の値による絞り込み: 列 column の値が equals の行だけ */
-  where?: { column: string; equals: string };
+  /** 行の値による絞り込み: 列 column の値が equals の行だけ（startsWith なら、その語で始まる行だけ。例: 「段階 12（」） */
+  where?: { column: string; equals?: string; startsWith?: string };
   /** 行の参照による絞り込み: 列 column に、集合 scope の ID がある行だけ */
   referencing?: { column: string; scope: string };
   /** 子の ID: 集合 childrenOf の各 ID の子（「<親の ID>-」で始まる、定義された ID） */
@@ -488,6 +507,50 @@ export interface RecordRule extends ArtifactRule {
 export interface PreviousRule {
   record?: { stage: number; decisions: string[] };
   passing?: number[];
+  /**
+   * 他リポジトリの段階の判定記録（例: 段階 12 の段階 1〜6。L376）: 入力記録 file の「入力」が rows[].input の行の
+   * 固定先のコミットに、rows[].stages の各段階の gates/gate-<n>.md があり、判定が decisions のどれか
+   */
+  pinned?: { file: string; rows: { input: string; stages: number[] }[]; decisions: string[] };
+}
+
+/**
+ * 手順とデプロイの workflow の整合（段階 12 のリリース計画。L375）。file の節 section の表の行を、列 operation の値で
+ * 起動（dispatch）・承認（approve）・疎通（smoke）に分け、workflow の YAML と照らす。workflow のパスは workflowFrom の列の
+ * 値の中の `….yml` / `….yaml`（例: 8-7 のデプロイ手順の「workflow」）
+ */
+export interface WorkflowRule {
+  id: string;
+  title: string;
+  subitem: string;
+  file: string;
+  section: string;
+  columns: { operation: string; workflow: string; inputs: string; job: string };
+  operations: { dispatch: string; approve: string; smoke: string };
+  workflowFrom: ColumnRef;
+  /** 起動の行の入力のうち、値を範囲の環境とそろえる入力の名前と、範囲の環境のセル（値が exempt なら比べない） */
+  environment?: { input: string; cell: CellRef; exempt?: string[] };
+}
+
+/**
+ * 判定の後の実施の記録（段階 12 のリリース記録。L377、L378）。file が無ければ検査しない。file の節 section の
+ * 「項目」「値」の表の commit の行のコミットが HEAD の履歴にあり、そのコミットの record の判定が decisions のどれかで、
+ * same の各行（この表の項目 → そのコミットのセル）が同じこと。runUrl の行の URL が、origin が GitHub なら
+ * そのリポジトリの実行の URL であること
+ */
+export interface ReleaseRule {
+  id: string;
+  title: string;
+  subitem: string;
+  file: string;
+  section: string;
+  commit: string;
+  runUrl?: string;
+  record: { path: string; decisions: string[] };
+  /** この表の項目 → 実施のコミットの文書のセル（例: 「環境」→ そのコミットの計画の範囲の「環境」） */
+  same: { item: string; cell: CellRef }[];
+  /** この表の項目 → 実施のコミットの入力記録 file の「入力」の行のコミット */
+  inputs?: { item: string; file: string; input: string }[];
 }
 
 /**
@@ -573,6 +636,8 @@ export interface StageRules {
   previous?: PreviousRule;
   countermeasures?: CountermeasureRule;
   ignoreFile?: IgnoreFileRule;
+  workflow?: WorkflowRule;
+  release?: ReleaseRule;
   record: RecordRule;
 }
 

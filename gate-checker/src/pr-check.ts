@@ -6,7 +6,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { git, gitTop, runGit } from "./git.js";
 import { formatText } from "./report.js";
-import { runGate } from "./run.js";
+import { afterGatePaths, loadRules, runGate } from "./run.js";
 import { ConfigError, type Finding, type GateResult } from "./types.js";
 
 export interface PrCheckOptions {
@@ -107,13 +107,22 @@ export function runPrCheck(options: PrCheckOptions): PrCheckResult {
     reasons.set(n, [...(reasons.get(n) ?? []), "branch"]);
   }
 
+  // 前の段階の検査の結果を段階をまたいで使い回す（同じ段階を何度も検査しない）
+  const previousCache = new Map<number, GateResult>();
   const stages: StageOutcome[] = [...reasons.keys()]
     .sort((a, b) => a - b)
     .map((stage) => {
       const why = reasons.get(stage) ?? [];
       const required = changed.has(stage) || why.includes("branch");
       try {
-        const { result } = runGate({ stage, root, rulesDir, record: true, write: false });
+        const { result } = runGate({
+          stage,
+          root,
+          rulesDir,
+          record: true,
+          write: false,
+          previousCache,
+        });
         const level: StageLevel = result.passed ? "pass" : required ? "fail" : "warn";
         return { stage, reasons: why, changed: changed.has(stage), level, result };
       } catch (e) {
@@ -129,10 +138,22 @@ export function runPrCheck(options: PrCheckOptions): PrCheckResult {
     });
 
   const postGate: Finding[] = [];
+  /** 段階の判定の後に作る成果物のパス（完了条件を読めなければ空。読めない理由は段階の検査が報告する） */
+  const afterGate = (stage: number): Set<string> => {
+    try {
+      return new Set(afterGatePaths(loadRules(rulesDir, stage).rules));
+    } catch (e) {
+      if (e instanceof ConfigError) return new Set();
+      throw e;
+    }
+  };
   if (options.toMain) {
-    for (const [stage, paths] of [...docsChanged].sort((a, b) => a[0] - b[0])) {
+    for (const [stage, all] of [...docsChanged].sort((a, b) => a[0] - b[0])) {
       const record = `gates/gate-${stage}.md`;
       if (recordChanged.has(stage)) continue;
+      // 判定の後に作る成果物（例: 段階 12 のリリース記録）の変更は再判定を求めない（L377）
+      const paths = all.filter((p) => !afterGate(stage).has(p));
+      if (paths.length === 0) continue;
       if (!runGit(root, ["cat-file", "-e", `${mergeBase}:${record}`]).ok) continue;
       const shown =
         paths.slice(0, 5).join("、") + (paths.length > 5 ? ` ほか ${paths.length - 5} 件` : "");

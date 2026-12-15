@@ -22,7 +22,7 @@
 | 段階全体の機械チェック | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --no-write` |
 | PR と CI | `gh pr view stage-<n>`、`gh pr checks stage-<n>` |
 
-段階 3〜11 では、加えて次のコマンドを使う（fe・be の settings の allow にある。infra の settings の allow には、段階のラベルと Issue を再び開くコマンドがあり、`npm run build`・`npm run contract`・`npm run generate:api`・`npm run e2e` が無い。段階 7〜10 はそれらの npm のコマンドを使わない）:
+段階 3〜12 では、加えて次のコマンドを使う（fe・be の settings の allow にある。infra の settings の allow には、段階のラベルと Issue を再び開くコマンドがあり、`npm run build`・`npm run contract`・`npm run generate:api`・`npm run e2e` が無い。段階 7〜10 はそれらの npm のコマンドを使わない）:
 
 | すること | コマンド |
 |---|---|
@@ -113,6 +113,22 @@
 
 - 段階 11 でも、試験の workflow の起動、apply の承認、`gh run rerun`、`aws` は所有者が行い、Claude は実行しない（settings の deny にある）。手元で `trivy` を実行しない（脆弱性スキャンは CI の job `security-scan` が行う）
 - 単価の取得に `curl` と WebFetch を使わない（L359）。AWS のアカウント ID、請求の画面の URL、通知先のメールアドレスを、成果物・Issue・PR・報告に書かない（`security.md`）
+
+段階 12（infra）では、段階 8〜11 の表のコマンドに加えて次の形を使う（infra の settings の allow にある。段階 12 で足す許可は承認の履歴の読み取りだけ。L380）:
+
+| すること | コマンド |
+|---|---|
+| デプロイの workflow の実行（12-3） | `gh run list --workflow deploy.yml --branch main --limit 20 --json databaseId,displayTitle,headSha,status,conclusion,attempt,startedAt,url`、`gh run view <番号> --json jobs,conclusion,headSha,attempt,startedAt,url` |
+| 実行の試行（12-3 のロールバック） | `gh run view <番号> --attempt <試行> --json jobs,conclusion,headSha,attempt,startedAt,url` |
+| 承認した人（12-3） | `gh api repos/<組織>/<リポジトリ>/actions/runs/<番号>/approvals`（`--jq` を付けない。出力の各要素の `user.login` と `state` を読む） |
+| 実行のコミットの判定記録（12-3） | `git show <実行のコミット>:gates/gate-12.md` |
+| 依頼の Issue があるか（12-3） | `gh issue list --repo <組織>/<リポジトリ> --state open --search "GATE-12" --json number,title` |
+| 依頼の Issue を作る（12-3） | `gh issue create --repo <組織>/<リポジトリ> --title "GATE-12: <要約>" --body-file .ccsdd/runs/issue-body-request-12-3-<実行の番号>.md`（段階のラベルを付けない） |
+| infra の Issue を再び開く（12-3） | `gh issue reopen <番号> --comment "リリースの不具合: <実行の URL>"` |
+| リリース記録の PR（12-3） | `gh pr view stage-12 --json state --jq .state`、`gh pr create --base main --head stage-12 --title "docs: 12-3 リリース記録" --body-file .ccsdd/runs/pr-body-12-3.md` |
+
+- 段階 12 でも、デプロイの workflow の起動（`gh workflow run`）、`environment` を持つ job の承認（保留中のデプロイの承認）、再実行（`gh run rerun`）、`aws` は所有者が行い、Claude は実行しない（settings の deny にある）。`git tag` と `gh release create` を実行しない（L373）
+- 稼働環境の URL（リリース記録の「疎通」の「URL」の欄を除く。8-8 と同じ）、告知の相手の連絡先、AWS のアカウント ID を、成果物・Issue・PR・報告に書かない（`security.md`）
 
 - 固定先のファイルは `git show` で読むだけにし、作業ツリーにコピーしない。取り出し先（`.ccsdd/inputs/`）は gate-check と雛形のコマンドが書き、AI は編集しない
 - 依存の導入（`npm ci`、`npm install`）と、ビルド・試験の設定の変更は行わない。依存が足りないときは報告する

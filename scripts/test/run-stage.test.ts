@@ -188,6 +188,9 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
     ["11", "11-7", "ccsdd-test-result"],
     ["11", "11-8", "ccsdd-security-cost"],
     ["11", "11-9", "ccsdd-gate"],
+    ["12", "12-1", "ccsdd-release"],
+    ["12", "12-2", "ccsdd-gate"],
+    ["12", "12-3", "ccsdd-pipeline"],
   ])("段階 %s の小項目 %s は %s で起動する", (stage, subitem, skill) => {
     const r = runStage([stage, subitem]);
     expect(r.status).toBe(0);
@@ -265,6 +268,7 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
     ["9", "9-8", "判定を伝える", "ccsdd-gate"],
     ["10", "10-7", "判定を伝える", "ccsdd-gate"],
     ["11", "11-9", "判定を伝える", "ccsdd-gate"],
+    ["12", "12-2", "判定を伝える", "ccsdd-gate"],
   ] as const;
 
   it.each(DIALOG_ENTRIES)(
@@ -314,6 +318,23 @@ describe.skipIf(!hasBash)("run-stage.sh", () => {
     [
       ["11", "11-8", "実績（2026-12-15、確かめた人: owner）: 2026-11-01〜2026-11-30 = 9.80"],
       "費用の実績",
+    ],
+    // 段階 12 の所有者が渡す事項も、ヘッドレスの起動の引数（L374、L378）
+    [
+      [
+        "12",
+        "12-1",
+        "計画（2026-12-16、決めた人: owner）: リリース日 = 2026-12-20、告知 = なし（利用者は所有者だけ）",
+      ],
+      "計画の値",
+    ],
+    [
+      [
+        "12",
+        "12-3",
+        "原因（2026-12-16、決めた人: owner）: https://github.com/o/r/actions/runs/1 = 一時的",
+      ],
+      "リリースの不合格の原因",
     ],
     [["3", "3-8", "結果を伝える 追記"], "入口の語の後に続きがある"],
     [["3", "3-9", "結果を伝える"], "入口を宣言していない小項目"],
@@ -553,6 +574,12 @@ describe.skipIf(!hasBash)("run-stage.sh の終了コード（偽の claude）", 
     const r = run(["2", "2-4"], { FAKE_CLAUDE_JSON: result(0) });
     expect(r.out).toContain("不合格");
     expect(r.status).toBe(4);
+  });
+
+  it("判定の後の小項目（12-3）は、リリース記録が無い間は機械チェックが対象外だけで合格し 0（L377）", () => {
+    const r = run(["12", "12-3"], { FAKE_CLAUDE_JSON: result(0) });
+    expect(r.out).toContain("機械チェック（gate-check --stage 12 --subitem 12-3）: 合格");
+    expect(r.status).toBe(0);
   });
 
   it("判定の小項目と skill 名の起動は claude の成否だけで決める", () => {

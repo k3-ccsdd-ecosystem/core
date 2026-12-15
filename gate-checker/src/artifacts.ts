@@ -135,7 +135,32 @@ export function isRequired(
       ? { required: true }
       : { required: false, reason: `${w.file} の「${w.key}」が「${w.equals}」ではない` };
   }
+  if (rule.afterGate) return { required: false, reason: "判定の後に作る成果物で、ファイルが無い" };
   return { required: rule.required ?? true };
+}
+
+/** 初回か増えた入力で、戻す前の版が無いときの値（ロールバックの「前の版に戻す」） */
+export const NO_PREVIOUS = "—（初回）";
+
+/**
+ * 入力記録の「更新履歴」で、「入力」（「6-3」「5-7、5-1」の形）に input を含む最後の行の旧コミット。
+ * 旧コミットが 40 桁でなければ NO_PREVIOUS。記録・節・表・行が無ければ undefined
+ */
+export function previousCommit(root: string, file: string, input: string): string | undefined {
+  if (!exists(root, file)) return undefined;
+  const doc = parseMarkdown(readText(root, file));
+  const table = tableWith(doc, "更新履歴", ["入力", "旧コミット"]);
+  if (!table) return undefined;
+  const ii = table.header.indexOf("入力");
+  const oi = table.header.indexOf("旧コミット");
+  const row = table.rows.findLast((r) =>
+    unquoteCell(r.cells[ii] ?? "")
+      .split(/[、,，\s]+/)
+      .includes(input),
+  );
+  if (!row) return undefined;
+  const old = unquoteCell(row.cells[oi] ?? "");
+  return /^[0-9a-f]{40}$/.test(old) ? old : NO_PREVIOUS;
 }
 
 /** 表の検査。perSubsection なら節の直下の各節で行う */
@@ -352,19 +377,63 @@ function checkTableIn(
       const v = row.cells[vi] ?? "";
       if (v === "") continue; // 空欄は nonEmpty の検査で報告する
       const at = `節「${name}」の表の「${r.key.equals}」の行の列「${r.column}」`;
+      // 値の形の誤り。重大度が warning なら合否を変えない（例: リリース記録の最新の実施が合格でない。L377）
+      const invalid = (message: string) =>
+        r.severity === "warning"
+          ? findings.push({
+              code: "table.cell.warning",
+              severity: "warning",
+              message,
+              file,
+              line: row.line,
+            })
+          : err("table.cell.invalid", message, row.line);
       if (r.oneOf && !r.oneOf.includes(v)) {
-        err(
-          "table.cell.invalid",
-          `${at}の値「${v}」は ${r.oneOf.join(" / ")} のいずれでもありません`,
-          row.line,
-        );
+        invalid(`${at}の値「${v}」は ${r.oneOf.join(" / ")} のいずれでもありません`);
       }
       const banned = r.notStartsWith?.find((w) => v.startsWith(w));
       if (banned !== undefined) {
-        err("table.cell.invalid", `${at}を「${banned}」にできません`, row.line);
+        invalid(`${at}を「${banned}」にできません`);
       }
       if (r.pattern !== undefined && !new RegExp(r.pattern, "u").test(v)) {
-        err("table.cell.invalid", `${at}の値「${v}」が形式 ${r.pattern} に合いません`, row.line);
+        invalid(`${at}の値「${v}」が形式 ${r.pattern} に合いません`);
+      }
+      const plain = unquoteCell(v);
+      const exempt = (r.exempt ?? []).includes(plain);
+      const refs = !exempt && !hasPlaceholder(plain);
+      if (refs && r.inColumn) {
+        const ref = r.inColumn;
+        const d = docOf(doc, ref.file, ctx.root);
+        // 引く先の文書・表が無ければ、その文書の検査が報告する
+        const values = d ? columnIn(d, ref.section, ref.column) : undefined;
+        if (values !== undefined && !values.includes(plain)) {
+          err(
+            "table.cell.unknown",
+            `${at}の値「${plain}」が、${ref.file ? `${ref.file} の` : ""}節「${ref.section}」の列「${ref.column}」にありません`,
+            row.line,
+          );
+        }
+      }
+      if (refs && r.dir !== undefined && ctx.root !== undefined) {
+        const dir = posix.normalize(r.dir.replaceAll("{value}", plain)).replace(/\/$/, "");
+        if (!isDirectory(ctx.root, dir)) {
+          err(
+            "table.dir.missing",
+            `${at}の値「${plain}」のディレクトリ ${dir}/ がありません`,
+            row.line,
+          );
+        }
+      }
+      if (refs && r.history && ctx.root !== undefined) {
+        // 記録・表・行が無ければ、入力記録の検査が報告する
+        const want = previousCommit(ctx.root, r.history.file, r.history.input);
+        if (want !== undefined && plain !== want) {
+          err(
+            "table.cell.history",
+            `${at}の値「${plain}」が、${r.history.file} の「更新履歴」の ${r.history.input} の最後の行の旧コミット（${want}）と違います`,
+            row.line,
+          );
+        }
       }
       // 入力記録に行が無ければ、入力記録の検査が報告する
       const pinned = r.input === undefined ? undefined : ctx.inputCommits?.get(r.input);
@@ -376,7 +445,8 @@ function checkTableIn(
         );
       }
       // 別ファイルのセルが無ければ、元の文書の検査が報告する
-      const same = r.sameAs && ctx.root !== undefined ? readCell(ctx.root, r.sameAs) : undefined;
+      const same =
+        r.sameAs && ctx.root !== undefined && !exempt ? readCell(ctx.root, r.sameAs) : undefined;
       if (r.sameAs && same !== undefined && !hasPlaceholder(same) && unquoteCell(v) !== same) {
         err(
           "table.cell.mismatch",

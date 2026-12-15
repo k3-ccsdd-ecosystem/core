@@ -910,3 +910,24 @@ functions:
       - trivy-scan/trivy-scan.jq
       - terraform-check/action.yml # IaC の静的検査の対象に controls/（L363）
       - README.md # 「段階 11 の脆弱性スキャンの部品」
+  F9-12:
+    core:
+      - claude/skills/ccsdd-release/SKILL.md # 12-1（リリース計画。範囲、日程、手順、ロールバック、告知、判定基準、残るリスク。L374、L375）
+      - claude/skills/ccsdd-gate/SKILL.md # 12-2（リリース判定。L376）
+      - claude/skills/ccsdd-pipeline/SKILL.md # 12-3（実施の読み取り、承認した人、ロールバック、不具合と依頼。L377、L378）
+      - claude/agents/infra-designer.md
+      - claude/agents/infra-developer.md
+      - claude/agents/reviewer.md # 計画の手順とロールバックが実行できるか、判定基準と残るリスクの写しの観点
+      - templates/infra/12-release/
+      - gate-checker/rules/stage-12.json # 段階 7〜11 の合格と GATE-11 の判定（previous）、7-2 の固定先の段階 1〜6 の判定（previous.pinned）、範囲、手順と workflow、ロールバック、判定基準、残るリスク、リリース記録（L376、L377）
+      - gate-checker/src/release.ts # デプロイの workflow の YAML との照合（workflow）、実施のコミットの判定記録と計画と入力記録の照合（release）
+      - gate-checker/src/artifacts.ts # 判定の後に作る成果物（afterGate）、行の値の別の列・ディレクトリ・履歴との照合と警告（rowValues の inColumn、dir、history、exempt、severity）
+      - gate-checker/src/scopes.ts # 値の前方一致で絞る範囲（scopes[].where.startsWith）
+      - gate-checker/src/run.ts # 判定記録の対象との差と PR ごとの検査から判定の後の成果物を外す、固定先の判定記録の検査（previous.pinned）
+      - gate-checker/src/pr-check.ts # 判定の後の成果物の変更を postGate から外す（L377）
+      - gate-checker/src/types.ts
+      - claude/settings.infra.json # permissions.allow（承認の履歴の GET。L380）
+      - scripts/sync-core.ts # 段階 12 の skill を infra に配る
+      - claude/rules/git-issue-pr.md # 段階 12 の作業ブランチの main の取り込み、判定の後の実施の PR、依頼の Issue の題と Issue の再オープン（L377、L381）
+      - claude/rules/commands.md # 段階 12 の実行と承認の履歴の読み取り、判定記録の読み取りのコマンド
+      - claude/rules/delegation.md # 段階 12 の計画と実施の確認の担当

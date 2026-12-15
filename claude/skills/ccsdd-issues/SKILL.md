@@ -67,7 +67,7 @@ metadata:
 
 ## 手順
 
-1. 作業ブランチを用意し、段階の開始を確かめる（`git-issue-pr.md` の「段階 3〜11 の作業ブランチ」）
+1. 作業ブランチを用意し、段階の開始を確かめる（`git-issue-pr.md` の「段階 3〜12 の作業ブランチ」）
 2. `git status --porcelain` で未コミットの変更が無いことを確かめる。あれば作業せず報告する。`git rev-parse HEAD` と `git rev-parse origin/stage-<n>` が違えば、`git push -u origin stage-<n>` を実行する（参照が push 済みのコミットを指すため）
 3. 上の表の対象を、ID の連番の順に洗い出す
 4. ラベルを確かめる: `gh label list --search stage-<n> --json name` に `stage-<n>` が無ければ、`gh label create stage-<n> --description "段階 <n> の実装の Issue"` で作る

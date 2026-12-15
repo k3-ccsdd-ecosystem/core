@@ -54,6 +54,7 @@
       "Bash(gh variable list *)",
       "Bash(gh api repos/*/environments*)",
       "Bash(gh api repos/*/actions/permissions/fork-pr-contributor-approval)",
+      "Bash(gh api repos/*/actions/runs/*/approvals)",
       "Bash(gh issue reopen *)",
       "Bash(gh label list *)",
       "Bash(gh label create *)",
