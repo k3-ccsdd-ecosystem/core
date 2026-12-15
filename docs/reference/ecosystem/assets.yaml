@@ -552,6 +552,7 @@ functions:
       - CLAUDE.md # 構成規約（層とディレクトリ、雛形と core が持つファイル。L283）
       - docs/07-nfr/.gitkeep
       - docs/09-observability/.gitkeep
+      - docs/10-system-test/.gitkeep
       - gates/.gitkeep
       - .github/workflows/
       - .github/rulesets/
@@ -859,6 +860,11 @@ functions:
       - claude/rules/commands.md # 段階 10 の試験の実行の読み取りと Issue のコマンド
       - claude/rules/security.md # 試験の操作を所有者に残すこと、k6 を手元で実行しないこと
       - claude/rules/delegation.md # 段階 10 の設計と作成の担当
+    template-infra:
+      - docs/10-system-test/.gitkeep # 段階 10 の成果物と試験のスクリプトの置き場（L355）
+      - .github/workflows/system-test.yml # 試験の workflow（check、read-outputs、approve、run、sli。L349）
+      - CLAUDE.md # 構成規約（k6 のスクリプトの決まり。L346、L347、L355）
+      - README.md # 試験の起動と承認、段階 9 の New Relic の準備を使うこと（L355）
     actions:
       - k6-run/action.yml # k6 の版を固定した導入、スクリプトと上限の検査、試験の実行と結果の行（L346、L347、L349）
       - k6-run/k6-run.sh
