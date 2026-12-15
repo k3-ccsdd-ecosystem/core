@@ -497,6 +497,7 @@ functions:
       - stage-issues/action.yml
       - pr-body/action.yml
       - close-issues/action.yml
+      - ssm-parameter-env/action.yml # SSM Parameter Store の SecureString を読んでマスクし、環境変数に入れる部品（L337）
       - scripts/check-actions.sh # 部品が composite action で、uses が 40 桁のコミット SHA であることの検査
       - .github/workflows/ci.yml # job check-actions
       - .gitattributes # 改行を LF に揃える
@@ -823,3 +824,6 @@ functions:
       - claude/rules/commands.md # 段階 9 の監視の IaC の検査と apply の実行の読み取りのコマンド
       - claude/rules/security.md # New Relic のアカウント ID、画面の URL、キーの値、通知先のメールを書かない（L336、L337）
       - claude/rules/delegation.md # 段階 9 の設計と作成の担当
+    actions:
+      - ssm-parameter-env/action.yml # plan と apply の job への New Relic の User キーの受け渡し（L337）
+      - terraform-check/action.yml # observability/ のモジュールの整形と tflint（L342）
