@@ -15,7 +15,7 @@
 
 段階 11 は、GATE-10 の PR がマージされてから始める。infra リポジトリのルートで起動する。
 
-- infra リポジトリが、段階 11 の分を持つ雛形（CI の job `security-scan`、`controls/`、`docs/11-security-cost/`）に追従していること。前の雛形から作ったリポジトリは、template-infra の README の「core への追従」で雛形のファイルを写す
+- infra リポジトリが、段階 11 の分を持つ雛形（CI の job `security-scan`、ruleset `main` の必須チェックの `security-scan`、workflow `apply` の push の対象の `controls/`）に追従していること。前の雛形から作ったリポジトリは、template-infra の README の「core への追従」で雛形のファイルを写し、追従の PR のマージの後に所有者が ruleset `main` を適用し直す。`controls/` は 11-6 が、`docs/11-security-cost/` は skill が作るため写さない
 - リモートの main で、CI の job `security-scan` が 1 回以上動いていること（11-1 がその結果を読む）
 
 ## 2. 手順の表
@@ -44,7 +44,6 @@
 - 「人が起動」の行は、[段階に共通の操作](../common.md) の「ヘッドレスの起動」で起動する。「対話」の行は、同じく「対話の始め方」で対話を始めて、入口の行を入力する
 - 「所有者」の行は、Claude に代わりに行わせない。apply の承認、workflow の手動の起動、environment の承認、AWS の請求の画面の確認は、配布する settings が Claude に許可しないか、Claude が AWS の認証情報を持たない
 - 判定の行（判定を伝える、判定の PR のマージ）の進め方は、[段階に共通の操作](../common.md) の「人の判定の受け渡し」にある
-- 雛形 template-infra の段階 11 の分（CI の job `security-scan`、`controls/`、`docs/11-security-cost/`）は実装前
 
 ## 3. 所有者の操作の手順
 

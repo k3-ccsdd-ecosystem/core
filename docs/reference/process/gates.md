@@ -172,9 +172,9 @@ fe と be の雛形の CI は、PR の種類ごとに次の検査を行う。
   - BE の起動: ローカル実行手順の形（依存の導入、起動）で BE が起動し、要求に応答する
   - E2E: 段階 6 の入力記録と E2E の試験コードがあるとき、固定した版の BE と FE を起動して E2E が合格する
 - IaC の検査（infra）
-  - IaC の静的検査: `envs/` の下に環境があるとき、認証情報なしで、整形（`terraform fmt -check`）、backend なしの初期化と検証（`terraform init -backend=false`、`terraform validate`）、tflint が合格する。tflint は環境、`modules/` と `observability/`（段階 9 の監視の設定）のモジュールごとに行う。段階 11 の後は `controls/`（対策と予算アラート）のモジュールも検査する（actions の `terraform-check` は対応済み。template-infra は実装前）
+  - IaC の静的検査: `envs/` の下に環境があるとき、認証情報なしで、整形（`terraform fmt -check`）、backend なしの初期化と検証（`terraform init -backend=false`、`terraform validate`）、tflint が合格する。tflint は環境、`modules/` と `observability/`（段階 9 の監視の設定）のモジュールごとに行う。段階 11 の後は `controls/`（対策と予算アラート）のモジュールも検査する
   - plan: 同じリポジトリのブランチからの PR で、plan 用のロール（読み取り専用）を OIDC で引き受けて、環境ごとに `terraform plan` が成功し、結果を PR に出す。フォークからの PR では動かない（skipped）。段階 9 の後は、同じ job が監視の SaaS の認証情報を環境変数で渡す（[stage-09.md](./stages/stage-09.md) の「plan と apply」）
-  - 脆弱性スキャン: 認証情報なしで、IaC の設定と、7-2 の入力記録の fe と be の固定先の lock ファイルを Trivy で検査し、結果を出す。判定記録 `gates/gate-11.md` が木にあれば、除外（`.trivyignore.yaml`）に無い HIGH と CRITICAL の指摘で失敗にする（[stage-11.md](./stages/stage-11.md) の「脆弱性スキャン」。template-infra は実装前）
+  - 脆弱性スキャン: 認証情報なしで、IaC の設定と、7-2 の入力記録の fe と be の固定先の lock ファイルを Trivy で検査し、結果を出す。判定記録 `gates/gate-11.md` が木にあれば、除外（`.trivyignore.yaml`）に無い HIGH と CRITICAL の指摘で失敗にする（[stage-11.md](./stages/stage-11.md) の「脆弱性スキャン」）
   - apply とデプロイは PR の検査ではない。main へのマージの後に、environment の承認者が承認した job だけが行う（[stage-08.md](./stages/stage-08.md) の「plan と apply」）
 - Issue と PR の検査
   - 実装の PR の本文: 下の「実装の PR の本文の検査」が合格する
