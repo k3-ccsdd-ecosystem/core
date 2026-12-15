@@ -57,6 +57,8 @@ export interface RunOptions {
   /** 合否をこの小項目の成果物の検査と、その成果物の中の ID の形式・重複・参照の指摘だけで決める */
   subitem?: string;
   now?: Date;
+  /** 固定先の更新の検知（main の取得。警告だけ）を行う（既定 true。前の段階の検査の中では行わない） */
+  detectUpdates?: boolean;
 }
 
 export interface RunOutput {
@@ -788,6 +790,8 @@ function checkPrevious(options: RunOptions, rule: PreviousRule): CheckResult {
       record: true,
       write: false,
       now: options.now,
+      // 更新の検知は警告だけで合否を変えないため、前の段階の検査では main を取得しない
+      detectUpdates: false,
     });
     if (result.passed) continue;
     const failed = result.checks.filter((c) => c.status === "fail").map((c) => c.title);
@@ -848,7 +852,7 @@ export function runGate(options: RunOptions): RunOutput {
     });
   for (const r of inputs.records) {
     // 固定先の更新の検知（main の取得）は、入力記録を検査するときだけ行う
-    const detectUpdates = gate || subitem === r.rule.subitem;
+    const detectUpdates = options.detectUpdates !== false && (gate || subitem === r.rule.subitem);
     bySubitem.push({
       subitem: r.rule.subitem,
       check: checkInputs(root, r, inputs, classifier, resolver.isFixedResolved, { detectUpdates }),

@@ -19251,7 +19251,9 @@ function checkPrevious(options, rule) {
       rulesDir: options.rulesDir,
       record: true,
       write: false,
-      now: options.now
+      now: options.now,
+      // 更新の検知は警告だけで合否を変えないため、前の段階の検査では main を取得しない
+      detectUpdates: false
     });
     if (result.passed) continue;
     const failed = result.checks.filter((c) => c.status === "fail").map((c) => c.title);
@@ -19307,7 +19309,7 @@ function runGate(options) {
       check: checkGenerated(root, g, sources.get(g.input), gate)
     });
   for (const r of inputs.records) {
-    const detectUpdates = gate || subitem === r.rule.subitem;
+    const detectUpdates = options.detectUpdates !== false && (gate || subitem === r.rule.subitem);
     bySubitem.push({
       subitem: r.rule.subitem,
       check: checkInputs(root, r, inputs, classifier, resolver.isFixedResolved, { detectUpdates })
