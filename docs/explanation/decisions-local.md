@@ -651,7 +651,7 @@ L383〜L386 の実装で変える・足すファイル（#120）:
 - template-infra: `CLAUDE.md` の構成規約（「BE のホストのライセンスキー」の起動の形を L383 に、BE のホストの `aws_instance` に `user_data_replace_on_change = true` と、BE のデータ用のボリュームの `aws_volume_attachment` に `stop_instance_before_detaching = true`（L384）、入れ替えの後のデプロイの実行の再実行と、再実行できないときのやり直し（L385）、BE のインスタンスの Node.js を 24.20.0 以上（L386））、README（デプロイの workflow の再実行の用途に L385 を足す）、`docs/decisions-local.md`、core への追従
 - template-be: `CLAUDE.md` の構成規約（「計装」の infra の分担の起動の引数を L383 に）、core への追従
 
-L387〜L390 の実装で変える・足すファイル:
+L387〜L390 の実装で変える・足すファイル（#123）:
 
 - core
   - skill と agent: `claude/skills/ccsdd-observability/SKILL.md`（9-3 の評価の窓の範囲と単位。L387）、`claude/skills/ccsdd-implement/SKILL.md`（9-6 のアラート条件の集計の窓、集計の方法（event timer）とタイマー、件数の `filter`、累計の値。NRQL を SLI 定義の計測方法から写す決まりに、同じ値を返す範囲で形が違ってよいことを足す。L387〜L389）、`claude/agents/reviewer.md`（段階 9 のレビューの観点に L387〜L389）、`claude/skills/ccsdd-alert-test/SKILL.md`（不合格にする前に待つ時間を「データの届く間隔 + 評価の窓 + 集計のタイマー」にし、その間にデータが生じたかを尋ねる。L390）

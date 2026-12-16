@@ -114,6 +114,9 @@ model: inherit
 - アラートのしきい値が SLI の目標から決まり、通知が 9-1 の対応時間と通知の受け方に合うか
 - 成果物と IaC コードに、New Relic のアカウント ID、画面の URL、キーの値、通知先のメールアドレスが無いか。provider のブロックに認証の値が無く、通知先のメールアドレスが `sensitive` の変数 `alert_email` か（L335、L336）
 - 各アラート条件のしきい値が、変数 `alert_test_thresholds` に自分の `ALT` の ID があればその値を使う形か（L335）
+- 9-3 の評価の窓が 1 分以上 2 時間以下で分の単位か。各アラート条件の集計の窓（`aggregation_window`）としきい値の期間（`critical.threshold_duration`）が評価の窓の秒数で、`threshold_occurrences = "all"`、`aggregation_method = "event_timer"`、集計のタイマー（`aggregation_timer`）が評価の窓の秒数（1200 を超えるときは 1200）か（L387）
+- 件数を数えるアラート条件の NRQL が、数える条件を `WHERE` でなく `filter(count(*), WHERE …)` に入れているか（L388）
+- SLI の NRQL が期間（`SINCE`）で値の意味を決めているとき、アラート条件が `SINCE` を外した窓の中の合計でなく、同じ値を返すイベント（当月のデータ取り込み量は `NrMTDConsumption` の `latest(GigabytesIngested)`）を使うか（L389）
 - 段階 8 と同じく、AWS に送るリソースの引数の文字列が ASCII か（L325）
 
 段階 10:
