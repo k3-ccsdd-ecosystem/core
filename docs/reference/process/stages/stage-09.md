@@ -192,10 +192,12 @@
 - 集計の窓（`aggregation_window`）を 9-3 の「評価の窓」の秒数にし、しきい値の期間（`critical.threshold_duration`）を同じ値、`threshold_occurrences = "all"` にする。1 つの窓で判定する
   - データの無い集計の窓は、しきい値の期間のタイマーを戻す。既定の 60 秒の窓を並べる形は、データが 1 分ごとに届かない計測元（要求がまばらな APM のトランザクション、1 時間ごとの使用量）で発報しない
   - 評価の窓の範囲（1 分以上 2 時間以下）は、provider の範囲（`aggregation_window` は 30〜21600 秒、`threshold_duration` は `aggregation_window` の倍数で 60〜86400 秒）と、New Relic の画面の窓の範囲（30 秒〜120 分）の狭いほう
+- 集計の方法は、すべてのアラート条件で event timer（`aggregation_method = "event_timer"`）にし、集計のタイマー（`aggregation_timer`）を評価の窓の秒数にする（1200 秒を超えるときは 1200）。計測元ごとに方法を分けない
+  - event flow（provider の既定）は、後の窓の最初のデータが届くまで窓を集計しないため、まばらな計測元で判定が遅れるか行われない。event timer は、窓にデータが届くとタイマーが数え始め、次のデータで戻り、0 になるとその窓を集計する
+  - New Relic の文書は、タイマーを窓の長さ以上にすることを勧める（短いと、データの届き方が不揃いなとき、すべてのデータが届く前に評価されることがある）。provider の `aggregation_timer` は 0〜1200 秒
 - NRQL は SLI 定義の計測方法から作る。SLI と同じ値を返す範囲で、計測方法と形が違ってよい（9-2 の計測方法は変えない）
   - 件数を数える条件は、対象を選ぶ条件だけを `WHERE` に置き、数える条件を `filter(count(*), WHERE …)` に入れる（例: `SELECT filter(count(*), WHERE result != 'SUCCESS') FROM SyntheticCheck WHERE monitorName = '<名前>'`）。`count()` と `uniqueCount()` は 0 を返さず、一致するイベントが無い窓は NULL になるため、数える条件を `WHERE` に置くと、失敗が止んでも条件が回復せず、アラートイベントが時間の上限（`violation_time_limit_seconds`）まで開いたままになる
   - SLI の NRQL が期間（`SINCE`）で値の意味を決めているとき（例: 当月の累計）、アラート条件の NRQL は `SINCE` を持てないため、`SINCE` を外した窓の中の合計に置き換えず、同じ値を返すイベントを使う。New Relic の当月のデータ取り込み量は `SELECT latest(GigabytesIngested) FROM NrMTDConsumption WHERE productLine = 'DataPlatform'`（`NrConsumption` は 1 時間ごとの使用量の記録で、`NrMTDConsumption` は請求の月ごとの集計値）
-- 計測元が「New Relic の使用量」の条件は、集計の方法を event timer（`aggregation_method = "event_timer"`）にする。`aggregation_timer` は書かず、provider の既定にする
 
 ### plan と apply
 
@@ -215,7 +217,7 @@
   - BE の停止: 所有者が BE のユニットを止め、通知を受けたら Runbook の初動で再開し、SLI の回復を確かめる
   - しきい値の一時変更: 所有者が GitHub の変数 `ALERT_TEST_THRESHOLDS` に試験するアラートとしきい値を入れ、apply の workflow を手動で起動して承認する。通知を受けたら変数を消し、apply をもう一度起動して承認する。コードは変えない
 - しきい値の一時変更では、apply の後、評価の窓の時間に 1 回以上その SLI のデータが生じるようにする（要求の SLI なら所有者が対象の要求を送る。使用量の SLI は次の 1 時間ごとの記録を待つ）。しきい値の値を変えると条件の評価はやり直しになり、評価の窓にデータが無いと判定されない
-- 通知を待つ時間の目安は「評価の窓 + データの届く間隔」。待っても通知が来なければ「不合格」にする
+- 通知を待つ時間の目安は「データの届く間隔 + 評価の窓 + 集計のタイマー」（event timer は、窓の最後のデータからタイマーの時間が過ぎてから窓を集計する）。待っても通知が来なければ「不合格」にする
 - 通知の試験送信（New Relic の画面の送信の試験）は、発報試験の代わりにしない
 - 9-7 の skill は、まずヘッドレスで Runbook と試験の行（結果「未実施」）を作る。所有者が試験をした後に、対話の入口 `/ccsdd-alert-test 9-7 結果を伝える` で、アラートごとの通知の受信の日時と確かめた人を伝える。skill は、apply の実行の URL と結果を `gh run list` と `gh run view` で読み、戻した確認として、試験のしきい値の変数が無いこと（`gh variable list`）と、戻した後の apply の実行が成功したことを確かめて書く
 - 通知の受信は人の確認で、skill は記録するだけ。skill は、変数の設定、workflow の起動、承認、BE の停止をしない
