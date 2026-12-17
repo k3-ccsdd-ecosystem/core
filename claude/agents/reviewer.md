@@ -105,6 +105,7 @@ model: inherit
 
 段階 8（判定前のレビューと、8-6 の実装ループのコードのレビュー）:
 
+- BE のホスト（EC2 インスタンス）の `aws_instance` が `lifecycle { ignore_changes = [ami] }` を持つか。無いと、最新の AMI を指すパラメータから AMI を取るとき、新しい AMI の公開の後の関係の無い apply でホストが入れ替わる（L392）
 - IaC コードで、AWS に送るリソースの引数の文字列（`description`、`name`、タグの値など）が ASCII か。変数の `description` とコメントは対象外（AWS の API は一部の引数で ASCII 以外を拒み、validate、tflint、plan では見つからず apply で失敗する。L325）
 
 段階 9（判定前のレビューと、9-6 の実装ループのコードのレビュー）:
