@@ -112,7 +112,7 @@
 #### 9-6 IaC コード
 
 - 書くこと: Issue のモジュールの監視の SaaS のリソース（`observability/<モジュール>/`）と、環境からの呼び出し（`envs/<環境>/`）。BE のホストの計装の分（エージェントの導入、起動の形、ライセンスキーの読み方）は、段階 8 の BE のホストのモジュールに足す
-  - アラート条件は、「小項目ごとの決まり」の「アラート条件の作り方」の形にする
+  - アラート条件とアラートのポリシーは、「小項目ごとの決まり」の「アラート条件の作り方」の形にする
 - 書かないこと: 構成図とアラート一覧に無いリソース、`bootstrap/`、workflow、秘密情報の値、通知先のメールアドレス、`*.tfvars`
 
 #### 9-7 Runbook
@@ -187,7 +187,7 @@
 
 ### アラート条件の作り方
 
-9-6 が作るアラート条件（`newrelic_nrql_alert_condition`）は、データがまばらな計測元でも発報し、回復で閉じるように、次の形にする。
+9-6 が作るアラート条件（`newrelic_nrql_alert_condition`）とアラートのポリシー（`newrelic_alert_policy`）は、データがまばらな計測元でも発報し、回復で閉じ、アラートごとに通知が届くように、次の形にする。
 
 - 集計の窓（`aggregation_window`）を 9-3 の「評価の窓」の秒数にし、しきい値の期間（`critical.threshold_duration`）を同じ値、`threshold_occurrences = "all"` にする。1 つの窓で判定する
   - データの無い集計の窓は、しきい値の期間のタイマーを戻す。既定の 60 秒の窓を並べる形は、データが 1 分ごとに届かない計測元（要求がまばらな APM のトランザクション、1 時間ごとの使用量）で発報しない
@@ -198,6 +198,9 @@
 - NRQL は SLI 定義の計測方法から作る。SLI と同じ値を返す範囲で、計測方法と形が違ってよい（9-2 の計測方法は変えない）
   - 件数を数える条件は、対象を選ぶ条件だけを `WHERE` に置き、数える条件を `filter(count(*), WHERE …)` に入れる（例: `SELECT filter(count(*), WHERE result != 'SUCCESS') FROM SyntheticCheck WHERE monitorName = '<名前>'`）。`count()` と `uniqueCount()` は 0 を返さず、一致するイベントが無い窓は NULL になるため、数える条件を `WHERE` に置くと、失敗が止んでも条件が回復せず、アラートイベントが時間の上限（`violation_time_limit_seconds`）まで開いたままになる
   - SLI の NRQL が期間（`SINCE`）で値の意味を決めているとき（例: 当月の累計）、アラート条件の NRQL は `SINCE` を持てないため、`SINCE` を外した窓の中の合計に置き換えず、同じ値を返すイベントを使う。New Relic の当月のデータ取り込み量は `SELECT latest(GigabytesIngested) FROM NrMTDConsumption WHERE productLine = 'DataPlatform'`（`NrConsumption` は 1 時間ごとの使用量の記録で、`NrMTDConsumption` は請求の月ごとの集計値）
+- アラートのポリシーは `incident_preference = "PER_CONDITION"`（1 条件に 1 イシュー）にする
+  - provider の既定の `PER_POLICY`（1 ポリシーに 1 イシュー）では、イシューが開いた後に別の条件が開いたアラートイベントは同じイシューに足され、通知はイシューが開いたとき・確認されたとき・閉じたときに送られる。1 つのアラートのイシューが開いている間に別のアラートが発報しても通知が届かず、発報試験でアラートごとの通知の受信を確かめられない
+  - `PER_CONDITION_AND_TARGET` にしない。1 つの `ALT` は 1 つの `SLI` を見て、NRQL は 1 つの信号を返すため、条件の単位で足りる
 
 ### plan と apply
 
