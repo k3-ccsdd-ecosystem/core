@@ -631,7 +631,7 @@ L311〜L328 の実装で変える・足すファイル（#100）:
 
 ## 19. 段階 9 の縦断で直した決まり
 
-製品で段階 9 の 9-6 を動かした結果から、BE の計装の起動の形、BE のホストへのユニットの変更の届け方、BE のホストの Node.js の版を直した（#120）。9-6 が作ったアラート条件と New Relic の文書から、アラート条件の作り方（集計の窓、件数の 0、累計の値）と、発報試験でデータを生じさせることを直した。
+製品で段階 9 の 9-6 を動かした結果から、BE の計装の起動の形、BE のホストへのユニットの変更の届け方、BE のホストの Node.js の版を直した（#120）。9-6 が作ったアラート条件と New Relic の文書から、アラート条件の作り方（集計の窓、件数の 0、累計の値）と、発報試験でデータを生じさせることを直した。provider と New Relic の文書から、アラートのポリシーのイシューの作り方を直した。
 
 | # | 決定 | 理由 | 見直し |
 |---|---|---|---|
@@ -643,6 +643,7 @@ L311〜L328 の実装で変える・足すファイル（#100）:
 | L388 | 件数を数えるアラート条件の NRQL は、対象を選ぶ条件だけを `WHERE` に置き、数える条件を `filter(count(*), WHERE …)` に入れる（例: `SELECT filter(count(*), WHERE result != 'SUCCESS') FROM SyntheticCheck WHERE monitorName = '<名前>'`）。SLI 定義（9-2）の計測方法の NRQL は変えなくてよい。アラート条件の NRQL は、SLI と同じ値を返す範囲で、計測方法と形が違ってよい。影響する文書の節: 段階 9 の文書の「アラート条件の作り方」 | New Relic の文書（Create NRQL alert conditions の「NRQL conditions and query order of operations」）: `count()` と `uniqueCount()` は 0 を返さず、一致するイベントが無い窓は NULL になる。`filter` の形は成功の窓が 0 を返し、条件が自分で回復する。そうしないと、失敗が止んでもアラートイベントが時間の上限（`violation_time_limit_seconds`）まで開いたままになる | — |
 | L389 | SLI の NRQL が期間（`SINCE`）で値の意味を決めているとき（例: 当月の累計）、アラート条件は `SINCE` を外した窓の中の合計に置き換えず、同じ値を返すイベントを使う。New Relic の当月のデータ取り込み量は `SELECT latest(GigabytesIngested) FROM NrMTDConsumption WHERE productLine = 'DataPlatform'`。影響する文書の節: 段階 9 の文書の「アラート条件の作り方」 | アラート条件の NRQL は `SINCE` を持てない。`SINCE` を外すと、値の意味が当月の累計から窓の中の量に変わり、SLI の目標と比べられない。New Relic の文書（Query and alert on usage data）: `NrConsumption` は 1 時間ごとに使用量を記録し、`NrMTDConsumption` は請求の月ごとの集計値を持つ。当月の上限のアラートの例がこの NRQL。集計の方法は、ほかの条件と同じ L387 の形にする | New Relic の使用量のイベントが変わったとき |
 | L390 | 発報試験の「しきい値の一時変更」は、apply の後、評価の窓の時間に 1 回以上その SLI のデータが生じるようにする（要求の SLI なら所有者が対象の要求を送る。使用量の SLI は次の 1 時間ごとの記録を待つ）。通知を待つ時間の目安は「データの届く間隔 + 評価の窓 + 集計のタイマー」で、待っても通知が来なければ「不合格」にする。影響する文書の節: 段階 9 の文書の「発報試験」、段階 9 の手順の「発報試験」「うまくいかないとき」 | New Relic の文書（Create NRQL alert conditions）: しきい値の値を変えると条件の評価はやり直しになる。apply の後の評価の窓にデータが無いと、試験のしきい値でも判定されない（L387）。event timer は、窓の最後のデータからタイマーの時間が過ぎてから窓を集計する（L387） | 段階 9 の縦断の後 |
+| L391 | 9-6 が作るアラートのポリシー（`newrelic_alert_policy`）は `incident_preference = "PER_CONDITION"`（1 条件に 1 イシュー）にする。`PER_CONDITION_AND_TARGET` にしない。影響する文書の節: 段階 9 の文書の「アラート条件の作り方」 | provider の `newrelic_alert_policy` の文書: 既定は `PER_POLICY`（1 ポリシーに 1 イシュー）。New Relic の文書（Decide when issues are created）: `PER_POLICY` では、イシューが開いた後に別の条件が開いたアラートイベントは同じイシューに足される。通知は、イシューが開いたとき・確認されたとき・閉じたときに送られる。既定のままでは、1 つのアラートのイシューが開いている間に別のアラートが発報しても、開いたときの通知が届かない。発報試験で複数のアラートのしきい値を 1 回の変数で一緒に変えるとき、アラートごとの通知の受信を確かめられない。`PER_CONDITION_AND_TARGET` にしないのは、1 つの `ALT` は 1 つの `SLI` を見て、NRQL は 1 つの信号を返すため、条件の単位で足りるから | 1 つのアラート条件が複数の信号（`FACET`）を見るとき |
 
 L383〜L386 の実装で変える・足すファイル（#120）:
 
@@ -657,6 +658,12 @@ L387〜L390 の実装で変える・足すファイル（#123）:
   - skill と agent: `claude/skills/ccsdd-observability/SKILL.md`（9-3 の評価の窓の範囲と単位。L387）、`claude/skills/ccsdd-implement/SKILL.md`（9-6 のアラート条件の集計の窓、集計の方法（event timer）とタイマー、件数の `filter`、累計の値。NRQL を SLI 定義の計測方法から写す決まりに、同じ値を返す範囲で形が違ってよいことを足す。L387〜L389）、`claude/agents/reviewer.md`（段階 9 のレビューの観点に L387〜L389）、`claude/skills/ccsdd-alert-test/SKILL.md`（不合格にする前に待つ時間を「データの届く間隔 + 評価の窓 + 集計のタイマー」にし、その間にデータが生じたかを尋ねる。L390）
   - テンプレート: `templates/infra/09-observability/alerts.md`（「評価の窓」の範囲と単位。L387）
 - template-infra: `CLAUDE.md` の構成規約（アラート条件の作り方。L387〜L389）、`docs/decisions-local.md`、core への追従
+
+L391 の実装で変える・足すファイル（#126）:
+
+- core
+  - skill と agent: `claude/skills/ccsdd-implement/SKILL.md`（9-6 のアラートのポリシーに `incident_preference = "PER_CONDITION"`。L391）、`claude/agents/reviewer.md`（段階 9 のレビューの観点に L391）
+- template-infra: `CLAUDE.md` の構成規約（アラートのポリシーのイシューの作り方。L391）、`docs/decisions-local.md`、core への追従
 
 ## 20. 未決定のこと
 
