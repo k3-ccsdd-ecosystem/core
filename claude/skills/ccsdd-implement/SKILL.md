@@ -169,6 +169,7 @@ Issue のコメントの `雛形の骨組みの取り込み: <パス> <パス> �
   - 各アラート条件は、集計の窓（`aggregation_window`）を評価の窓の秒数、しきい値の期間（`critical.threshold_duration`）を同じ値、`threshold_occurrences = "all"` にし、`aggregation_method = "event_timer"`、集計のタイマー（`aggregation_timer`）を評価の窓の秒数（1200 を超えるときは 1200）にする。計測元ごとに方法を分けない（L387）
   - 件数を数える条件の NRQL は、対象を選ぶ条件だけを `WHERE` に置き、数える条件を `filter(count(*), WHERE …)` に入れる（例: `SELECT filter(count(*), WHERE result != 'SUCCESS') FROM SyntheticCheck WHERE monitorName = '<名前>'`）。一致が無い窓が 0 を返し、条件が回復する（L388）
   - SLI の NRQL が期間（`SINCE`）で値の意味を決めているとき（例: 当月の累計）は、`SINCE` を外した窓の中の合計に置き換えず、同じ値を返すイベントを使う。New Relic の当月のデータ取り込み量は `SELECT latest(GigabytesIngested) FROM NrMTDConsumption WHERE productLine = 'DataPlatform'`（L389）
+  - アラートのポリシー（`newrelic_alert_policy`）は `incident_preference = "PER_CONDITION"`（1 条件に 1 イシュー）にする。既定の `PER_POLICY` と `PER_CONDITION_AND_TARGET` にしない（L391）
   - 各アラート条件のしきい値は、変数 `alert_test_thresholds`（`ALT` の ID からしきい値への map。既定は空）に自分の `ALT` の ID があればその値、無ければアラート一覧のしきい値にする（L335、L338）
   - 通知先のメールアドレスは `sensitive` の変数 `alert_email` にする（既定値を置かない）
   - ライセンスキーは、構成規約のパラメータ名の SSM Parameter Store の SecureString を、BE のホストがユニットの起動の前にインスタンスのロールで読み、root だけが読める `/run` の下のファイルに書いて、環境変数 `NEW_RELIC_LICENSE_KEY` で渡す。Terraform はパラメータを作らず、値を読むデータソース（`aws_ssm_parameter`）を使わない（L336）
@@ -203,7 +204,7 @@ Issue のコメントの `雛形の骨組みの取り込み: <パス> <パス> �
 - 6-3: モックの部品とモックデータの読み込みが残り、モックの起動で画面が動く。「通信のエラー」の全行の表示がある。契約の不足があれば、be の Issue を作り、PR の本文か報告に書いた
 - コード・試験・PR の本文に秘密情報の値が無い
 - 8-6: そのモジュールの全 `RES` のリソースがあり、構成図に無いリソースと他のモジュールの変更が無い。変数の既定値と出力に秘密の値が無く、PR の本文に plan の全文、アカウント ID、ロールの ARN、バケット名が無い。AWS に送るリソースの引数の文字列（`description`、`name`、タグの値など）が ASCII
-- 9-6: そのモジュールの全 `SLI` の計測元と全 `ALT` の条件があり、SLI 定義とアラート一覧に無いリソースと他のモジュールの変更が無い。provider のブロックに認証の値が無く、通知先のメールアドレスが `sensitive` の変数で既定値が無い。各アラート条件が `alert_test_thresholds` の自分の ID を読み、集計の窓と方法、件数の `filter`、期間で意味が決まる値のイベントが「9-6 監視の IaC コード」の形（L387〜L389）。PR の本文と報告に、New Relic のアカウント ID と画面の URL、キーの値、メールアドレスが無い
+- 9-6: そのモジュールの全 `SLI` の計測元と全 `ALT` の条件があり、SLI 定義とアラート一覧に無いリソースと他のモジュールの変更が無い。provider のブロックに認証の値が無く、通知先のメールアドレスが `sensitive` の変数で既定値が無い。各アラート条件が `alert_test_thresholds` の自分の ID を読み、集計の窓と方法、件数の `filter`、期間で意味が決まる値のイベントが「9-6 監視の IaC コード」の形（L387〜L389）。アラートのポリシーが `incident_preference = "PER_CONDITION"`（L391）。PR の本文と報告に、New Relic のアカウント ID と画面の URL、キーの値、メールアドレスが無い
 - 11-6: 判断記録で対策を採った案と、コスト見積の `controls/` の予算アラートだけを実装し、新しいリソースが `controls/<モジュール>/` にある。`bootstrap/` と `.trivyignore.yaml` を変えていない。通知先のメールアドレスが `sensitive` の変数で既定値が無い
 - PR の `Refs:` に Issue の `Refs:` の ID がすべてあり、`Closes #<番号>` が Issue の番号と同じ
 - 取り込みの行があれば、行のパスをすべて取り込み（写したか組み込んだ）、製品の実装が足した変更を消しておらず、PR の本文に取り込んだパスがある。取り込めなかったパスは報告にある
