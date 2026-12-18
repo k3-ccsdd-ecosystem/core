@@ -631,7 +631,7 @@ L311〜L328 の実装で変える・足すファイル（#100）:
 
 ## 19. 段階 9 の縦断で直した決まり
 
-製品で段階 9 の 9-6 を動かした結果から、BE の計装の起動の形、BE のホストへのユニットの変更の届け方、BE のホストの Node.js の版を直した（#120）。9-6 が作ったアラート条件と New Relic の文書から、アラート条件の作り方（集計の窓、件数の 0、累計の値）と、発報試験でデータを生じさせることを直した。provider と New Relic の文書から、アラートのポリシーのイシューの作り方を直した。9-7 の発報試験から、発報試験で通知を待つ時間の目安と、AMI の変化で BE のホストを入れ替えないことを直した。
+製品で段階 9 の 9-6 を動かした結果から、BE の計装の起動の形、BE のホストへのユニットの変更の届け方、BE のホストの Node.js の版を直した（#120）。9-6 が作ったアラート条件と New Relic の文書から、アラート条件の作り方（集計の窓、件数の 0、累計の値）と、発報試験でデータを生じさせることを直した。provider と New Relic の文書から、アラートのポリシーのイシューの作り方を直した。9-7 の発報試験から、発報試験で通知を待つ時間の目安と、AMI の変化で BE のホストを入れ替えないことと、発報試験の戻した確認に使う apply の実行の決め方を直した。
 
 | # | 決定 | 理由 | 見直し |
 |---|---|---|---|
@@ -645,6 +645,7 @@ L311〜L328 の実装で変える・足すファイル（#100）:
 | L390 | 発報試験の「しきい値の一時変更」は、apply より後の時刻を持つその SLI のデータが 1 回以上生じるようにする（要求の SLI なら所有者が apply の後に対象の要求を送る。使用量の SLI は apply の後の最初の 1 時間ごとの記録を待つ）。評価の対象は、apply より後の時刻を持つデータだけとみなす。通知を待つ時間の目安は「データの届く間隔 + 評価の窓 + データの遅れ + 集計のタイマー」にする。データの届く間隔は apply から次のデータの時刻まで、データの遅れはデータの時刻から New Relic に届くまでの時間（使用量の SLI は 3 時間）。目安の時間を過ぎても通知が来ないときに初めて「不合格」にする。例: 当月のデータ取り込み量（`NrMTDConsumption`。評価の窓 60 分、集計のタイマー 20 分）は 1 時間 + 60 分 + 3 時間 + 20 分 = 5 時間 20 分。影響する文書の節: 段階 9 の文書の「発報試験」、段階 9 の手順の「発報試験」「うまくいかないとき」 | New Relic の文書（Create NRQL alert conditions）: しきい値の値を変えると条件の評価はやり直しになる。apply の後にデータが無いと、試験のしきい値でも判定されない（L387）。event timer は、窓にデータが届くとタイマーが数え始め、次のデータで戻り、0 になると窓を集計する（L387）。窓の中でデータが続けて届く計測元（要求の SLI）では、窓の最後のデータが届いてからタイマーの時間の後に集計されるため、評価の窓の分を待つ。New Relic の文書（Query and alert on usage data）: 使用量の情報は 1 時間ごとに計算され、生成に約 3 時間かかる。2026-12-17 の段階 9 の縦断の発報試験（`NrMTDConsumption` のアラート）で、使用量の記録は記録の時刻から 2〜3 時間遅れて届いた。apply より前の時刻の記録は apply の後に届いても評価されず、apply より後の最初の時刻の記録で、apply の完了から 3 時間 26 分後に発報した（評価の対象の範囲は、New Relic の文書では確かめていない）。使用量の記録は 1 時間に 1 件で評価の窓の分を使わず、その分がデータの遅れの揺れの余裕になる | 段階 9 の縦断の後 |
 | L391 | 9-6 が作るアラートのポリシー（`newrelic_alert_policy`）は `incident_preference = "PER_CONDITION"`（1 条件に 1 イシュー）にする。`PER_CONDITION_AND_TARGET` にしない。影響する文書の節: 段階 9 の文書の「アラート条件の作り方」 | provider の `newrelic_alert_policy` の文書: 既定は `PER_POLICY`（1 ポリシーに 1 イシュー）。New Relic の文書（Decide when issues are created）: `PER_POLICY` では、イシューが開いた後に別の条件が開いたアラートイベントは同じイシューに足される。通知は、イシューが開いたとき・確認されたとき・閉じたときに送られる。既定のままでは、1 つのアラートのイシューが開いている間に別のアラートが発報しても、開いたときの通知が届かない。発報試験で複数のアラートのしきい値を 1 回の変数で一緒に変えるとき、アラートごとの通知の受信を確かめられない。`PER_CONDITION_AND_TARGET` にしないのは、1 つの `ALT` は 1 つの `SLI` を見て、NRQL は 1 つの信号を返すため、条件の単位で足りるから | 1 つのアラート条件が複数の信号（`FACET`）を見るとき |
 | L392 | BE のホスト（EC2 インスタンス）の `aws_instance` に `lifecycle { ignore_changes = [ami] }` を置き、作った後の AMI の変化ではホストを入れ替えない。ホストを作るとき（ユーザーデータの変更で入れ替えるとき（L384）を含む）は、設定の AMI（最新の AMI を指すパラメータから取るなら、その時点の最新の AMI）で作る。template-infra の構成規約に書く。影響する文書の節: 段階 8 の文書の「デプロイ」、段階 8 の手順の「うまくいかないとき」 | Terraform の文書（lifecycle の `ignore_changes`）: 指定した引数は、作成（create）の計画では考慮し、更新（update）の計画では無視する。同じ文書（`create_before_destroy`）: 入れ替えは、既存のものを壊し、設定の引数で新しいものを作る。AWS provider の `aws_instance` の `ami` は、変わると入れ替え（ForceNew）になる（provider のスキーマ。どれも 2026-12-18 に確かめた）。AMI を最新の AMI を指す公開のパラメータ（例: `/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64`）から取ると、AWS が新しい AMI を公開した後の apply で、変えていないホストが入れ替わり、デプロイの実行を再実行するまで BE が止まる（L385。段階 9 の縦断の発報試験で、アラートのしきい値だけを変えた apply の plan に出た） | BE のホストの AMI だけを新しくする要が出たとき（手段は決めていない） |
+| L393 | 発報試験の「しきい値の一時変更」の戻した確認に使う apply の実行は、起動のしかた（`event`）を問わず、通知の受信の日時より後に作られた、`conclusion` が success の main の apply の workflow の実行を古い順に見て、apply の job（`apply (<環境>)`）のログに `TF_VAR_alert_test_thresholds: {}` の行がある最初の実行にする（L338 の戻した確認を直す）。ログは `gh run view <番号> --log --job <apply の job の ID>` で読む。発報の操作の実行は今のまま（`event` が `workflow_dispatch` の実行のうち、通知の受信の日時より前で最も新しい、success の実行）。変数 `ALERT_TEST_THRESHOLDS` が無いこと（`gh variable list`）も今のまま確かめる。所有者は、通知を受けたら変数を消し、その後の apply の実行（手動の起動か、main への push で起きた実行）を承認する。配布する settings は変えない。影響する文書の節: 段階 9 の文書の「9-7 発報試験結果」「発報試験」、段階 9 の手順の「発報試験」、rule `commands.md` の段階 9 の表 | template-infra の `apply.yml` は、main への push（`paths` の対象）と手動の起動で動き、plan と apply の job は、実行のたびに変数 `ALERT_TEST_THRESHOLDS`（無ければ `{}`）を `TF_VAR_alert_test_thresholds` で渡す（L337）。変数を消した後の apply は、起動のしかたによらず、しきい値をアラート一覧の値に戻す。段階 9 の縦断の発報試験で、変数を消した後に別の PR のマージ（push）で起きた apply の実行がしきい値を戻し（plan は試験した 2 つのアラート条件のしきい値の変更だけ）、通知の受信より後の手動の起動の実行は取り消した 1 件だけだった。手動の起動に絞ると、戻した実行が見つからず、行が「未実施」のまま残る。起動のしかたを問わないと、変数を消す前に起きた実行も通知の受信の後に入りうるため、変数を消した後の実行であることをログで確かめる。GitHub Actions の実行のログは、step の見出しに job の環境変数を出す（L337）。同じ縦断で、戻した実行の apply の job のログに `TF_VAR_alert_test_thresholds: {}` の行があり、発報の操作の実行の apply の job のログには無かった（2026-12-18 に確かめた）。infra の settings の allow `Bash(gh run view *)` は `--log --job` の形に一致し、段階 10 が同じ形を使う（L353。`scripts/test/settings.test.ts`） | apply の workflow が試験のしきい値を渡す形（環境変数の名前、変数が無いときの値）を変えるとき |
 
 L383〜L386 の実装で変える・足すファイル（#120）:
 
@@ -671,6 +672,12 @@ L390 の改訂と L392 の実装で変える・足すファイル（#129）:
 - core
   - skill と agent: `claude/skills/ccsdd-alert-test/SKILL.md`（不合格にする前に待つ時間を「データの届く間隔 + 評価の窓 + データの遅れ + 集計のタイマー」にし、apply より後の時刻のデータが生じたかを尋ねる。L390）、`claude/skills/ccsdd-implement/SKILL.md`（8-6 の BE のホストの `aws_instance` に `lifecycle { ignore_changes = [ami] }`。L392）、`claude/agents/reviewer.md`（段階 8 のレビューの観点に L392）
 - template-infra: `CLAUDE.md` の構成規約（BE のインスタンスの `aws_instance` に `lifecycle { ignore_changes = [ami] }`。L392）、`docs/decisions-local.md`、core への追従
+
+L393 の実装で変える・足すファイル（#132）:
+
+- core
+  - skill: `claude/skills/ccsdd-alert-test/SKILL.md`（「対話での受け取り」の 4 で、戻した確認の実行を `event` で絞らず、通知の受信の日時より後に作られた success の main の apply の実行を古い順に見て、apply の job のログに `TF_VAR_alert_test_thresholds: {}` の行がある最初の実行にする。発報の操作の実行は `workflow_dispatch` のまま。戻した実行が無いときに所有者が行うことを「変数を消し、その後の apply の実行（手動の起動か、main への push で起きた実行）を承認する」にする。L393）
+  - rule: `claude/rules/commands.md`（段階 9 の表の「発報試験の apply の実行（9-7）」に `gh run view <番号> --log --job <apply の job の ID>` を足す。L393）
 
 ## 20. 未決定のこと
 
