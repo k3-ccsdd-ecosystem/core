@@ -4,6 +4,7 @@
 
 - `docs/07-nfr/requirements.md`
 - `docs/08-infra/architecture.md`
+- `docs/08-infra/environments.md`
 - `docs/09-observability/operations.md`
 
 ## 目標値
@@ -27,5 +28,5 @@
 | ID | SLI | 根拠 | 計測元 | 計測方法 | 目標 | モジュール |
 |---|---|---|---|---|---|---|
 | SLI-1 | 一覧の応答時間 | NFR-1 | APM エージェント | `SELECT percentile(duration, 95) FROM Transaction WHERE name = 'GET /api/tasks'` | 95 パーセンタイルで 1 秒以内 | `observability/apm/` |
-| SLI-2 | BE の外形監視 | （運用設計）体制 | Synthetics（ping） | `SELECT percentage(count(*), WHERE result = 'SUCCESS') FROM SyntheticCheck` | なし（検知だけ） | `observability/synthetics/` |
+| SLI-2 | BE の外形監視 | （運用設計）体制 | Synthetics（ping） | `SELECT percentage(count(*), WHERE result = 'SUCCESS') FROM SyntheticCheck` 宛先: ヘルスチェック | なし（検知だけ） | `observability/synthetics/` |
 | SLI-3 | BE のホストのメモリの使用率 | （運用設計）体制 | Infrastructure エージェント | `SELECT max(memoryUsedPercent) FROM SystemSample` | なし（検知だけ） | `modules/be-host/` |

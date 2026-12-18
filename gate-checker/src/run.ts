@@ -1,14 +1,15 @@
 // 完了条件の読み込みから判定結果（gate-<n>.result.json）の書き出しまで。PR 本文の検査と、入力記録の固定先の取り出しも。
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { type ArtifactContext, checkArtifact, finalize } from "./artifacts.js";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { type ArtifactContext, checkArtifact, finalize, startsWithAny } from "./artifacts.js";
 import { checkCountermeasures, checkIgnoreFile } from "./countermeasures.js";
 import { checkTokens } from "./dtcg.js";
 import { exists, globFiles, matchesAny, readText, stemOf } from "./files.js";
 import { checkGenerated, type PinnedSource } from "./generated.js";
 import { checkFeature } from "./gherkin.js";
-import { git, readBlobs, runGit } from "./git.js";
+import { git, gitTop, listTree, readBlobs, runGit } from "./git.js";
 import { IdClassifier, type IdToken, isDefinitionToken } from "./ids.js";
 import {
   checkInputs,
@@ -122,9 +123,14 @@ function validateStageKeys(rules: StageRules, problems: string[]): string[] {
         ...Object.values(t.patterns ?? {})
           .flat()
           .map((p): [string, string] => ["patterns", p]),
-        ...(t.rowValues ?? []).flatMap((r): [string, string][] =>
-          r.pattern === undefined ? [] : [["rowValues[].pattern", r.pattern]],
-        ),
+        ...(t.rowValues ?? []).flatMap((r): [string, string][] => [
+          ...(r.pattern === undefined
+            ? []
+            : [["rowValues[].pattern", r.pattern] as [string, string]]),
+          ...(r.extract === undefined
+            ? []
+            : [["rowValues[].extract", r.extract] as [string, string]]),
+        ]),
       ];
       for (const ref of t.dirs?.alsoListedIn ?? []) {
         if (!ref.file || !ref.section || !ref.column) {
@@ -206,6 +212,34 @@ function validateStageKeys(rules: StageRules, problems: string[]): string[] {
   for (const c of rules.coverage ?? []) {
     if (c.inHeading !== undefined && !isRegExp(c.inHeading)) {
       problems.push(`対応の検査 ${c.id} の inHeading が正規表現として読めません: ${c.inHeading}`);
+    }
+    const sw = c.skipWhenNone;
+    if (sw !== undefined && !(sw.file && sw.section && Array.isArray(sw.none) && sw.none.length)) {
+      problems.push(
+        `対応の検査 ${c.id} の skipWhenNone に file、section、none（1 つ以上）が必要です`,
+      );
+    }
+    if (c.subitem !== undefined && (typeof c.subitem !== "string" || c.gateOnly === true)) {
+      problems.push(
+        `対応の検査 ${c.id} の subitem は小項目の文字列で、gateOnly と併せて使えません`,
+      );
+    }
+  }
+  for (const a of rules.artifacts ?? []) {
+    const nt = a.noneTogether;
+    if (
+      nt !== undefined &&
+      !(
+        nt.section &&
+        Array.isArray(nt.none) &&
+        nt.none.length > 0 &&
+        Array.isArray(nt.sections) &&
+        nt.sections.length > 0
+      )
+    ) {
+      problems.push(
+        `成果物 ${a.id} の noneTogether に section、none（1 つ以上）、sections（1 つ以上）が必要です`,
+      );
     }
   }
   const prev = rules.previous;
@@ -324,6 +358,23 @@ function validateStageKeys(rules: StageRules, problems: string[]): string[] {
       (!filled(m, ["subitem", "unlisted"]) || !Array.isArray(m.dirs) || !Array.isArray(m.places))
     ) {
       problems.push("countermeasures.modules に subitem、dirs、unlisted、places が必要です");
+    }
+    const f = cm.finding;
+    if (
+      f !== undefined &&
+      (!filled(f, ["subitem", "column", "other"]) ||
+        !filled(f.scan, ["file", "section", "column"]) ||
+        !Array.isArray(f.found))
+    ) {
+      problems.push(
+        "countermeasures.finding に subitem、column、scan（file、section、column）、found、other が必要です",
+      );
+    }
+    if (
+      cm.choice?.unselectableFindings !== undefined &&
+      (!Array.isArray(cm.choice.unselectableFindings) || f === undefined)
+    ) {
+      problems.push("countermeasures.choice.unselectableFindings は配列で、finding と使います");
     }
   }
   const ig = rules.ignoreFile;
@@ -575,11 +626,11 @@ interface Prepared {
 }
 
 /** 完了条件を読み、.feature の検査、固定先の取得、ID の走査まで行う */
-function prepare(rulesDir: string, stage: number, root: string): Prepared {
+function prepare(rulesDir: string, stage: number, root: string, top?: string | null): Prepared {
   const { rules, ids, rulesFile } = loadRules(rulesDir, stage);
   const classifier = new IdClassifier(ids);
   const gherkin = runGherkin(root, rules, classifier);
-  const inputs = loadInputs(root, rules, { files: fixedFiles(rules), record: rules.record });
+  const inputs = loadInputs(root, rules, { files: fixedFiles(rules), record: rules.record, top });
   const scan = scanIds(root, rules, classifier, gherkin.features, inputs.docs);
   return {
     rules,
@@ -654,6 +705,22 @@ function idChecks(
 
   for (const c of rules.coverage ?? []) {
     if (c.gateOnly && !gate) continue;
+    const sw = c.skipWhenNone;
+    if (sw) {
+      // 表を置かない節で、検査の対象が無いことを示す成果物（例: 再試験をしない再試験結果。L412）
+      const doc =
+        scan.docs.get(sw.file) ??
+        (exists(root, sw.file) ? parseMarkdown(readText(root, sw.file)) : undefined);
+      const s = doc ? findSection(doc, sw.section) : undefined;
+      if (doc && s && startsWithAny(doc, s, sw.none)) {
+        results.push({
+          ...check(`coverage:${c.id}`, c.title, [], undefined, c.subitem),
+          status: "skip",
+          reason: `${sw.file} の節「${sw.section}」が「${sw.none.join("」か「")}」`,
+        });
+        continue;
+      }
+    }
     const severity = c.severity ?? "error";
     const findings: Finding[] = [];
     const scope = c.scope === undefined ? undefined : scopes.get(c.scope);
@@ -718,7 +785,7 @@ function idChecks(
           line: t.line,
         });
       }
-      results.push(check(`coverage:${c.id}`, c.title, findings));
+      results.push(check(`coverage:${c.id}`, c.title, findings, undefined, c.subitem));
       continue;
     }
     const stems =
@@ -776,7 +843,7 @@ function idChecks(
         }
       }
     }
-    results.push(check(`coverage:${c.id}`, c.title, findings));
+    results.push(check(`coverage:${c.id}`, c.title, findings, undefined, c.subitem));
   }
 
   for (const c of rules.consistency ?? []) {
@@ -1252,7 +1319,39 @@ export interface PrBodyOptions {
   issue: IssueJson;
   /** ID の定義も読むディレクトリ（例: 作業ブランチ stage-<n> の取り出し先） */
   defsRoot?: string;
+  /** ID の定義も読む、root のリポジトリの git の ref（例: origin/stage-<n>。defsRoot と排他。L399） */
+  defsRef?: string;
   now?: Date;
+}
+
+/**
+ * root のリポジトリの ref の木を一時ディレクトリに取り出し、fn に渡す（終われば消す）。
+ * ref のコミットを読めなければ ConfigError
+ */
+function withRefTree<T>(root: string, ref: string, fn: (dir: string, top: string) => T): T {
+  const top = gitTop(root);
+  if (top === null)
+    throw new ConfigError(`--defs-ref には git の作業ツリーの --root が要ります: ${root}`);
+  const commit = /^-/.test(ref)
+    ? null
+    : git(top, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
+  if (!commit) throw new ConfigError(`--defs-ref の ref のコミットを読めません: ${ref}`);
+  const entries = (listTree(top, commit, ".") ?? []).filter((e) => e.type === "blob");
+  const dir = mkdtempSync(join(tmpdir(), "gate-check-ref-"));
+  try {
+    for (const [path, buf] of readBlobs(
+      top,
+      commit,
+      entries.map((e) => e.path),
+    )) {
+      const target = join(dir, ...path.split("/"));
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, buf);
+    }
+    return fn(dir, top);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /** ID の解決に使う固定先を読めなかった理由（警告として並べる） */
@@ -1277,13 +1376,22 @@ export function runPrBody(options: PrBodyOptions): GateResult {
   const p = prepare(options.rulesDir, stage, root);
   let loadProblems = inputProblems(p);
   let isResolved = p.resolver.isResolved;
-  if (options.defsRoot !== undefined) {
-    // 定義も読むディレクトリ（作業ブランチの取り出し先）。どちらかで定義されていれば解決とし、
-    // 固定先を読めなかった警告は、どちらでも読めなかった入力記録の分だけを残す
-    const d = prepare(options.rulesDir, stage, options.defsRoot);
+  // 定義も読む木（作業ブランチの取り出し先か ref）。どちらかで定義されていれば解決とし、
+  // 固定先を読めなかった警告は、どちらでも読めなかった入力記録の分だけを残す
+  const useDefs = (d: Prepared) => {
     const failed = new Set(inputProblems(d).map((f) => f.file));
     loadProblems = loadProblems.filter((f) => failed.has(f.file));
     isResolved = (id) => p.resolver.isResolved(id) || d.resolver.isResolved(id);
+  };
+  if (options.defsRoot !== undefined && options.defsRef !== undefined) {
+    throw new ConfigError("--defs-root と --defs-ref は同時に指定できません");
+  }
+  if (options.defsRoot !== undefined) useDefs(prepare(options.rulesDir, stage, options.defsRoot));
+  if (options.defsRef !== undefined) {
+    // 取り出し先は検査の後に消す。定義は prepare で読み終えている（固定先は --root の git で取得する）
+    withRefTree(root, options.defsRef, (dir, top) =>
+      useDefs(prepare(options.rulesDir, stage, dir, top)),
+    );
   }
   const checks = checkPrBody(
     options.body,

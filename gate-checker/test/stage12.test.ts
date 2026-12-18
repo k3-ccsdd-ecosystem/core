@@ -195,6 +195,19 @@ describe("段階 12 の合格例（todo-infra-pass）", () => {
     expect(codesOf(root, "coverage:release-nfr-architecture")).toEqual(["id.coverage"]);
   });
 
+  it("11-8 から写した残るリスクの RES・ALT・TST を、段階 11 と同じ定義で解決する（L415）", () => {
+    const root = infra();
+    edit(
+      root,
+      PLAN,
+      "| THR-2 | 受容 | 複製からの読み出し |",
+      "| THR-2 | 受容 | RES-4 の複製からの読み出し（ALT-2 で検知し、TST-1 で確かめた範囲の外） |",
+    );
+    expect(errorCodes(sub(root, "12-1"))).toEqual([]);
+    edit(root, PLAN, "RES-4 の複製", "RES-99 の複製");
+    expect(errorCodes(sub(root, "12-1"))).toEqual(["id.unresolved"]);
+  });
+
   it("告知と残るリスクは「なし（理由）」でよい", () => {
     const root = infra();
     edit(root, PLAN, /(## 告知\n\n)[\s\S]*?(?=## 判定基準)/, "$1なし（利用者は所有者だけ）\n\n");

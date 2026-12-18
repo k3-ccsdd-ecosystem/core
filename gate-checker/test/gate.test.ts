@@ -111,6 +111,24 @@ describe("段階 1 の不合格例", () => {
       ["placeholder.remaining"],
     ],
     [
+      "ツール呼び出しの記法のタグだけの行が残っている（L404）",
+      (r) =>
+        edit(
+          r,
+          "docs/01-planning/concept.md",
+          "共有リスト、期限、通知。",
+          [
+            "共有リスト、期限、通知。",
+            "</content>",
+            '  <parameter name="file_path">docs/01-planning/concept.md</parameter>',
+            "</invoke>",
+            "<function_calls>",
+            '<invoke name="Write">',
+          ].join("\n"),
+        ),
+      ["toolcall.remaining", "toolcall.remaining", "toolcall.remaining", "toolcall.remaining"],
+    ],
+    [
       "制約一覧の観点が欠けている",
       (r) => edit(r, "docs/01-planning/constraints.md", /\| CST-6 \| 法規 .*\n/, ""),
       ["table.rows.min", "table.coverage.missing"],

@@ -24,7 +24,13 @@ const SETTINGS = {
 const settings = SETTINGS.spec;
 
 /** fe・be・infra の settings が spec（共通の allow と deny）に足すもの（L95、L282） */
-const ISSUE_ALLOW = ["Bash(gh label list *)", "Bash(gh label create *)", "Bash(gh issue reopen *)"];
+const ISSUE_ALLOW = [
+  "Bash(gh label list *)",
+  "Bash(gh label create *)",
+  "Bash(gh issue reopen *)",
+  // 実装ループの起動し直しで、既にある PR の本文を書き直したファイルで差し替える（L398）
+  "Bash(gh pr edit * --body-file .ccsdd/runs/pr-body-issue-*)",
+];
 const EXTRA_ALLOW = {
   fe: [
     ...ISSUE_ALLOW,
@@ -56,6 +62,8 @@ const EXTRA_ALLOW = {
     "Bash(gh api repos/*/actions/runs/*/approvals)",
     // 段階 11 の単価の取得（宛先を固定したスクリプトだけ。L368）
     "Bash(node .ccsdd/scripts/aws-price.mjs *)",
+    // 判断を対策から受容か見送りに変えたときの、実装の Issue の閉じ方（not planned と理由のコメント。L411）
+    'Bash(gh issue close * --reason "not planned" --comment *)',
   ],
 };
 /** infra の Bash と Read の deny（L302）: state を書き換える・値を表示する terraform、承認と設定の変更、gh api の書き込み、aws、値と plan のファイル */
@@ -432,6 +440,15 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ],
     ["infra", "gh run view 123 --attempt 2 --json jobs,conclusion,headSha,attempt,startedAt"],
     ["infra", "gh api repos/example-org/todo-infra/actions/runs/123/approvals"],
+    // 既にある PR の本文の差し替え（L398）
+    ["fe", "gh pr edit 21 --body-file .ccsdd/runs/pr-body-issue-12.md"],
+    ["be", "gh pr edit 7 --body-file .ccsdd/runs/pr-body-issue-3.md"],
+    ["infra", "gh pr edit 40 --body-file .ccsdd/runs/pr-body-issue-31.md"],
+    // 判断の変更での実装の Issue の閉じ方（L411）
+    [
+      "infra",
+      'gh issue close 31 --reason "not planned" --comment "THR-2 の判断を対策から受容に変えた（判断記録のコミット 0123456）"',
+    ],
   ] as const)("%s の allow かつ deny でない: %s", (type, cmd) => {
     expect(deniedIn(SETTINGS[type], cmd)).toBe(false);
     expect(allowedIn(SETTINGS[type], cmd)).toBe(true);
@@ -473,6 +490,22 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["fe", "gh api repos/a/b/actions/runs/1/approvals"],
     ["be", "gh api repos/a/b/actions/runs/1/approvals"],
     ["spec", "gh api repos/a/b/actions/runs/1/approvals"],
+    // PR の本文の差し替えは .ccsdd/runs/pr-body-issue- のファイルからだけ。ほかの本文の渡し方、ほかの変更、spec には許さない（L398）
+    ["fe", "gh pr edit 21 --body 本文"],
+    ["fe", "gh pr edit 21 --body-file body.md"],
+    ["be", "gh pr edit 7 --body-file .ccsdd/runs/issue-3.json"],
+    ["infra", "gh pr edit 40 --body-file .ccsdd/runs/pr-body-31.md"],
+    ["infra", "gh pr edit 40 --title 題"],
+    ["fe", "gh pr edit 21 --add-label stage-3"],
+    ["spec", "gh pr edit 2 --body-file .ccsdd/runs/pr-body-issue-1.md"],
+    // Issue を閉じるのは infra の not planned と理由のコメントの形だけ（L411）
+    ["infra", "gh issue close 31"],
+    ["infra", "gh issue close 31 --comment 理由"],
+    ["infra", 'gh issue close 31 --reason completed --comment "理由"'],
+    ["infra", "gh issue close 31 --reason 'not planned' --comment 理由"],
+    ["fe", 'gh issue close 12 --reason "not planned" --comment "理由"'],
+    ["be", 'gh issue close 3 --reason "not planned" --comment "理由"'],
+    ["spec", 'gh issue close 1 --reason "not planned" --comment "理由"'],
   ] as const)("%s の allow に無い: %s", (type, cmd) => {
     expect(allowedIn(SETTINGS[type], cmd)).toBe(false);
   });

@@ -56,6 +56,8 @@
       "Bash(gh api repos/*/actions/permissions/fork-pr-contributor-approval)",
       "Bash(gh api repos/*/actions/runs/*/approvals)",
       "Bash(gh issue reopen *)",
+      "Bash(gh pr edit * --body-file .ccsdd/runs/pr-body-issue-*)",
+      "Bash(gh issue close * --reason \"not planned\" --comment *)",
       "Bash(gh label list *)",
       "Bash(gh label create *)",
       "Bash(terraform -chdir=* init *)",

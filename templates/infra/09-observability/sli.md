@@ -13,6 +13,7 @@
 - 「根拠」は区分が目標値の NFR-<n>。目標値の無い SLI（例: 発報試験と停止の検知のための外形監視）は、9-1 の節を「（運用設計）<節>」で書く
 - 「計測元」は、APM エージェント、ブラウザエージェント、Infrastructure エージェント、Synthetics（ping）、New Relic の使用量のどれか
 - 「計測方法」は NRQL をインラインコードで書く。集計（平均、百分位）は要件の文が定めたものを使い、定めていなければ最大値で計測する
+  - 計測元が Synthetics（ping）なら、NRQL に続けて 宛先: <確認> を書く。<確認> は 8-2 の「疎通の確認」の「確認」の値（例: ヘルスチェック）。応答を確かめていない URL（ルートのパスなど）を宛先にしない
 - 「目標」は根拠の NFR の値をそのまま写す。根拠が運用設計なら「なし（検知だけ）」
 - 「モジュール」は、その SLI の計測元を作るコードの置き場。observability/<モジュール>/（監視の SaaS の設定）か、modules/<モジュール>/（BE のホストなど段階 8 のモジュールの計装の分）
 - 判定（9-8）では、リポジトリの observability/ の直下の全ディレクトリが、SLI 定義かアラート一覧の「モジュール」にあること
@@ -22,6 +23,7 @@
 
 - `docs/07-nfr/requirements.md`
 - `docs/08-infra/architecture.md`
+- `docs/08-infra/environments.md`
 - `docs/09-observability/operations.md`
 
 ## 目標値
