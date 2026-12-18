@@ -6,6 +6,7 @@ import {
   findMarkdownPlaceholders,
   findPlaceholders,
   findSection,
+  findToolCallTags,
   firstContentLine,
   parseMarkdown,
   parseTables,
@@ -108,6 +109,41 @@ describe("表とフィールド", () => {
       { text: "{{`パス`}}", line: 2 },
       { text: "{{y}}", line: 3 },
       { text: "{{z}}", line: 4 },
+    ]);
+  });
+});
+
+describe("ツール呼び出しの記法のタグだけの行（L404）", () => {
+  it("コードブロックの外のタグだけの行を拾い、文の中・コードブロック・コメントの中と、ほかの名前のタグは拾わない", () => {
+    const md = parseMarkdown(
+      [
+        "本文",
+        "  </content>",
+        '<invoke name="Write">',
+        '<parameter name="x">',
+        "</invoke>",
+        "<function_calls>",
+        "</function_calls>\t",
+        "文の中の <invoke> は拾わない",
+        '<parameter name="a">値</parameter>',
+        "<details>",
+        "</contents>",
+        "<invoked>",
+        "<!--",
+        "</invoke>",
+        "-->",
+        "```xml",
+        "</invoke>",
+        "```",
+      ].join("\n"),
+    );
+    expect(findToolCallTags(md)).toEqual([
+      { text: "</content>", line: 2 },
+      { text: '<invoke name="Write">', line: 3 },
+      { text: '<parameter name="x">', line: 4 },
+      { text: "</invoke>", line: 5 },
+      { text: "<function_calls>", line: 6 },
+      { text: "</function_calls>", line: 7 },
     ]);
   });
 });

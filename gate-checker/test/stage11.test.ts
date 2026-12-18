@@ -49,12 +49,13 @@ describe("段階 11 の合格例（todo-infra-pass）", () => {
 
   it("前の段階、入力記録、11-1〜11-8 の成果物と対策の検査を小項目の順に並べ、ID の対応の検査を行う", () => {
     const ids = gate(infra(), 11).result.checks.map((c) => c.id);
-    expect(ids.slice(0, 14)).toEqual([
+    expect(ids.slice(0, 15)).toEqual([
       "previous",
       "inputs:7-2",
       "inputs:10-1",
       "artifact:threats",
       "artifact:countermeasures",
+      "countermeasures:finding",
       "artifact:cost",
       "artifact:decisions",
       "countermeasures:choice",
@@ -143,6 +144,184 @@ describe("段階 11 の合格例（todo-infra-pass）", () => {
   it("従量の課金が無ければ、前提は「なし（理由）」でよい", () => {
     const root = infra();
     edit(root, COST, /(## 前提\n\n)[\s\S]*?(?=## 見積)/, "$1なし（従量の課金が無い）\n\n");
+    expect(errorCodes(sub(root, "11-3"))).toEqual([]);
+  });
+});
+
+describe("対策一覧の「指摘」（L410）", () => {
+  const SCAN_ROW = "| THR-2 | 案 1 | 追加しない | なし | 0.00 | 残る |";
+  /** THR-2 に、置き場のある案 2 を足す */
+  const withOption2 = (root: string, finding: string) =>
+    edit(
+      root,
+      MEASURES,
+      SCAN_ROW,
+      `${SCAN_ROW} 複製からの読み出し |\n| THR-2 | 案 2 | ボリュームを暗号化する | modules/be-host/ | 0.00 | ${finding} |`,
+    );
+
+  it("スキャンの指摘にある脅威の案は 消える か 残る、ほかの案は —", () => {
+    const root = infra();
+    withOption2(root, "消える");
+    expect(errorCodes(sub(root, "11-2"))).toEqual([]);
+    expect(sub(root, "11-2").checks.map((c) => c.id)).toContain("countermeasures:finding");
+  });
+
+  it.each([
+    [
+      "スキャンの指摘にある脅威の案が —",
+      (r: string) => edit(r, MEASURES, SCAN_ROW, SCAN_ROW.replace("残る", "—")),
+    ],
+    [
+      "スキャンの指摘に無い脅威の案が 消える",
+      (r: string) =>
+        edit(r, MEASURES, "| controls/waf/ | 5.00 | — |", "| controls/waf/ | 5.00 | 消える |"),
+    ],
+    [
+      "スキャンの指摘が「なし」のときに 残る の案がある",
+      (r: string) =>
+        edit(r, THREATS, /(## スキャンの指摘\n\n)[\s\S]*$/, "$1なし（最新の実行に指摘が無い）\n"),
+    ],
+  ])("%s は不合格", (_name, mutate) => {
+    const root = infra();
+    mutate(root);
+    expect(errorCodes(sub(root, "11-2"))).toEqual(["countermeasure.finding"]);
+  });
+
+  it("指摘が 消える / 残る / — でなければ値の誤りだけを報告する", () => {
+    const root = infra();
+    edit(root, MEASURES, SCAN_ROW, SCAN_ROW.replace("残る", "不明"));
+    expect(errorCodes(sub(root, "11-2"))).toEqual(["table.cell.invalid"]);
+  });
+
+  it("判断が対策の行で、指摘が 残る の案は選べない。消える の案は選べる", () => {
+    const root = infra();
+    withOption2(root, "残る");
+    edit(
+      root,
+      DECISIONS,
+      /\| THR-2 \| 受容 \| — \|[^\n]*/,
+      "| THR-2 | 対策 | 案 2 | — | example-owner | 2026-12-15 |",
+    );
+    rmSync(join(root, IGNORE));
+    expect(errorCodes(sub(root, "11-4"))).toEqual(["choice.finding"]);
+    edit(
+      root,
+      MEASURES,
+      "| modules/be-host/ | 0.00 | 残る |",
+      "| modules/be-host/ | 0.00 | 消える |",
+    );
+    expect(errorCodes(sub(root, "11-4"))).toEqual([]);
+  });
+
+  it("列「指摘」が無い古い対策一覧は、列「指摘」を持つ表が無いと報告し、案の選択の検査は続ける", () => {
+    const root = infra();
+    edit(root, MEASURES, /\| 月額（USD） \| 指摘 \|/, "| 月額（USD） |");
+    edit(root, MEASURES, "|---|---|---|---|---|---|---|", "|---|---|---|---|---|---|");
+    edit(root, MEASURES, /\| (0\.00|5\.00) \| (—|残る) \|/g, "| $1 |");
+    expect(errorCodes(sub(root, "11-2"))).toEqual(["table.missing"]);
+    expect(errorCodes(sub(root, "11-4"))).toEqual([]);
+    edit(root, DECISIONS, "| THR-1 | 対策 | 案 2 |", "| THR-1 | 対策 | 案 1 |");
+    expect(errorCodes(sub(root, "11-4"))).toEqual(["choice.unselectable"]);
+  });
+});
+
+describe("再試験の要否（L412）", () => {
+  const NONE_ALL = (r: string) =>
+    edit(
+      r,
+      RETEST,
+      /## 対策の適用\n[\s\S]*$/,
+      [
+        "## 対策の適用",
+        "",
+        "なし（段階 10 の試験の後に稼働環境を変えた apply とデプロイが無い）",
+        "",
+        "## 結果",
+        "",
+        "なし（再試験をしない）",
+        "",
+        "## 実行の履歴",
+        "",
+        "なし（再試験をしない）",
+        "",
+        "## 不具合",
+        "",
+        "なし（再試験をしない）",
+        "",
+      ].join("\n"),
+    );
+
+  it("稼働環境を変えた実行が無ければ 4 節を「なし（理由）」にでき、全シナリオに再試験と全再試験が合格を行わない", {
+    timeout: 120_000,
+  }, () => {
+    const root = infra();
+    NONE_ALL(root);
+    expect(errorCodes(sub(root, "11-7"))).toEqual([]);
+    const result = gate(root, 11).result;
+    expect(errorCodes(result)).toEqual([]);
+    expect(result.checks.find((c) => c.id === "coverage:scenario-retest")?.status).toBe("skip");
+  });
+
+  it("対策の適用が「なし」で、ほかの節に表があれば不合格", () => {
+    const root = infra();
+    edit(
+      root,
+      RETEST,
+      /(## 対策の適用\n\n)[\s\S]*?(?=## 結果)/,
+      "$1なし（段階 10 の試験の後に稼働環境を変えた実行が無い）\n\n",
+    );
+    expect(errorCodes(sub(root, "11-7"))).toEqual(["table.none.required", "table.none.required"]);
+  });
+
+  it("対策の適用が表なら、結果の表は要る", () => {
+    const root = infra();
+    edit(root, RETEST, /(## 結果\n\n)[\s\S]*?(?=## 実行の履歴)/, "$1なし（再試験をしない）\n\n");
+    expect(errorCodes(sub(root, "11-7"))).toEqual(["table.missing"]);
+  });
+
+  it("対策の適用は apply の行が無くてもよい（デプロイだけ）。全シナリオに再試験は行う", {
+    timeout: 120_000,
+  }, () => {
+    const root = infra();
+    edit(root, RETEST, "| apply | https", "| デプロイ | https");
+    expect(errorCodes(sub(root, "11-7"))).toEqual([]);
+    edit(root, RETEST, /\| TST-4 \| 負荷 .*\n/, "");
+    expect(errorCodes(gate(root, 11).result)).toEqual(["id.coverage"]);
+  });
+});
+
+describe("小項目 11-3 の全コスト上限に比較（L414）", () => {
+  const NFR = "docs/07-nfr/requirements.md";
+  const LIMIT = "| NFR-10 | 運用者は、月額の費用を 3,000 円以内に収めること。 | CST-5 |";
+
+  it("小項目 11-3 でも、7-3 のコスト上限の各 NFR が予算との比較か予算アラートにあることを確かめる", () => {
+    const root = infra();
+    expect(sub(root, "11-3").checks.map((c) => c.id)).toContain("coverage:cost-limit");
+    edit(root, COST, "| 3,000 円（20.00 USD） | NFR-10 |", "| 3,000 円（20.00 USD） | CST-5 |");
+    edit(root, COST, /\| NFR-10 \| (アカウント全体|製品のタグのリソース) \|/g, "| CST-5 | $1 |");
+    expect(errorCodes(sub(root, "11-3"))).toEqual([
+      "table.cell.kind",
+      "table.cell.kind",
+      "table.cell.kind",
+      "id.coverage",
+    ]);
+  });
+
+  it("金額でない上限は、予算との比較に量と単位の行を置けば合格（見積の合計は未決定でもよい）", () => {
+    const root = infra();
+    edit(
+      root,
+      NFR,
+      LIMIT,
+      `$&\n| NFR-12 | 運用者は、監視のデータの取り込み量を月 100 GB 以内に収めること。 | CST-5 |`,
+    );
+    expect(errorCodes(sub(root, "11-3"))).toEqual(["id.coverage"]);
+    edit(
+      root,
+      COST,
+      "| 3,000 円（20.00 USD） | NFR-10 | 10.84 | 以内 |",
+      "$&\n| 100 GB/月 | NFR-12 | 未決定 | 未決定 |",
+    );
     expect(errorCodes(sub(root, "11-3"))).toEqual([]);
   });
 });
@@ -476,9 +655,9 @@ describe("段階 11 の小項目の不合格例", () => {
     // 11-7
     [
       "11-7",
-      "対策の適用に apply の行が無い",
-      (r) => edit(r, RETEST, "| apply | https", "| デプロイ | https"),
-      ["table.coverage.missing"],
+      "対策の適用の種類が apply / デプロイ でない（apply の行は求めない。L412）",
+      (r) => edit(r, RETEST, "| apply | https", "| plan | https"),
+      ["table.cell.invalid"],
     ],
     [
       "11-7",

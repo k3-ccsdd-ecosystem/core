@@ -179,6 +179,11 @@ export interface RowValueRule {
   notStartsWith?: string[];
   /** 値が合うべき形（正規表現） */
   pattern?: string;
+  /**
+   * 値から、この正規表現の最初の捕捉グループ（前後の ` を外したもの）を取り出し、inColumn・dir・history・sameAs・input・exempt の
+   * 値にする。合わなければ table.cell.invalid（例: SLI の「計測方法」の `宛先: <確認>`。L406）
+   */
+  extract?: string;
   /** 値（前後の ` を外したもの）が、入力記録の「入力」が input の行のコミットと同じこと */
   input?: string;
   /** 値（前後の ` を外したもの）が、別ファイルの表のセルの値と同じこと（セルが無ければ、元の文書の検査が報告する） */
@@ -282,6 +287,11 @@ export interface ArtifactRule {
   companions?: CompanionRule[];
   /** この節に書いたパスが存在すること（参照元の節） */
   sourceSection?: string;
+  /**
+   * 節 section の本文が none の語のどれかで始まる（表を置かない）とき、sections の各節の本文もそれらの語で始まること
+   * （table.none.required）。そのとき sections の節の表の規則は行わない（例: 再試験結果の「対策の適用」が「なし（理由）」。L412）
+   */
+  noneTogether?: { section: string; none: string[]; sections: string[] };
   /** 判定でだけ行い、--subitem では行わない */
   gateOnly?: boolean;
   /**
@@ -369,6 +379,13 @@ export interface CoverageRule {
   severity?: Severity;
   /** 判定でだけ行い、--subitem では行わない */
   gateOnly?: boolean;
+  /**
+   * 小項目 subitem の機械チェック（--subitem）でも行う。使う成果物が、その小項目の成果物と判定済みの前の段階の成果物だけの
+   * 検査に限る（gates.md の「小項目の機械チェック」の例外。L414）
+   */
+  subitem?: string;
+  /** file の節 section の本文が none の語のどれかで始まるとき、この検査を行わない（skip。例: 再試験をしないときの全シナリオに再試験。L412） */
+  skipWhenNone?: { file: string; section: string; none: string[] };
 }
 
 /** 表の各行で、keyColumn の ID の定義範囲に valueColumn の ID（valueKind）が書かれていること */
@@ -559,6 +576,18 @@ export interface ReleaseRule {
 export interface CountermeasureRule {
   /** 案の表（例: 対策一覧の「対策」） */
   options: { file: string; section: string; threat: string; option: string; place: string };
+  /**
+   * 案の指摘の検査（小項目 subitem。L410）: 案の表の列 column の値が、脅威が scan の表の列（脅威）にあれば found のどれか、
+   * 無ければ other であること（countermeasure.finding）。列が無い古い成果物と、scan の文書・節が無いときは検査しない。
+   * found・other のどれでもない値は、表の allowedValues が報告する
+   */
+  finding?: {
+    subitem: string;
+    column: string;
+    scan: { file: string; section: string; column: string };
+    found: string[];
+    other: string;
+  };
   /** 判断の表（例: 判断記録の「判断」）と、案を選ぶ判断の値 */
   decisions: {
     file: string;
@@ -570,9 +599,10 @@ export interface CountermeasureRule {
   };
   /**
    * 判断の検査（小項目 subitem）: 判断が chosen の行の案が、案の表の同じ脅威にあり（choice.missing）、
-   * その置き場が unselectable でない（choice.unselectable）
+   * その置き場が unselectable でない（choice.unselectable）。finding があれば、その案の指摘が unselectableFindings でない
+   * （choice.finding。L410）
    */
-  choice: { subitem: string; unselectable: string[] };
+  choice: { subitem: string; unselectable: string[]; unselectableFindings?: string[] };
   /**
    * 記録の検査（小項目 subitem）: 表の判断が chosen で、選んだ案の置き場が exempt でない行の、
    * links の列（列名 → 正規表現）の値が合う（choice.link）

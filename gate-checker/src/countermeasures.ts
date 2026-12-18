@@ -3,10 +3,10 @@
 
 import { posix } from "node:path";
 import { isScalar, parseDocument, Scalar } from "yaml";
-import { finalize, readCell, readColumn, tableWith } from "./artifacts.js";
+import { columnIn, finalize, readCell, readColumn, tableWith } from "./artifacts.js";
 import { exists, globFiles, isDirectory, listDirectories, readText } from "./files.js";
 import type { IdClassifier } from "./ids.js";
-import { parseMarkdown, unquoteCell } from "./markdown.js";
+import { findSection, parseMarkdown, unquoteCell } from "./markdown.js";
 import type { CheckResult, CountermeasureRule, Finding, IgnoreFileRule } from "./types.js";
 
 interface Row {
@@ -14,13 +14,23 @@ interface Row {
   line: number;
 }
 
-/** ファイルの節の表の行（列名 → 前後の ` を外した値）。ファイル・節・表が無ければ undefined */
-function rowsOf(root: string, file: string, section: string, columns: string[]): Row[] | undefined {
+/**
+ * ファイルの節の表の行（列名 → 前後の ` を外した値）。ファイル・節・表が無ければ undefined。
+ * optional の列は、表にあれば読む（無い列は行の値に入らない）
+ */
+function rowsOf(
+  root: string,
+  file: string,
+  section: string,
+  columns: string[],
+  optional: string[] = [],
+): Row[] | undefined {
   if (!exists(root, file)) return undefined;
   const table = tableWith(parseMarkdown(readText(root, file)), section, columns);
   if (!table) return undefined;
+  const read = [...columns, ...optional.filter((c) => table.header.includes(c))];
   return table.rows.map((r) => ({
-    cells: new Map(columns.map((c) => [c, unquoteCell(r.cells[table.header.indexOf(c)] ?? "")])),
+    cells: new Map(read.map((c) => [c, unquoteCell(r.cells[table.header.indexOf(c)] ?? "")])),
     line: r.line,
   }));
 }
@@ -35,13 +45,16 @@ interface Choice {
   threat: string;
   option: string;
   place: string | undefined;
+  /** 案の指摘（列が無い古い成果物と、案を引けないときは undefined） */
+  finding: string | undefined;
   line: number;
 }
 
 function choices(root: string, rule: CountermeasureRule): Choice[] | undefined {
   const o = rule.options;
   const d = rule.decisions;
-  const options = rowsOf(root, o.file, o.section, [o.threat, o.option, o.place]);
+  const fc = rule.finding?.column;
+  const options = rowsOf(root, o.file, o.section, [o.threat, o.option, o.place], fc ? [fc] : []);
   const decisions = rowsOf(root, d.file, d.section, [d.threat, d.decision, d.option]);
   // 文書・節・表の欠落は、成果物の検査が報告する
   if (!options || !decisions) return undefined;
@@ -51,8 +64,66 @@ function choices(root: string, rule: CountermeasureRule): Choice[] | undefined {
       const threat = get(r, d.threat);
       const option = get(r, d.option);
       const hit = options.find((x) => get(x, o.threat) === threat && get(x, o.option) === option);
-      return { threat, option, place: hit ? get(hit, o.place) : undefined, line: r.line };
+      return {
+        threat,
+        option,
+        place: hit ? get(hit, o.place) : undefined,
+        finding: hit && fc ? hit.cells.get(fc) : undefined,
+        line: r.line,
+      };
     });
+}
+
+/** 案の指摘の検査（L410）: スキャンの指摘にある脅威の案は found のどれか、ほかの案は other */
+function checkFinding(
+  root: string,
+  rule: CountermeasureRule,
+  f: NonNullable<CountermeasureRule["finding"]>,
+): CheckResult {
+  const findings: Finding[] = [];
+  const o = rule.options;
+  const result: CheckResult = {
+    id: "countermeasures:finding",
+    title: `${f.subitem} 案の指摘がスキャンの指摘と合う`,
+    subitem: f.subitem,
+    target: o.file,
+    status: "pass",
+    findings,
+  };
+  const options = rowsOf(root, o.file, o.section, [o.threat, o.option], [f.column]);
+  const scanned = scanThreats(root, f.scan);
+  // 文書・節・表・列の欠落は、成果物の検査が報告する
+  if (!options || scanned === undefined) return finalize(result);
+  for (const row of options) {
+    const value = row.cells.get(f.column);
+    const threat = get(row, o.threat);
+    if (value === undefined || threat === "" || isPlaceholder(value)) continue;
+    const want = scanned.has(threat) ? f.found : [f.other];
+    // 値の候補に無い値は、表の検査（allowedValues）が報告する
+    if (![...f.found, f.other].includes(value) || want.includes(value)) continue;
+    findings.push({
+      code: "countermeasure.finding",
+      severity: "error",
+      message: `節「${o.section}」の ${threat} の${o.option}「${get(row, o.option)}」の${f.column}「${value}」は、${threat} が ${f.scan.file} の節「${f.scan.section}」の${f.scan.column}に${scanned.has(threat) ? "あるため" : "無いため"} ${want.join(" か ")} にします`,
+      file: o.file,
+      line: row.line,
+    });
+  }
+  return finalize(result);
+}
+
+/**
+ * スキャンの指摘の表の脅威の集まり。節の本文が表でなければ（「なし（理由）」）空。
+ * 文書・節が無ければ undefined
+ */
+function scanThreats(
+  root: string,
+  scan: { file: string; section: string; column: string },
+): Set<string> | undefined {
+  if (!exists(root, scan.file)) return undefined;
+  const doc = parseMarkdown(readText(root, scan.file));
+  if (!findSection(doc, scan.section)) return undefined;
+  return new Set(columnIn(doc, scan.section, scan.column) ?? []);
 }
 
 /** 判断の検査: 選んだ案が案の表の同じ脅威にあり、置き場が選べるもの */
@@ -75,6 +146,18 @@ function checkChoice(root: string, rule: CountermeasureRule): CheckResult {
         code: "choice.unselectable",
         severity: "error",
         message: `${at}は${rule.options.place}が「${c.place}」のため、${d.decision}「${d.chosen}」で選べません（追加しないなら別の判断にする）`,
+        file: d.file,
+        line: c.line,
+      });
+    } else if (
+      c.finding !== undefined &&
+      rule.finding !== undefined &&
+      (rule.choice.unselectableFindings ?? []).includes(c.finding)
+    ) {
+      findings.push({
+        code: "choice.finding",
+        severity: "error",
+        message: `${at}は${rule.finding.column}が「${c.finding}」のため、${d.decision}「${d.chosen}」で選べません（指摘が残る案は、受容か見送りにする）`,
         file: d.file,
         line: c.line,
       });
@@ -205,6 +288,7 @@ export function checkCountermeasures(
   gate: boolean,
 ): CheckResult[] {
   const out = [checkChoice(root, rule)];
+  if (rule.finding) out.unshift(checkFinding(root, rule, rule.finding));
   if (rule.report) out.push(checkReport(root, rule, rule.report));
   if (rule.modules && gate) out.push(checkModules(root, rule, rule.modules));
   return out;

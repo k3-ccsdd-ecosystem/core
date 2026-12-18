@@ -132,6 +132,8 @@ export interface LoadOptions {
   /** 固定先から読む文書の glob（定義と範囲の文書） */
   files: string[];
   record: Pick<RecordRule, "decisionKey" | "decisionsRequiringPass">;
+  /** 固定先の取得に使う git の作業ツリー（既定: root の作業ツリー。例: --defs-ref の取り出し先では --root の作業ツリー） */
+  top?: string | null;
 }
 
 /** 入力記録を読み、固定先を取得して、必要な文書を読む */
@@ -139,7 +141,7 @@ export function loadInputs(root: string, rules: StageRules, options: LoadOptions
   const state: InputsState = { top: null, records: [], docs: [], names: [] };
   const inputs = rules.inputs ?? [];
   if (inputs.length === 0) return state;
-  const top = gitTop(root);
+  const top = options.top === undefined ? gitTop(root) : options.top;
   state.top = top;
   /** <リポジトリ>@<コミット> → 取得の失敗の理由（成功なら undefined） */
   const fetched = new Map<string, string | undefined>();

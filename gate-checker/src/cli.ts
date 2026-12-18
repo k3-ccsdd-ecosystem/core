@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // gate-check --stage <n> --root <repo-path> [--rules-dir <dir>] [--record | --subitem <ID>] [--no-write] [--json]
 // gate-check --stage <n> --root <repo-path> --export-inputs <dir>
-// gate-check --stage <n> --root <repo-path> --pr-body <file> --issue <file> [--defs-root <path>] [--json]
+// gate-check --stage <n> --root <repo-path> --pr-body <file> --issue <file> [--defs-root <path> | --defs-ref <ref>] [--json]
 // gate-check --pr-check --base <rev> [--branch <name>] [--main] [--github] --root <repo-path> [--json]
 // gate-check --stage <n> --root <repo-path> --record-state
 
@@ -46,6 +46,7 @@ removed: origin/main にあり HEAD に無い）。取得はしない。出せ�
   --pr-body <file>         実装の PR の本文を検査する（--issue と併せて使う。成果物は検査しない）
   --issue <file>           Issue（gh issue view <番号> --json number,title,body の出力）
   --defs-root <path>       --pr-body の ID の解決に、このディレクトリの成果物の定義も使う（例: 作業ブランチの取り出し先）
+  --defs-ref <ref>         --pr-body の ID の解決に、--root のリポジトリの git の ref の成果物の定義も使う（例: origin/stage-<n>）
   --pr-check               PR ごとの成果物と判定記録の検査（下の 4 つと併せて使う）
   --base <rev>             差分の起点（PR では base の先端、main への push では push の前のコミット）
   --branch <name>          PR を出すブランチ（stage-<n> ならその段階も検査する）
@@ -98,8 +99,14 @@ export function main(argv: string[], io: Io = { out: console.log, err: console.e
     io.err(`--stage に 1〜12 の整数を指定してください\n\n${USAGE}`);
     return 2;
   }
-  if (values["defs-root"] !== undefined && values["pr-body"] === undefined) {
-    io.err(`--defs-root は --pr-body と使います\n\n${USAGE}`);
+  for (const key of ["defs-root", "defs-ref"] as const) {
+    if (values[key] !== undefined && values["pr-body"] === undefined) {
+      io.err(`--${key} は --pr-body と使います\n\n${USAGE}`);
+      return 2;
+    }
+  }
+  if (values["defs-root"] !== undefined && values["defs-ref"] !== undefined) {
+    io.err(`--defs-root と --defs-ref は同時に指定できません\n\n${USAGE}`);
     return 2;
   }
   if (values["record-state"]) return mainRecordState(values, stage, io);
@@ -142,6 +149,7 @@ export function main(argv: string[], io: Io = { out: console.log, err: console.e
         root,
         rulesDir,
         defsRoot: defsRoot === undefined ? undefined : resolve(defsRoot),
+        defsRef: values["defs-ref"],
         body: readArgFile(bodyFile, "--pr-body"),
         bodyFile,
         issue: parseIssueJson(readArgFile(issueFile, "--issue"), issueFile),
@@ -188,6 +196,7 @@ function mainPrCheck(values: Values, io: Io): number {
     "pr-body",
     "issue",
     "defs-root",
+    "defs-ref",
   ];
   if (others.some((k) => values[k as keyof Values] !== undefined)) {
     io.err(
@@ -259,6 +268,7 @@ function parse(argv: string[]) {
       "pr-body": { type: "string" },
       issue: { type: "string" },
       "defs-root": { type: "string" },
+      "defs-ref": { type: "string" },
       "pr-check": { type: "boolean" },
       base: { type: "string" },
       branch: { type: "string" },

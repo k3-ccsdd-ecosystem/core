@@ -89,6 +89,18 @@ describe("段階 9 の合格例（todo-infra-pass）", () => {
     expect(errorCodes(gate(root, 9).result)).toEqual(["table.dir.missing", "table.dir.missing"]);
   });
 
+  it("ping の宛先は 8-2 の疎通の確認の「確認」のどれでもよく、インラインコードでもよい。ping でない行は宛先を求めない（L406）", () => {
+    for (const to of ["宛先: 代表 API", "宛先: `代表画面`", "宛先：ヘルスチェック"]) {
+      const root = infra();
+      edit(root, SLI, "宛先: ヘルスチェック", to);
+      expect(errorCodes(sub(root, "9-2"))).toEqual([]);
+      expect(errorCodes(gate(root, 9).result)).toEqual([]);
+    }
+    const root = infra();
+    edit(root, SLI, "宛先: ヘルスチェック", "宛先: ルート");
+    expect(errorCodes(sub(root, "9-2"))).toEqual(["table.cell.unknown"]);
+  });
+
   it("observability/ のモジュールは、アラート一覧にだけあっても一覧にあるとみなす", () => {
     const root = infra();
     write(root, "observability/dashboards/main.tf", "# dashboards\n");
@@ -183,6 +195,16 @@ describe("段階 9 の不合格例", () => {
       "9-2: モジュールが observability/<モジュール>/ か modules/<モジュール>/ の形でない",
       (r) => edit(r, SLI, "| `modules/be-host/` |", "| `be-host` |"),
       ["table.cell.invalid", "table.dir.missing"],
+    ],
+    [
+      "9-2: 計測元が Synthetics（ping）の行に宛先が無い（L406）",
+      (r) => edit(r, SLI, " 宛先: ヘルスチェック |", " |"),
+      ["table.cell.invalid"],
+    ],
+    [
+      "9-2: ping の宛先が 8-2 の疎通の確認に無い（L406）",
+      (r) => edit(r, SLI, "宛先: ヘルスチェック", "宛先: ルート"),
+      ["table.cell.unknown"],
     ],
     [
       "9-2: 根拠の NFR が定義されていない",

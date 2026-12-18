@@ -1,4 +1,4 @@
-// 成果物ファイル（Markdown）の検査: 存在、記入欄の残り、必須節、表、フィールド、コードブロック、参照元のパス。
+// 成果物ファイル（Markdown）の検査: 存在、記入欄とツール呼び出しの記法の残り、必須節、表、フィールド、コードブロック、参照元のパス。
 
 import { posix } from "node:path";
 import { checkEars } from "./ears.js";
@@ -18,6 +18,7 @@ import {
   findFields,
   findMarkdownPlaceholders,
   findSection,
+  findToolCallTags,
   firstContentLine,
   type MarkdownDoc,
   parseMarkdown,
@@ -398,7 +399,17 @@ function checkTableIn(
       if (r.pattern !== undefined && !new RegExp(r.pattern, "u").test(v)) {
         invalid(`${at}の値「${v}」が形式 ${r.pattern} に合いません`);
       }
-      const plain = unquoteCell(v);
+      let plain = unquoteCell(v);
+      if (r.extract !== undefined) {
+        // 値の一部を取り出して照らす（例: 計測方法の `宛先: <確認>`。L406）。記入欄の残りは placeholder.remaining が報告する
+        const part = new RegExp(r.extract, "u").exec(v)?.[1];
+        if (part === undefined) {
+          if (!hasPlaceholder(v))
+            invalid(`${at}の値「${v}」に形式 ${r.extract} の部分がありません`);
+          continue;
+        }
+        plain = unquoteCell(part.trim());
+      }
       const exempt = (r.exempt ?? []).includes(plain);
       const refs = !exempt && !hasPlaceholder(plain);
       if (refs && r.inColumn) {
@@ -437,7 +448,7 @@ function checkTableIn(
       }
       // 入力記録に行が無ければ、入力記録の検査が報告する
       const pinned = r.input === undefined ? undefined : ctx.inputCommits?.get(r.input);
-      if (pinned !== undefined && unquoteCell(v) !== pinned) {
+      if (pinned !== undefined && plain !== pinned) {
         err(
           "table.cell.input",
           `${at}の値「${v}」が、入力記録の「${r.input}」のコミット ${pinned} と違います`,
@@ -447,7 +458,7 @@ function checkTableIn(
       // 別ファイルのセルが無ければ、元の文書の検査が報告する
       const same =
         r.sameAs && ctx.root !== undefined && !exempt ? readCell(ctx.root, r.sameAs) : undefined;
-      if (r.sameAs && same !== undefined && !hasPlaceholder(same) && unquoteCell(v) !== same) {
+      if (r.sameAs && same !== undefined && !hasPlaceholder(same) && plain !== same) {
         err(
           "table.cell.mismatch",
           `${at}の値「${v}」が、${r.sameAs.file} の節「${r.sameAs.section}」の「${r.sameAs.key.equals}」の${r.sameAs.column}「${same}」と違います`,
@@ -1001,6 +1012,12 @@ export function finalize(result: CheckResult): CheckResult {
   return result;
 }
 
+/** 節の本文の最初の行（箇条書きの記号を除く）が words のどれかで始まるか（表を置かない節。tables[].none と同じ読み方） */
+export function startsWithAny(doc: MarkdownDoc, section: Section, words: string[]): boolean {
+  const first = firstContentLine(doc, section)?.replace(/^[-*]\s+/, "");
+  return first !== undefined && words.some((w) => first.startsWith(w));
+}
+
 /** Markdown の成果物 1 ファイルの検査 */
 function checkFile(
   root: string,
@@ -1016,13 +1033,39 @@ function checkFile(
   for (const p of findMarkdownPlaceholders(doc)) {
     err("placeholder.remaining", `記入欄 ${p.text} が残っています`, p.line);
   }
+  for (const t of findToolCallTags(doc)) {
+    err(
+      "toolcall.remaining",
+      `ツール呼び出しの記法のタグだけの行 ${t.text} が残っています（コードブロックの外）`,
+      t.line,
+    );
+  }
   for (const name of rule.sections ?? []) {
     const s = findSection(doc, name);
     if (!s) err("section.missing", `必須の節「${name}」がありません`);
     else if (!sectionHasContent(doc, s))
       err("section.empty", `節「${name}」が空です`, s.heading.line);
   }
-  for (const t of rule.tables ?? []) findings.push(...checkTable(doc, file, t, ctx));
+  const skipped = new Set<string>();
+  const nt = rule.noneTogether;
+  const lead = nt ? findSection(doc, nt.section) : undefined;
+  if (nt && lead && startsWithAny(doc, lead, nt.none)) {
+    // 表を置かない節に合わせて、ほかの節も表を置かない（例: 再試験をしない再試験結果。L412）
+    for (const name of nt.sections) {
+      skipped.add(name);
+      const s = findSection(doc, name);
+      if (s && !startsWithAny(doc, s, nt.none)) {
+        err(
+          "table.none.required",
+          `節「${nt.section}」が「${nt.none.join("」か「")}」で始まるため、節「${name}」の本文も「${nt.none.join("」か「")}」で始めます`,
+          s.heading.line,
+        );
+      }
+    }
+  }
+  for (const t of rule.tables ?? []) {
+    if (!skipped.has(t.section)) findings.push(...checkTable(doc, file, t, ctx));
+  }
   for (const f of rule.fields ?? []) findings.push(...checkField(doc, file, f, ctx));
   for (const b of rule.blocks ?? []) findings.push(...checkBlock(doc, file, b));
   for (const h of rule.headings ?? []) findings.push(...checkHeadings(doc, file, h));

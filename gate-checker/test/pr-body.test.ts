@@ -1,15 +1,24 @@
 // 実装の PR の本文の検査（--pr-body、--issue。docs/reference/process/gates.md の「実装の PR の本文の検査」、docs/reference/process/ids.md の「Issue・PR・コミットでの書き方」）。
 
-import { rmSync } from "node:fs";
+import { readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { main } from "../src/cli.ts";
 import { GIT_BASE_ENV } from "../src/git.ts";
 import type { IssueJson } from "../src/pr-body.ts";
 import { runPrBody } from "../src/run.ts";
-import type { GateResult } from "../src/types.ts";
+import { ConfigError, type GateResult } from "../src/types.ts";
 import { cleanup, copyFixture, errorCodes, RULES_DIR, tempDir, write } from "./helpers.ts";
-import { createRemotes, productRoot, type Remotes, removeRemotes, useRemotes } from "./remotes.ts";
+import {
+  commitAll,
+  createRemotes,
+  gitIn,
+  productRoot,
+  type Remotes,
+  removeRemotes,
+  useRemotes,
+} from "./remotes.ts";
 
 let remotes: Remotes;
 let restore: () => void;
@@ -176,6 +185,65 @@ describe("作業ブランチの定義も読む（--defs-root）", () => {
   });
 });
 
+describe("作業ブランチの定義を git の ref から読む（--defs-ref。L399）", () => {
+  const ISSUE8: IssueJson = { number: 4, body: "Refs: RES-1 RES-2 NFR-3" };
+  const BODY8 = "Refs: RES-1 RES-2 NFR-3\n\nCloses #4\n";
+  /** ブランチ stage-8 に段階 8 の成果物があり、HEAD（main への PR の木）には無いリポジトリ */
+  const repo = () => {
+    const root = productRoot("todo-infra-pass", remotes);
+    commitAll(root, "stage-8 の成果物");
+    gitIn(root, ["branch", "stage-8"]);
+    rmSync(join(root, "docs/08-infra"), { recursive: true });
+    commitAll(root, "main への PR の木");
+    return root;
+  };
+  const withRef = (root: string, body: string, defsRef: string) =>
+    runPrBody({
+      stage: 8,
+      root,
+      rulesDir: RULES_DIR,
+      body,
+      bodyFile: "pr-body.md",
+      issue: ISSUE8,
+      defsRef,
+    });
+  const refDirs = () => readdirSync(tmpdir()).filter((n) => n.startsWith("gate-check-ref-"));
+
+  it("PR の木に無い RES を、ref の木の定義で解決する。取り出した一時ディレクトリは残さない", () => {
+    const root = repo();
+    expect(errorCodes(check(root, BODY8, ISSUE8, 8))).toEqual([
+      "pr.refs.unresolved",
+      "pr.refs.unresolved",
+    ]);
+    const before = refDirs();
+    const result = withRef(root, BODY8, "stage-8");
+    expect(errorCodes(result)).toEqual([]);
+    expect(result.passed).toBe(true);
+    expect(refDirs()).toEqual(before);
+  });
+
+  it("どちらにも定義の無い ID は不合格", () => {
+    expect(errorCodes(withRef(repo(), BODY8.replace("NFR-3", "NFR-3 RES-9"), "stage-8"))).toEqual([
+      "pr.refs.unresolved",
+    ]);
+  });
+
+  it("ref の木の入力記録の固定先は、--root の git で取得する（どちらでも読めなかった分だけを警告に残す）", () => {
+    const root = repo();
+    rmSync(join(root, "docs/07-nfr/inputs.md"));
+    expect(check(root, BODY8, ISSUE8, 8).summary.warnings).toBeGreaterThan(0);
+    expect(withRef(root, BODY8, "stage-8").summary.warnings).toBe(0);
+  });
+
+  it("ref のコミットを読めなければ引数の誤り", () => {
+    const root = repo();
+    for (const ref of ["origin/stage-8", "-h", "stage-8:docs"]) {
+      expect(() => withRef(root, BODY8, ref)).toThrow(ConfigError);
+    }
+    expect(() => withRef(copyFixture("todo-infra-pass"), BODY8, "stage-8")).toThrow(ConfigError);
+  });
+});
+
 describe("CLI（--pr-body、--issue）", () => {
   const run = (args: string[]) => {
     const out: string[] = [];
@@ -223,6 +291,22 @@ describe("CLI（--pr-body、--issue）", () => {
     expect(run([...args, ...issue, "--defs-root", defs]).code).toBe(0);
   });
 
+  it("--defs-ref の ref の木の定義で解決すれば 0、無ければ 1", () => {
+    const root = productRoot("todo-infra-pass", remotes);
+    commitAll(root, "stage-8 の成果物");
+    gitIn(root, ["branch", "stage-8"]);
+    rmSync(join(root, "docs/08-infra"), { recursive: true });
+    const dir = tempDir();
+    write(dir, "issue.json", JSON.stringify({ number: 4, body: "Refs: RES-1" }));
+    write(dir, "body.md", "Refs: RES-1\n\nCloses #4\n");
+    const args = ["--stage", "8", "--root", root, "--pr-body", `${dir}/body.md`];
+    const issue = ["--issue", `${dir}/issue.json`];
+    expect(run([...args, ...issue]).code).toBe(1);
+    expect(run([...args, ...issue, "--defs-ref", "stage-8"]).code).toBe(0);
+    expect(run([...args, ...issue, "--defs-ref", "HEAD"]).code).toBe(0);
+    expect(run([...args, ...issue, "--defs-ref", "none"]).code).toBe(2);
+  });
+
   it.each([
     ["--issue が無い", (d: string) => ["--pr-body", `${d}/ok.md`]],
     [
@@ -253,6 +337,31 @@ describe("CLI（--pr-body、--issue）", () => {
       ],
     ],
     ["--defs-root を --pr-body なしで使う", (d: string) => ["--defs-root", d]],
+    ["--defs-ref を --pr-body なしで使う", () => ["--defs-ref", "main"]],
+    [
+      "--defs-root と --defs-ref を併用",
+      (d: string) => [
+        "--pr-body",
+        `${d}/ok.md`,
+        "--issue",
+        `${d}/issue.json`,
+        "--defs-root",
+        d,
+        "--defs-ref",
+        "main",
+      ],
+    ],
+    [
+      "--defs-ref の ref が git の作業ツリーに無い",
+      (d: string) => [
+        "--pr-body",
+        `${d}/ok.md`,
+        "--issue",
+        `${d}/issue.json`,
+        "--defs-ref",
+        "stage-3",
+      ],
+    ],
   ])("引数の誤りは 2: %s", (_name, extra) => {
     const dir = tempDir();
     write(dir, "issue.json", JSON.stringify(ISSUE));

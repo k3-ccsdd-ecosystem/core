@@ -243,6 +243,22 @@ export function maskInlineCode(line: string): string {
 }
 
 /** Markdown の埋め忘れの記入欄。コードブロックとインラインコードの中（記入欄の記法の説明や引用）は数えない */
+/**
+ * ツール呼び出しの記法のタグだけの行: 前後の空白のほかにタグ 1 つだけを持ち、タグの名前（: の前の接頭辞を除く）が
+ * invoke、parameter、content、function_calls のどれかの開きか閉じのタグ（L404）
+ */
+const TOOL_CALL_TAG =
+  /^\s*<(?:\/(?:[A-Za-z_][\w.-]*:)?(?:invoke|parameter|content|function_calls)|(?:[A-Za-z_][\w.-]*:)?(?:invoke|parameter|content|function_calls)(?:\s[^<>]*)?)>\s*$/;
+
+/** コードブロックの外の、ツール呼び出しの記法のタグだけの行（HTML コメントの中は見ない） */
+export function findToolCallTags(doc: MarkdownDoc): { text: string; line: number }[] {
+  const found: { text: string; line: number }[] = [];
+  doc.lines.forEach((l, i) => {
+    if (!doc.inFence[i] && TOOL_CALL_TAG.test(l)) found.push({ text: l.trim(), line: i + 1 });
+  });
+  return found;
+}
+
 export function findMarkdownPlaceholders(doc: MarkdownDoc): { text: string; line: number }[] {
   const found: { text: string; line: number }[] = [];
   doc.lines.forEach((l, i) => {
