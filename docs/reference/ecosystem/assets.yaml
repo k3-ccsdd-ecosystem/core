@@ -216,7 +216,7 @@ functions:
       - claude/skills/ccsdd-ui-mock/SKILL.md # 3-3 の「要件を伝える」「デザインを選ぶ」、3-8 の「結果を伝える」
       - claude/skills/ccsdd-nfr/SKILL.md # 7-3 の「要件を伝える」（L280）
       - claude/skills/ccsdd-gate/SKILL.md # 判定の小項目の「判定を伝える」（L194）
-      - claude/skills/ccsdd-alert-test/SKILL.md # 9-7 の「結果を伝える」（不合格のアラートのモジュールの Issue の再オープンの前の 1 回の確認。L338）
+      - claude/skills/ccsdd-alert-test/SKILL.md # 9-7 の「結果を伝える」（不合格のアラートのモジュールの Issue の再オープンの前の 1 回の確認。L338）と代行の引数（L394）
       - templates/fe/03-ui/evaluation.md # 結果の渡し方（対話の始め方）
       - templates/fe/03-ui/design.md # 案の見方と選び方（対話の始め方）
       - claude/rules/delegation.md # 人が伝える事項を AI が決めない
@@ -815,7 +815,7 @@ functions:
       - claude/skills/ccsdd-observability/SKILL.md # 9-1〜9-4（運用体制、SLI 定義、アラート定義、依頼。L329〜L333）
       - claude/skills/ccsdd-issues/SKILL.md # 9-5（監視のモジュールごとの Issue）
       - claude/skills/ccsdd-implement/SKILL.md # 9-6（main への PR、New Relic の provider、発報試験用のしきい値の変数、New Relic の認証の失敗での停止。L335〜L337）
-      - claude/skills/ccsdd-alert-test/SKILL.md # 9-7（Runbook と発報試験結果、不合格のモジュールの Issue の再オープン。L338、L339）
+      - claude/skills/ccsdd-alert-test/SKILL.md # 9-7（Runbook と発報試験結果、不合格のモジュールの Issue の再オープン、結果の受け取り（対話と代行）と結果を渡した人。L338、L339、L394、L395）
       - claude/skills/ccsdd-gate/SKILL.md # 9-8（可観測性承認）
       - claude/agents/infra-designer.md
       - claude/agents/infra-developer.md
