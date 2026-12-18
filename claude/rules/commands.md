@@ -81,7 +81,7 @@
 | すること | コマンド |
 |---|---|
 | 監視のモジュールの静的検査（CI の `terraform-check` と同じ単位） | モジュールごとに `tflint --chdir=observability/<モジュール> --config=../../.tflint.hcl` |
-| 発報試験の apply の実行（9-7） | `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,createdAt,url,event`、`gh run view <番号> --json jobs,conclusion,headSha,createdAt,url` |
+| 発報試験の apply の実行（9-7） | `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,createdAt,url,event`、`gh run view <番号> --json jobs,conclusion,headSha,createdAt,url`、`gh run view <番号> --log --job <apply の job の ID>` |
 | 試験のしきい値の変数が無いこと（9-7） | `gh variable list` |
 
 - 段階 9 でも、変数の設定（`gh variable set`・`delete`）、workflow の起動（`gh workflow run`）、保留中のデプロイの承認、`aws` は所有者が行い、Claude は実行しない（settings の deny にある。発報試験の操作と BE の停止を含む）
