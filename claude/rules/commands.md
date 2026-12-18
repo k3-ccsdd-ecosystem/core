@@ -112,7 +112,7 @@
 | 対策の無くなったモジュールの実装の Issue を閉じる（11-5 の起動し直し） | `gh issue close <番号> --reason "not planned" --comment "<理由>"`（この形のまま。`--reason` の値は二重引用符で囲む。L411） |
 | 閉じる Issue の開いている実装の PR（11-5 の起動し直し） | `gh pr list --head issue-<番号> --state open --json number,url` |
 | 判断を変えた脅威のマージ済みの実装の PR（11-5 の起動し直し） | `gh pr list --state merged --search "THR-<n>" --json number,title,url` |
-| 段階 10 の試験の後に稼働環境を変えた実行（11-7） | `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,createdAt,url` と `gh run list --workflow deploy.yml --branch main --limit 100 --json databaseId,headSha,conclusion,createdAt,url` の後に、段階 10 の試験の後に始まった実行の job を `gh run view <番号> --json jobs,conclusion,headSha,createdAt,url` で読む（L412） |
+| 段階 10 の試験の後に稼働環境を変えた実行（11-7） | `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url` と `gh run list --workflow deploy.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url` の後に、段階 10 の試験の後に始まった（`startedAt` で比べる）実行の job を `gh run view <番号> --json jobs,conclusion,headSha,attempt,startedAt,url` で読む（L412、L416） |
 | 試験の実行と結果の行（11-7） | 段階 10 の表の 10-4・10-5 の行と同じ |
 | Issue と PR の URL（11-8） | `gh issue view <番号> --repo <組織>/<リポジトリ> --json number,title,state,url`、`gh pr view <番号> --repo <組織>/<リポジトリ> --json number,state,url` |
 
