@@ -428,6 +428,16 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ],
     ["infra", "gh run list --workflow ci.yml --branch main --limit 1 --json databaseId,url"],
     ["infra", "gh run list --workflow apply.yml --branch main --limit 10 --json databaseId,url"],
+    // 11-7 の稼働環境を変えた実行の読み取り（attempt と startedAt で読む。足す allow は無い。L416）
+    [
+      "infra",
+      "gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url",
+    ],
+    [
+      "infra",
+      "gh run list --workflow deploy.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url",
+    ],
+    ["infra", "gh run view 123 --json jobs,conclusion,headSha,attempt,startedAt,url"],
     [
       "infra",
       "gh issue create --title 'THR-1: 配信にレートの制限を置く' --label stage-11 --body-file .ccsdd/runs/issue-body-11-5-waf.md",
