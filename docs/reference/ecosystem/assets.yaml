@@ -627,7 +627,7 @@ functions:
     template-infra:
       - .gitignore # .ccsdd/runs/
 
-  # F8 エコシステムの変更の検証
+  # F8 エコシステムの変更の受け付けと検証
   F8-1:
     core:
       - .github/workflows/ci.yml
@@ -639,6 +639,9 @@ functions:
   F8-3:
     core:
       - .claude/skills/review-design-docs/SKILL.md # core の作業用。配布しない（L118）
+  F8-4:
+    core:
+      - docs/how-to/maintain.md # 「core の変更」の改善提案の受け口、改善提案の作り方、ラベル backlog の無い Issue の扱い（L417）。ラベル backlog・見送り・検知はリポジトリの設定でファイルを持たない
 
   # F9 製品の確認
   F9-1:
