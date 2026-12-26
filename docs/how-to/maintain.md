@@ -1,8 +1,8 @@
 # core の保守
 
-core の保守者が、改善提案を受け、core を変更し、検査し、配り、輸入物を取り込み、CI の部品を更新し、リポジトリを設定し、文書に指摘と変更を反映する手順。
+core の保守者が、改善提案を受け、core を変更し、検査し、配り、輸入物を取り込み、CI の部品を更新し、リポジトリを設定し、文書に指摘と変更を反映し、版を公開する手順。
 
-結論: 振る舞いを変える変更は、設計文書の差分を先にレビューしてマージし、その後で資材を直す。配布と輸入物の取り込みは core のクローンで人が実行し、照合のコマンドで不一致が 0 件であることを確かめる。
+結論: 振る舞いを変える変更は、設計文書の差分を先にレビューしてマージし、その後で資材を直す。配布と輸入物の取り込みは core のクローンで人が実行し、照合のコマンドで不一致が 0 件であることを確かめる。版は、4 つの雛形が同じ core のコミットに追従した後に、変更履歴に 1 件を足して公開する。
 
 この文書の構成（操作ごとに、前提 → 手順 → 確かめ方）:
 
@@ -13,6 +13,7 @@ core の保守者が、改善提案を受け、core を変更し、検査し、�
 5. CI の部品の更新
 6. リポジトリの設定の適用
 7. 文書に指摘と変更を反映する
+8. 版の公開
 
 読む順: 変更するときは 1 を読み、手順の中で要る操作（2〜7）へ進む。ほかの操作は単独で読める。
 
@@ -209,3 +210,61 @@ gh label list --repo k3-ccsdd-ecosystem/core --json name --jq '[.[].name | selec
 
 - PR の本文の「種類、文書、節」の行と、差分の文書と節が一致する
 - 反映した手順が、how-to の手順の表のほかに書かれていない
+
+## 8. 版の公開
+
+前提:
+
+- 4 つの雛形（template-spec、template-fe、template-be、template-infra）の main が、同じ core のコミットに追従している（「配布」）。版、比べる元、前の版が無い最初の 1 件の決まりは、[機能仕様書](../reference/ecosystem/functions.md) の F5-7（版の公開と変更履歴）にある
+- core のクローンと同じ階層に、4 つの雛形と actions のクローンがあり、どれも `git fetch origin` で最新にしてある
+- 下のコマンドの `<前>` は 1 つ前の版のそのリポジトリのコミット（[変更履歴](../reference/ecosystem/changelog.md) の先頭の 1 件の「コミット」）、`<今>` はこの版のそのリポジトリのコミット（手順 1）。actions の `<前>` と `<今>` は、雛形の `<前>` と `<今>` の CI が参照する部品の SHA
+
+手順:
+
+```bash
+git -C ../template-spec show origin/main:core.lock   # 1: "commit" が版の core のコミット
+git -C ../template-spec rev-parse origin/main        # 1: 版の雛形のコミット（40 桁）
+git -C ../template-spec grep -h -o -E 'k3-ccsdd-ecosystem/actions/[a-z0-9-]+@[0-9a-f]{40}' origin/main -- .github/workflows | sort -u   # 1: 部品の SHA
+```
+
+1. Claude のセッションが、4 つの雛形のそれぞれで上の 3 行を実行し、版の core のコミット、版の雛形のコミット、部品の SHA を読む
+2. Claude のセッションが、欄ごとの値を、下の「欄ごとの決め方」と「完了条件が変わった段階の決め方」で決める
+3. Claude のセッションが、core の main からブランチを切り、[変更履歴](../reference/ecosystem/changelog.md) の「公開した版」の先頭に、「1 件の形」で 1 件を足して、「`docs: 変更履歴に <版の core のコミットの先頭 7 桁> の版を足す`」のメッセージでコミットし、同じタイトルで PR を作る
+4. 人が、差分と CI（`lint / typecheck / test / build`）の合格を確かめて、PR をマージする。このマージで版を公開する
+
+- 1: 4 つの雛形の `core.lock` の `commit` が同じでなければ、1 件を足さずに止まる
+- 2: 変更履歴に 1 件も無い（`<前>` が無い）ときの欄の値は、機能仕様書の F5-7 の「結果」の「前の版が無い（最初の 1 件）」の行のとおりにする
+
+欄ごとの決め方:
+
+| 欄 | 決め方 |
+|---|---|
+| 見出し | 公開の日付は、手順 3 で PR を作る日。先頭 7 桁は、手順 1 の版の core のコミットの先頭 7 桁 |
+| コミット | 手順 1 の版の core のコミットと、4 つの雛形の版の雛形のコミット |
+| 変えたこと | core、4 つの雛形、actions のそれぞれで `git -C <クローン> log --format=%s <前>..<今>` を実行し、題の末尾の `(#<PR の番号>)` ごとに `gh pr view <PR の番号> --repo k3-ccsdd-ecosystem/<リポジトリ> --json body --jq .body` の `Refs #<番号>` の変更要求の Issue を読む。変更要求の Issue ごとに、その「目的」を製品の側から見える変わり方で 1 行に書く |
+| 改善提案と変更要求の Issue | 「変えたこと」で読んだ変更要求の Issue と、`gh issue view <番号> --repo k3-ccsdd-ecosystem/<リポジトリ> --json body --jq .body` で読む本文が参照する改善提案の Issue |
+| 互換を壊すか | core で `git diff <前> <今> -- docs/reference/process/gates.md templates/ gate-checker/rules/ids.json` を読む。gates.md に検査を足すか厳しくする差分があるか、`templates/` に節の見出し・表の列・記入欄の形を変える差分があるか、`ids.json` に ID の形式を変える差分があれば「壊す」。作り直す段階は、「完了条件が変わった段階」と、形を変えたテンプレートの段階（`templates/<種類>/<段階番号 2 桁>-<英名>/` はその段階、`templates/common/` は段階 1〜12） |
+| 急ぎか | 「改善提案と変更要求の Issue」の改善提案の Issue ごとに、`gh issue view <番号> --repo k3-ccsdd-ecosystem/core --comments` で、本文の「急ぎか」と所有者の決定のコメントを読む。所有者が急ぎと決めた改善提案が 1 つでもあれば「急ぎ」 |
+| 完了条件が変わった段階 | 下の「完了条件が変わった段階の決め方」 |
+| 雛形から写すファイルの変更 | 雛形ごとに `git -C ../<雛形> diff --name-only <前> <今>` のパスを、`<今>` の雛形の README の「ディレクトリとファイル」の表の「変更のしかた」で分ける。「雛形に合わせる」のパスは写すファイル、変更のしかたに「（骨組み）」とあるパスは骨組みのファイルに書く。ほかのパスは書かない |
+| 所有者だけができる操作 | 雛形ごとに `git -C ../<雛形> diff --name-only <前> <今> -- .github/rulesets/ bootstrap/ README.md` を実行する。`.github/rulesets/` の定義が変わったら、その種類の ruleset の適用し直し。template-infra の `bootstrap/` が変わったら、AWS 側の最初の準備の apply。README の「製品リポジトリの作り方」（template-infra は「AWS と GitHub の連携の準備」「New Relic の準備」も）の、所有者が行う設定の手順が変わったら、その設定。どれも、手順の置き場に雛形の README の節の名前を書く |
+| 消した資材と代わり | core、4 つの雛形、actions のそれぞれで `git -C <クローン> diff --name-status --diff-filter=DR <前> <今>` を実行し、対応表の資材（[assets.yaml](../reference/ecosystem/assets.yaml) の `coverage` の対象）のパスだけを書く。`D` の行は消した資材で、代わりは消した変更の変更要求の Issue で決める。`R` の行は、前のパスが消した資材、後のパスが代わりの資材 |
+| 取り込んだ外のものと版 | 次の差分で版が変わった外のものの名前と、前の版と新しい版を書く。core と 4 つの雛形: `git -C <クローン> diff <前> <今> -- package.json .github/workflows/` の依存と、`uses:` の外の Actions（`k3-ccsdd-ecosystem/actions` 以外）。core: `git diff <前> <今> -- vendored/vendored.lock` の輸入した skill と上流のコミット。actions: `git -C ../actions diff <前> <今> -- '*/action.yml'` の `uses:` の外の Actions と、名前が `-version` で終わる入力の既定の版 |
+
+完了条件が変わった段階の決め方:
+
+1. core で `git diff --name-only <前> <今> -- gate-checker/rules/ gate-checker/dist/` を実行し、出たパスを下の表で段階にする
+2. actions で `git -C ../actions diff --name-only <前> <今> -- gate-check/` が 1 行でも出したら、段階 1〜12 を足す。雛形ごとの `git -C ../<雛形> diff <前> <今> -- .github/workflows/ci.yml` に、`gate-check` の job の差分（`uses:` の部品の SHA のほか）があるときも、段階 1〜12 を足す
+3. core で `git grep -n '"passing"' <今> -- gate-checker/rules/` を実行する。出た `stage-<m>.json` の `"passing"` の段階に、1・2 の段階が 1 つでもあれば、段階 m を足す
+4. 1〜3 の段階を小さい順に並べる。どれも無ければ「なし」
+
+| 1 で出たパス | 段階 |
+|---|---|
+| `gate-checker/rules/stage-<n>.json` | 段階 n |
+| `gate-checker/rules/ids.json` | 段階 1〜12 |
+| `gate-checker/dist/` の下 | `git diff -U0 <前> <今> -- docs/reference/process/gates.md` の `@@` の行の `+<行番号>` を、`git grep -n '^## ' <今> -- docs/reference/process/gates.md` の章の行番号に当てて決める。「段階 <n> の完了条件」の章は段階 n、「段階 3〜7 に共通の検査」の章は段階 3〜7、ほかの章は段階 1〜12。gates.md に差分が無ければ段階 1〜12 |
+
+確かめ方:
+
+- 足した 1 件の「コミット」の 5 つのコミットが、それぞれのリポジトリの main にある（`git -C <クローン> merge-base --is-ancestor <コミット> origin/main` の終了コードが 0）
+- 足した 1 件に、[変更履歴](../reference/ecosystem/changelog.md) の「1 件の欄」のすべての欄があり、値の無い欄が無い
