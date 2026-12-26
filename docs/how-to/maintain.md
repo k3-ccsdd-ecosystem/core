@@ -274,6 +274,10 @@ gh issue close <番号> --repo k3-ccsdd-ecosystem/<リポジトリ>   # 9: 閉�
 
 - 2: 追従の PR は、配布物が変わらない版でも、版ごとに 4 つの雛形のすべてで作る。配布スクリプトが、版の記録（`core.lock`）の core のコミットを進める
 - 2: 「2:」の行が 2 行以上を出したら、PR を作らずに、core のクローンで `git pull --ff-only origin main` を実行し、4 つの雛形のそれぞれで、雛形の README の「core への追従」の 2 と 4 の照合とコミットをやり直す
+- 3: 段階の skill、完了条件、雛形のコードを変える版は、次のどれかに当たる版。下のコマンドの `<今>` に、core は 2 で雛形に配った core のコミット、雛形は 2 の PR のブランチの先端のコミット（上の「3:」の行）、actions はその先端の CI が参照する部品の SHA を使う
+  - 段階の skill: core で `git diff --name-only <前> <今> -- claude/skills/` が 1 行でも出す
+  - 完了条件: 「完了条件が変わった段階の決め方」の結果が「なし」でない
+  - 雛形のコード: 「欄ごとの決め方」の「雛形から写すファイルの変更」に書くパスが、1 つでもある
 - 3: 試す製品のリポジトリごとに、[段階に共通の操作](./common.md) の「core への追従」を、その種類の雛形の README の「core への追従」のコマンドの `main` を 2 か所替えて行う
   - 「core への追従」の 2（配布スクリプト）の `--ref main` の `main`: 2 で雛形に配った core のコミット（40 桁）
   - 「core への追従」の 3（雛形から写す）の `git fetch https://github.com/k3-ccsdd-ecosystem/<雛形> main` の `main`: その種類の雛形の 2 の PR のブランチの先端のコミット（上の「3:」の行。40 桁）
@@ -320,8 +324,8 @@ gh issue close <番号> --repo k3-ccsdd-ecosystem/<リポジトリ>   # 9: 閉�
 前の版が無いときの改善提案と変更要求の Issue の決め方:
 
 1. core、4 つの雛形、actions のそれぞれで `gh issue list --repo k3-ccsdd-ecosystem/<リポジトリ> --state open --limit 1000 --json number,labels --jq '.[] | select([.labels[].name] | any(. == "見送り" or . == "検知") | not) | .number'` を実行し、開いている Issue の番号を読む（ラベル `見送り` と `検知` の Issue は出ない）
-2. 1 の Issue ごとに `gh api repos/k3-ccsdd-ecosystem/<リポジトリ>/issues/<番号>/timeline --paginate --jq '.[] | select(.event == "cross-referenced" and .source.issue.pull_request) | [.source.issue.repository.name, .source.issue.number, (.source.issue.pull_request.merged_at // "")] | @tsv'` を実行し、その Issue を参照する PR のリポジトリ、番号、マージの日時を読む。行が 1 つも出ない Issue と、マージの日時が空の行が 1 つでもある Issue は書かない
-3. 2 で残った Issue の PR ごとに、`gh pr view <PR の番号> --repo k3-ccsdd-ecosystem/<PR のリポジトリ> --json mergeCommit --jq .mergeCommit.oid` でマージのコミットを読み、`git -C <PR のリポジトリのクローン> merge-base --is-ancestor <マージのコミット> <今>` を実行する。終了コードが 0 でない PR が 1 つでもある Issue は書かない
+2. 1 の Issue ごとに `gh api repos/k3-ccsdd-ecosystem/<リポジトリ>/issues/<番号>/timeline --paginate --jq '.[] | select(.event == "cross-referenced" and .source.issue.pull_request) | [.source.issue.repository.name, .source.issue.number, .source.issue.state, (.source.issue.pull_request.merged_at // "")] | @tsv'` を実行し、その Issue を参照する PR のリポジトリ、番号、状態、マージの日時を読む。行が 1 つも出ない Issue、状態が `open` の行がある Issue、マージの日時がある行が 1 つも無い Issue は書かない（マージせずに閉じた PR は数えない）
+3. 2 で残った Issue の、マージの日時がある PR ごとに、`gh pr view <PR の番号> --repo k3-ccsdd-ecosystem/<PR のリポジトリ> --json mergeCommit --jq .mergeCommit.oid` でマージのコミットを読み、`git -C <PR のリポジトリのクローン> merge-base --is-ancestor <マージのコミット> <今>` を実行する。終了コードが 0 でない PR が 1 つでもある Issue は書かない
 4. 3 で残った Issue と、その Issue の本文が参照する改善提案の Issue（「欄ごとの決め方」の「改善提案と変更要求の Issue」の行と同じ読み方）を書く。どれも無ければ「なし」
 
 確かめ方:
