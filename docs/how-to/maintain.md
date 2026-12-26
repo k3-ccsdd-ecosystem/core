@@ -149,7 +149,7 @@ npm run check-vendored   # 輸入物と輸入の記録の照合だけ（CI と�
 2. actions の main の先端の 40 桁の SHA を読む: `gh api repos/k3-ccsdd-ecosystem/actions/commits/main --jq .sha`
 3. template-spec、template-fe、template-be、template-infra のそれぞれでブランチを切り、`.github/workflows/` の `uses: k3-ccsdd-ecosystem/actions/<部品名>@<SHA>` の SHA をすべて 2 の値に置き換えて、PR を作る
 4. 3 の PR ごとに、チェックの名前が変わらず、すべて合格することを確かめてマージする（`gh pr checks`）
-5. 作った製品リポジトリへは、core への追従で届ける（[段階に共通の操作](./common.md) の「core への追従」。core を変えていなくても同じ手順で、雛形から写すファイルに `.github/workflows/` が含まれる）
+5. 版を公開する（「版の公開」）。作った製品リポジトリへは、公開の後に、core への追従で届ける（[段階に共通の操作](./common.md) の「core への追従」。core を変えていなくても同じ手順で、雛形から写すファイルに `.github/workflows/` が含まれる）
 
 確かめ方:
 
@@ -241,11 +241,12 @@ gh issue close <番号> --repo k3-ccsdd-ecosystem/<リポジトリ> --comment "<
 8. 人が、差分と CI（`lint / typecheck / test / build`）の合格を確かめて、PR をマージする。このマージで版を公開する
 9. Claude のセッションが、8 のマージの後に、足した 1 件の「改善提案と変更要求の Issue」の Issue のそれぞれを、上の「9:」の行で、入れた版（1 件の見出しの、公開の日付と版の core のコミットの先頭 7 桁）を書いたコメントで閉じる
 
-- 2: core が 1 つ前の版から変わっていなければ、雛形の追従の PR は作らない
+- 2: 追従の PR は、配布物が変わらない版でも、版ごとに 4 つの雛形のすべてで作る。配布スクリプトが、版の記録（`core.lock`）の core のコミットを進める
 - 3: 試す製品のリポジトリごとに、[段階に共通の操作](./common.md) の「core への追従」を、その種類の雛形の README の「core への追従」のコマンドの `main` を 2 か所替えて行う
   - 「core への追従」の 2（配布スクリプト）の `--ref main` の `main`: 2 で雛形に配った core のコミット（40 桁）
-  - 「core への追従」の 3（雛形から写す）の `git fetch https://github.com/k3-ccsdd-ecosystem/<雛形> main` の `main`: その種類の雛形の 2 の PR のブランチの先端のコミット（上の「3:」の行。40 桁）。2 の PR が無い雛形は、雛形の main の先端のコミット
+  - 「core への追従」の 3（雛形から写す）の `git fetch https://github.com/k3-ccsdd-ecosystem/<雛形> main` の `main`: その種類の雛形の 2 の PR のブランチの先端のコミット（上の「3:」の行。40 桁）
   - 製品の追従の PR の本文の雛形のコミットには、指した 40 桁を書く
+  - 試した製品は、公開の後に上げ直さない。試した後に 2 の PR を変えていなければ、2 の PR のスカッシュのマージで雛形のファイルは変わらず、試した製品の `core.lock` の `commit` は版の core のコミットと同じ
 - 3: 追従の PR の CI が合格し、「core への追従」の 6・7 の作り直しと再判定で資材の不具合が見つからなければ、4 へ進む。資材の不具合が見つかったら、2 の PR をマージせずに、不具合を改善提案にして「core の変更」で直し、1 からやり直す
 - 5: 4 つの雛形の `core.lock` の `commit` が同じでなければ、1 件を足さずに止まる
 - 6: 変更履歴に 1 件も無い（`<前>` が無い）ときの欄の値は、機能仕様書の F5-7 の「結果」の「前の版が無い（最初の 1 件）」の行のとおりにする
