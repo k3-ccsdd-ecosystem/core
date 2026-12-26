@@ -246,7 +246,7 @@ git -C ../template-spec grep -h -o -E 'k3-ccsdd-ecosystem/actions/[a-z0-9-]+@[0-
 | 互換を壊すか | core で `git diff <前> <今> -- docs/reference/process/gates.md templates/ gate-checker/rules/ids.json` を読む。gates.md に検査を足すか厳しくする差分があるか、`templates/` に節の見出し・表の列・記入欄の形を変える差分があるか、`ids.json` に ID の形式を変える差分があれば「壊す」。作り直す段階は、「完了条件が変わった段階」と、形を変えたテンプレートの段階（`templates/<種類>/<段階番号 2 桁>-<英名>/` はその段階、`templates/common/` は段階 1〜12） |
 | 急ぎか | 「改善提案と変更要求の Issue」の改善提案の Issue ごとに、`gh issue view <番号> --repo k3-ccsdd-ecosystem/core --comments` で、本文の「急ぎか」と所有者の決定のコメントを読む。所有者が急ぎと決めた改善提案が 1 つでもあれば「急ぎ」 |
 | 完了条件が変わった段階 | 下の「完了条件が変わった段階の決め方」 |
-| 雛形から写すファイルの変更 | 雛形ごとに `git -C ../<雛形> diff --name-only <前> <今>` のパスを、`<今>` の雛形の README の「ディレクトリとファイル」の表の「変更のしかた」で分ける。「雛形に合わせる」のパスは写すファイル、「骨組み」のパスは骨組みのファイルに書く。ほかのパスは書かない |
+| 雛形から写すファイルの変更 | 雛形ごとに `git -C ../<雛形> diff --name-only <前> <今>` のパスを、`<今>` の雛形の README の「ディレクトリとファイル」の表の「変更のしかた」で分ける。「雛形に合わせる」のパスは写すファイル、変更のしかたに「（骨組み）」とあるパスは骨組みのファイルに書く。ほかのパスは書かない |
 | 所有者だけができる操作 | 雛形ごとに `git -C ../<雛形> diff --name-only <前> <今> -- .github/rulesets/ bootstrap/ README.md` を実行する。`.github/rulesets/` の定義が変わったら、その種類の ruleset の適用し直し。template-infra の `bootstrap/` が変わったら、AWS 側の最初の準備の apply。README の「製品リポジトリの作り方」（template-infra は「AWS と GitHub の連携の準備」「New Relic の準備」も）の、所有者が行う設定の手順が変わったら、その設定。どれも、手順の置き場に雛形の README の節の名前を書く |
 | 消した資材と代わり | core、4 つの雛形、actions のそれぞれで `git -C <クローン> diff --name-status --diff-filter=DR <前> <今>` を実行し、対応表の資材（[assets.yaml](../reference/ecosystem/assets.yaml) の `coverage` の対象）のパスだけを書く。`D` の行は消した資材で、代わりは消した変更の変更要求の Issue で決める。`R` の行は、前のパスが消した資材、後のパスが代わりの資材 |
 | 取り込んだ外のものと版 | 次の差分で版が変わった外のものの名前と、前の版と新しい版を書く。core と 4 つの雛形: `git -C <クローン> diff <前> <今> -- package.json .github/workflows/` の依存と、`uses:` の外の Actions（`k3-ccsdd-ecosystem/actions` 以外）。core: `git diff <前> <今> -- vendored/vendored.lock` の輸入した skill と上流のコミット。actions: `git -C ../actions diff <前> <今> -- '*/action.yml'` の `uses:` の外の Actions と、名前が `-version` で終わる入力の既定の版 |
@@ -254,7 +254,7 @@ git -C ../template-spec grep -h -o -E 'k3-ccsdd-ecosystem/actions/[a-z0-9-]+@[0-
 完了条件が変わった段階の決め方:
 
 1. core で `git diff --name-only <前> <今> -- gate-checker/rules/ gate-checker/dist/` を実行し、出たパスを下の表で段階にする
-2. actions で `git -C ../actions diff --name-only <前> <今> -- gate-check/` が 1 行でも出したら、段階 1〜12 を足す
+2. actions で `git -C ../actions diff --name-only <前> <今> -- gate-check/` が 1 行でも出したら、段階 1〜12 を足す。雛形ごとの `git -C ../<雛形> diff <前> <今> -- .github/workflows/ci.yml` に、`gate-check` の job の差分（`uses:` の部品の SHA のほか）があるときも、段階 1〜12 を足す
 3. core で `git grep -n '"passing"' <今> -- gate-checker/rules/` を実行する。出た `stage-<m>.json` の `"passing"` の段階に、1・2 の段階が 1 つでもあれば、段階 m を足す
 4. 1〜3 の段階を小さい順に並べる。どれも無ければ「なし」
 
