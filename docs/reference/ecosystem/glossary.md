@@ -115,4 +115,4 @@
 | settings | Claude Code の settings（`.claude/settings.json`）の permissions と、読み込む指示ファイル・auto memory の設定 |
 | CI | GitHub Actions の workflow。workflow が呼ぶ actions の部品の step を含む |
 | ruleset | GitHub の ruleset |
-| リポジトリの設定 | GitHub のリポジトリの設定（Automatically delete head branches、secret scanning と push protection） |
+| リポジトリの設定 | GitHub のリポジトリの設定（Automatically delete head branches、secret scanning と push protection）と、リポジトリのラベル |
