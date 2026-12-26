@@ -518,6 +518,10 @@ functions:
       - .github/workflows/ci.yml # 部品の呼び出しと版（SHA）
       - .github/workflows/pr-body.yml
       - .github/workflows/close-issues.yml
+  F5-7:
+    core:
+      - docs/reference/ecosystem/changelog.md # 変更履歴。公開した版、1 件の欄、1 件の形（L418、L419）。配布しない
+      - docs/how-to/maintain.md # 「版の公開」の 1 件を足す手順と、欄ごとの決め方・完了条件が変わった段階の決め方（L419、L420）
 
   # F6 リポジトリの生成と保護
   F6-1:
