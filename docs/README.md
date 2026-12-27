@@ -25,6 +25,7 @@ core の文書を、読み手と問いから選ぶための索引と、文書の
 | core の保守者 | 公開した版の変更履歴の 1 件に、どの欄に何を書くか | [変更履歴](./reference/ecosystem/changelog.md) の「1 件の欄」「1 件の形」 |
 | core の保守者 | 配布スクリプトが何をどこへ配り、何を記録するか | [sync-core リファレンス](./reference/ecosystem/sync-core.md) |
 | core の保守者 | 取り込みスクリプトが何を写し、何を記録するか | [import-vendored リファレンス](./reference/ecosystem/import-vendored.md) |
+| core の保守者 | 見張りのスクリプトがどの外のものの版をどこから読み、何を結果に書くか | [watch-upstream リファレンス](./reference/ecosystem/watch-upstream.md)、読む場所の表: [watch-upstream.yaml](./reference/ecosystem/watch-upstream.yaml) |
 | core の保守者、エコシステムを改善する人 | エコシステムが何を保証し、どの手段で実現するか | 機能仕様書: [functions.md](./reference/ecosystem/functions.md) |
 | core の保守者、エコシステムを改善する人 | どの資材がどの機能に属するか | 機能と資材の対応表: [assets.yaml](./reference/ecosystem/assets.yaml) |
 | core の保守者、エコシステムを改善する人 | どのリポジトリが何を担い、どう配布されるか | 全体構成書: [overview.md](./explanation/overview.md) |

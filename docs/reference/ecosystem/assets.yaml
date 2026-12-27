@@ -532,6 +532,11 @@ functions:
     core:
       - docs/reference/ecosystem/changelog.md # 変更履歴。公開した版、1 件の欄、1 件の形（L418、L419）。配布しない
       - docs/how-to/maintain.md # 「版の公開」、「core の変更」の Issue の決まり（L419〜L427）
+  F5-8:
+    core:
+      - scripts/watch-upstream.ts # 版の読み取り、上流と脆弱性の公表との比べ、結果の JSON、--check の照合（L444、L445）
+      - docs/reference/ecosystem/watch-upstream.yaml # 読む場所の表（L443）。配布しない
+      - docs/reference/ecosystem/watch-upstream.md # 使い方、結果の形、終了コード。配布しない
 
   # F6 リポジトリの生成と保護
   F6-1:

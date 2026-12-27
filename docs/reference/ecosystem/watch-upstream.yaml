@@ -1,0 +1,189 @@
+# 読む場所の表（機能仕様書の F5-8 外の版と脆弱性の見張り。core の決定 L443）。
+# エコシステムが版を固定して持つ外のものの種類ごとに 1 つ。個々の外のもの（パッケージの名前、Action の名前）は並べず、
+# 見張りのスクリプト（scripts/watch-upstream.ts）が files の場所から読む。使い方と結果の形は watch-upstream.md。
+#
+# 種類の欄:
+#   id: 種類の名前。スクリプトの読み方はこの名前で決まる
+#   title: 種類の説明
+#   files: リポジトリ名 → パスの配列（リポジトリのルートからの相対パス。* と ** は glob）
+#   read: 版を書いた場所の読み方
+#   compare: true なら上流と比べる。false なら比べず、reason に理由を書く
+#   latest: 上流の最新の版の入口と、差にする条件（compare が true のとき）
+#   advisories: 脆弱性の公表を引く GitHub Advisory Database の区分（npm、actions、go）。引かないときは null にし、advisoriesReason に理由を書く
+#   names: 脆弱性の公表を引く名前の対応（advisories があるとき）
+#   tools: tool-defaults だけ。部品の入力ごとの上流のツール（latest は github-release:<owner>/<repo>、hashicorp-releases:<製品>、node-lts-major のどれか）と Go のモジュールの名前
+# ignore: 版を書いた場所の形のファイル（lock など）のうち、外のものの版ではないもの。--check で表に無いファイルとして出さない
+#
+# 新しく頼る外のものを入れて、その版を書いた場所がこの表に無ければ、同じ変更で足す。
+# 表と 7 つのリポジトリの照らし合わせ（上流へ取りに行かない）: npm run watch-upstream -- --check --repo <リポジトリ名>=<クローンのパス> ...
+
+schemaVersion: 1
+
+kinds:
+  - id: npm-lock
+    title: npm の lock
+    files:
+      core: [package-lock.json]
+      template-fe: [package-lock.json]
+      template-be: [package-lock.json]
+    read: >-
+      新しい版は、lock と同じディレクトリの package.json の dependencies と devDependencies の名前を、
+      lock（lockfileVersion 3）の packages の node_modules/<名前> の version で読む。
+      脆弱性の公表は、lock の packages のすべてのパッケージ（link を除く）の名前と version を読む
+    compare: true
+    latest: npm のレジストリ（https://registry.npmjs.org/<名前>/latest の version）。上流が新しければ差
+    advisories: npm
+    names: パッケージの名前のまま
+
+  - id: skills-lock
+    title: skills の lock（輸入する skill の上流）
+    files:
+      skills-vendored: [skills-lock.json]
+    read: skills の skill ごとに、source（GitHub の <owner>/<repo>）、ref、skillPath のディレクトリ、commit を読む
+    compare: true
+    latest: >-
+      GitHub の REST API。/repos/<source>/commits?path=<ディレクトリ>&sha=<ref>&per_page=1 で、パスを最後に変えたコミットを取る。
+      固定の commit と違えば、/repos/<source>/compare/<commit>...<そのコミット> の status が ahead か diverged のときに差
+    advisories: null
+    advisoriesReason: 輸入した skill の脆弱性の公表を引く入口が無い（所有者の決定）
+
+  - id: actions-uses
+    title: workflow と部品の uses の SHA（外の Actions）
+    files:
+      core: [.github/workflows/*.yml]
+      actions: [.github/workflows/*.yml, "*/action.yml"]
+      template-spec: [.github/workflows/*.yml]
+      template-fe: [.github/workflows/*.yml]
+      template-be: [.github/workflows/*.yml]
+      template-infra: [.github/workflows/*.yml]
+    read: >-
+      「uses: <owner>/<repo>[/<パス>]@<40 桁の SHA> # <版>」の行を読む。
+      ./ で始まるもの（同じリポジトリの部品）と k3-ccsdd-ecosystem/ で始まるもの（組織の中の部品）は読まない
+    compare: true
+    latest: >-
+      GitHub の REST API。/repos/<owner>/<repo>/releases/latest の tag_name が版より新しければ差。
+      /repos/<owner>/<repo>/git/ref/tags/<版> の指すコミット（注釈付きのタグは、タグの指すコミット）が固定の SHA と違えば、それも差
+    advisories: actions
+    names: <owner>/<repo>。版は先頭の v を除く
+
+  - id: tool-defaults
+    title: 部品の既定のツールの版
+    files:
+      actions: ["*/action.yml"]
+    read: 部品の入力（inputs）のうち、tools にある入力の default を読む
+    compare: true
+    latest: tools の入力ごとの入口。上流が新しければ差（Node.js は node-major と同じ比べ方）
+    advisories: go
+    names: tools の入力ごとの goModule（固定した版のタグの go.mod の module の行。確かめた日と方法は core の決定 L443）
+    tools:
+      - input: terraform-version
+        tool: Terraform
+        latest: hashicorp-releases:terraform
+        goModule: github.com/hashicorp/terraform
+      - input: tflint-version
+        tool: TFLint
+        latest: github-release:terraform-linters/tflint
+        goModule: github.com/terraform-linters/tflint
+      - input: trivy-version
+        tool: Trivy
+        latest: github-release:aquasecurity/trivy
+        goModule: github.com/aquasecurity/trivy
+      - input: k6-version
+        tool: k6
+        latest: github-release:grafana/k6
+        # メジャーの版で名前が変わる（v3 なら go.k6.io/k6/v3）。メジャーを上げるときに直す
+        goModule: go.k6.io/k6/v2
+      - input: node-version
+        tool: Node.js
+        latest: node-lts-major
+        # Node.js の実行環境は GitHub Advisory Database の区分に無い
+        goModule: null
+
+  - id: terraform-provider-lock
+    title: Terraform の provider の lock
+    files:
+      template-infra: ["**/.terraform.lock.hcl"]
+    read: provider "registry.terraform.io/<namespace>/<name>" のブロックの version を読む
+    compare: true
+    latest: Terraform のレジストリ（https://registry.terraform.io/v1/providers/<namespace>/<name> の version）。上流が新しければ差
+    advisories: go
+    names: github.com/<namespace>/terraform-provider-<name>（レジストリの source から作る）
+
+  - id: tflint-plugin
+    title: tflint の規則のプラグイン
+    files:
+      template-infra: [.tflint.hcl]
+    read: plugin "<名前>" のブロックの version と source（github.com/<owner>/<repo>）を読む
+    compare: true
+    latest: GitHub の REST API（/repos/<owner>/<repo>/releases/latest の tag_name）。上流が新しければ差
+    advisories: go
+    names: source のまま
+
+  - id: node-major
+    title: メジャーだけを書いた Node.js の版
+    files:
+      core: [.github/workflows/*.yml]
+      actions: [.github/workflows/*.yml, "*/action.yml"]
+      template-spec: [.github/workflows/*.yml]
+      template-fe: [.github/workflows/*.yml]
+      template-be: [.github/workflows/*.yml]
+      template-infra: [.github/workflows/*.yml]
+    read: >-
+      「node-version: <数>」の行を読む。${{ で始まる値は読まない（部品の入力の既定は tool-defaults）
+    compare: true
+    latest: >-
+      Node.js の配布の一覧（https://nodejs.org/dist/index.json）。固定したメジャーより新しい LTS のメジャーがあれば差
+      （メジャーの中の新しい版は setup-node が選ぶ）
+    advisories: null
+    advisoriesReason: Node.js の実行環境は GitHub Advisory Database の区分に無い
+
+  - id: skills-cli
+    title: 輸入の道具（skills の CLI）の版
+    files:
+      skills-vendored: [README.md]
+    read: 「skills@<版>」の文字列を読む
+    compare: true
+    latest: npm のレジストリ（https://registry.npmjs.org/skills/latest の version）。上流が新しければ差
+    advisories: null
+    advisoriesReason: npm の lock に無い道具で、脆弱性の公表を引く範囲（npm の lock、外の Actions、Go のモジュール）の外
+
+  - id: terraform-version-constraint
+    title: Terraform の版の制約
+    files:
+      template-infra: ["**/versions.tf"]
+    read: required_version と required_providers の version（範囲）
+    compare: false
+    reason: 範囲の制約で、固定した版ではない。固定した版は terraform-provider-lock と tool-defaults で見張る
+
+  - id: vendored-upstream
+    title: 輸入した skill の上流の記録の写し
+    files:
+      core: [vendored/vendored.lock]
+    read: skills の upstream（source、ref、path、commit）
+    compare: false
+    reason: skills-lock の写し。元の行（skills-lock）で見張る
+
+  - id: gate-checker-bundle
+    title: gate-checker の実行物に束ねた npm の依存
+    files:
+      core: [gate-checker/dist/THIRD_PARTY_LICENSES.md]
+    read: 束ねたパッケージの名前と版の見出し
+    compare: false
+    reason: core の npm の lock の写し。元の行（npm-lock の core）で見張る
+
+ignore:
+  - repo: template-spec
+    path: core.lock
+    reason: 組織の中の固定（配布元の core のコミット）。版の公開と core への追従が扱う
+  - repo: template-fe
+    path: core.lock
+    reason: 組織の中の固定（配布元の core のコミット）。版の公開と core への追従が扱う
+  - repo: template-be
+    path: core.lock
+    reason: 組織の中の固定（配布元の core のコミット）。版の公開と core への追従が扱う
+  - repo: template-infra
+    path: core.lock
+    reason: 組織の中の固定（配布元の core のコミット）。版の公開と core への追従が扱う
+  - repo: actions
+    path: test/trivy-scan/locks/**
+    reason: trivy-scan の自己試験の見本の lock。部品の依存ではない

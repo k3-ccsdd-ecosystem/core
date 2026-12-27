@@ -1,0 +1,77 @@
+# watch-upstream リファレンス
+
+見張りのスクリプト（`scripts/watch-upstream.ts`）の使い方、入力、結果の形、照合、終了コードを示す。
+
+結論: 見張りのスクリプトは、読む場所の表（`docs/reference/ecosystem/watch-upstream.yaml`）のとおりに、core と `--repo` で渡したクローンから外のものの版を読み、上流の最新の版と GitHub Advisory Database の脆弱性の公表と比べて、結果の JSON を標準出力に書く。上流から取れなかったものは結果の `errors` に出し、終了コード 1 にする。`--check` は上流へ取りに行かずに、表とクローンを照らす。
+
+この文書の構成（呼び出しから結果への順に読む）:
+
+1. 使い方
+2. 入力
+3. 結果の形
+4. 照合（`--check`）
+5. 終了コード
+
+見張りが何を保証し、どの種類をどう扱うかは、[機能仕様書](./functions.md) の F5-8（外の版と脆弱性の見張り）と読む場所の表にある。
+
+## 1. 使い方
+
+```bash
+npm run watch-upstream -- --repo skills-vendored=<クローン> --repo actions=<クローン> --repo template-spec=<クローン> --repo template-fe=<クローン> --repo template-be=<クローン> --repo template-infra=<クローン> > result.json
+npm run watch-upstream -- --check --repo <リポジトリ名>=<クローン> ...
+```
+
+| 引数 | 意味 |
+|---|---|
+| `--root <パス>` | core のクローン。省略するとスクリプトのある core |
+| `--repo <リポジトリ名>=<パス>` | 読むリポジトリのクローン。繰り返して渡す |
+| `--kind <種類>` | 読む種類を表の `id` で絞る。繰り返して渡す。省略するとすべて |
+| `--check` | 上流へ取りに行かずに、表とクローンを照らす |
+
+- 要約（種類ごとの件数、要求の回数、読まなかったリポジトリ）は標準エラーに書く
+
+## 2. 入力
+
+- 版は、各クローンの追跡中のファイルを、作業ツリーから読む。読んだコミットは、クローンの HEAD
+- 表にあるが `--repo` で渡していないリポジトリは読まず、結果の `skippedRepos` に出す
+- 環境変数 `GITHUB_TOKEN` があれば、GitHub の REST API（`https://api.github.com/`）の要求にだけ付ける。ほかの入口には付けない
+- 上流の入口は、npm のレジストリ、GitHub の REST API、Terraform のレジストリ、HashiCorp の releases、Node.js の配布の一覧。どの種類がどの入口を使うかは、読む場所の表の `latest` にある
+- 脆弱性の公表は、GitHub の REST API の `/advisories` を、区分（`npm`、`actions`、`go`）ごとに、`affects` に名前と版を並べて引く。取り下げられた公表と、`vulnerable_version_range` に当たらない版は除く
+
+## 3. 結果の形
+
+| 欄 | 中身 |
+|---|---|
+| `schemaVersion` | 結果の形の版（`1`） |
+| `repos` | 読んだリポジトリの `name` と `commit` |
+| `skippedRepos` | 表にあるが読まなかったリポジトリの名前 |
+| `updates` | 新しい版の差。1 件ごとに `kind`、`name`、`current`、`latest`、`url`、`locations` |
+| `advisories` | 脆弱性の公表。公表と名前と版の組ごとに `kind`、`ecosystem`、`id`、`name`、`version`、`url`、`locations` |
+| `errors` | 取れなかったもの。1 件ごとに `kind`、`name`、`reason`、`locations` |
+
+- `locations` は、版を書いた場所の `repo`、`path`、`line`（行の分かるときだけ）の配列
+- `kind` は読む場所の表の `id`
+- 外の Action の固定した SHA が、同じ行の版のタグの指すコミットと違うときは、`current` と `latest` に SHA を書く
+- `id` は `GHSA-xxxx-xxxx-xxxx` の形、`url` は `https://github.com/advisories/<id>`。`latest` と `url` は、上流から取った値を形で確かめてから書く。形に合わない値は `errors` に出す
+- 上流の文（リリースノート、公表の説明）は書かない
+
+## 4. 照合（`--check`）
+
+`--check` は、不一致を 1 行に 1 件、`<コード>`、`<リポジトリ名>:<パス>[:<行>]`、説明をタブで区切って標準出力に書く。
+
+| コード | 不一致 |
+|---|---|
+| `path.missing` | 表の `files` か `ignore` のパスに当たるファイルが、クローンに無い |
+| `file.unlisted` | lock の形のファイルが、表のどの種類にも `ignore` にも無い |
+| `line.unlisted` | 外の Action の `uses` か `node-version` の行が、`actions-uses` か `node-major` のパスの外にある |
+| `tool.unlisted` | 部品の入力のうち名前が `-version` で終わるものが、`tool-defaults` の `tools` に無い |
+
+- `--repo` で渡していないリポジトリは照らさず、標準エラーに出す
+
+## 5. 終了コード
+
+| 終了コード | 意味 |
+|---|---|
+| 0 | すべて取れた。`--check` では不一致が 0 件 |
+| 1 | 取れなかったものがある（結果の `errors` が 1 件以上）。`--check` では不一致がある |
+| 2 | 引数の誤り、表の誤り、クローンを読めない |

@@ -46,7 +46,7 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
 | `docs/reference/tools/gate-checker.md` | gate-checker の使い方、結果の形式、規則の書き方（リファレンス） | `.ccsdd/docs/reference/tools/gate-checker.md` | ○ | ○ | ○ | ○ |
 | `docs/reference/tools/run-stage.md` | 起動スクリプトの使い方、入力、出力と終了コード（リファレンス） | `.ccsdd/docs/reference/tools/run-stage.md` | ○ | ○ | ○ | ○ |
 | `docs/explanation/decisions-local.md` | core で置いた暫定決定の一覧 | 配布しない | — | — | — | — |
-| `docs/README.md`、`docs/how-to/maintain.md`、`docs/explanation/overview.md`、`docs/reference/ecosystem/` | 文書の索引、core の保守の手順、エコシステム自体の設計文書（全体構成書、機能仕様書、機能と資材の対応表、配布と取り込みのスクリプトのリファレンス、用語） | 配布しない | — | — | — | — |
+| `docs/README.md`、`docs/how-to/maintain.md`、`docs/explanation/overview.md`、`docs/reference/ecosystem/` | 文書の索引、core の保守の手順、エコシステム自体の設計文書（全体構成書、機能仕様書、機能と資材の対応表、読む場所の表、配布と取り込みと見張りのスクリプトのリファレンス、用語） | 配布しない | — | — | — | — |
 | `templates/spec/` | spec リポジトリの成果物テンプレート（段階 1・2） | `.ccsdd/templates/spec/` | ○ | — | — | — |
 | `templates/fe/` | fe リポジトリの成果物テンプレート（段階 3・6） | `.ccsdd/templates/fe/` | — | ○ | — | — |
 | `templates/be/` | be リポジトリの成果物テンプレート（段階 4・5） | `.ccsdd/templates/be/` | — | — | ○ | — |
@@ -65,6 +65,7 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
 | `scripts/sync-core.sh`（本体は `sync-core.ts`） | core の配布物を雛形の種類ごとに対象リポジトリへコピーし `core.lock` を書く | 配布しない（core から実行） | — | — | — | — |
 | `scripts/import-vendored.ts` | 輸入物の取り込みと、輸入物と輸入の記録の照合（`--check`） | 配布しない | — | — | — | — |
 | `scripts/check-spec-assets.ts` | 機能と資材の対応表（`docs/reference/ecosystem/assets.yaml`）の検査（core と、`--repo` で渡した雛形） | 配布しない | — | — | — | — |
+| `scripts/watch-upstream.ts` | 外の版と脆弱性の見張り（読む場所の表 `docs/reference/ecosystem/watch-upstream.yaml` のとおりに版を読み、上流と比べる。表と実物の照合は `--check`） | 配布しない | — | — | — | — |
 | `.github/workflows/ci.yml` | lint / typecheck / test / build と、輸入物の照合と、対応表の検査（4 つの雛形の main を取得して渡す） | 配布しない | — | — | — | — |
 | `.claude/skills/review-design-docs/` | core の作業用の skill（設計文書のレビュー。機能仕様書の F8-3） | 配布しない | — | — | — | — |
 
