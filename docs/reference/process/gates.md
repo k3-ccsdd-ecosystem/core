@@ -215,7 +215,7 @@ fe と be の雛形の CI は、PR の種類ごとに次の検査を行う。
 - `依頼の取り込み:` の行は、URL が依頼の Issue の URL と同じ行を、その依頼の行として読む。URL の Issue 番号が違う行は、その依頼の行に数えない
 - 読む入力
   - Issue: 番号、題、本文、コメント（`gh issue view <番号> --json number,title,body,comments`）
-  - 依頼の Issue: 番号、題、状態、URL（`gh issue view <番号> --json number,title,state,url`）。CI の部品は、Issue のコメントの本文に出る `#<番号>` の Issue をすべて読んで渡し、読めない番号は飛ばす
+  - 依頼の Issue: 番号、題、状態、URL（`gh issue view <番号> --json number,title,state,url`）。CI の部品は、Issue のコメントのうち書き手の条件に合うものの本文に出る `#<番号>` の Issue をすべて読んで渡し、読めない番号は飛ばす
   - CI の部品は、どの行が取り込みの行かを見分けない。見分けるのは検査ツールだけ
 - Issue のコメントが渡されないとき（コメントを読まない部品から呼ばれたとき）は、依頼の取り込みを検査しない
 
