@@ -52,6 +52,7 @@ core の保守者が、改善提案を受け、core を変更し、検査し、�
   - 設計 PR: 機能仕様書の節を足す・消す
   - 実装 PR: 機能一覧の行を、対応表と一緒に足す・消す
 - 資材が core 以外のリポジトリ（例: template-spec）にあるときは、そのリポジトリに実装 PR を出し、マージの後で機能と資材の対応表の変更を core に PR で出す
+- `.github/rulesets/` の定義を変える実装 PR をマージしたら、所有者が、そのリポジトリの ruleset を適用し直す（「リポジトリの設定の適用」の手順 1 の表の 3 行目（core）か手順 5（ほかのリポジトリ））
 
 実装 PR で使うコマンド:
 
@@ -169,6 +170,7 @@ npm run check-vendored   # 輸入物と輸入の記録の照合だけ（CI と�
 - core の main の ruleset、secret scanning と push protection、外部の貢献者の workflow の実行の承認、ラベル `backlog`・`見送り`・`検知` は、リポジトリの設定でファイルからは効かない。所有者（リポジトリの管理者）が、core のクローンのルートで適用する
 - 手順 1 で ruleset を作るか適用し直すときは、先に、クローンの main を最新にする（`git switch main`、`git pull --ff-only origin main`）。手元の `.github/rulesets/main.json` を送るため
 - 手順 1 の ruleset を作るコマンドだけは、ruleset `main` が既にあると失敗する（HTTP 422、Name must be unique）。手順 2〜4 のコマンドは、適用済みでも、何度実行してもよい
+- 手順 5 は、actions、skills-vendored、4 つの雛形（template-spec、template-fe、template-be、template-infra）の `.github/rulesets/` の定義を変える PR をマージした後に、所有者が、そのリポジトリのクローンのルートで行う
 
 手順:
 
@@ -206,16 +208,27 @@ npm run check-vendored   # 輸入物と輸入の記録の照合だけ（CI と�
    gh label list --repo k3-ccsdd-ecosystem/core --json name --jq '.[].name'   # 一覧に backlog、見送り、検知 がある
    ```
 
+5. ほかのリポジトリの ruleset の適用し直し。クローンの main を最新にして（`git switch main`、`git pull --ff-only origin main`）から、ruleset の一覧を読み、定義のファイルごとに、名前が同じ行の ID で適用し直して確かめる:
+
+   ```bash
+   gh api 'repos/k3-ccsdd-ecosystem/<リポジトリ>/rulesets?includes_parents=false' --jq '.[] | [.id, .name] | @tsv'   # ruleset ごとに、ID と名前の 1 行が出る。<ID> は、名前が <名前> の行の ID
+   gh api -X PUT repos/k3-ccsdd-ecosystem/<リポジトリ>/rulesets/<ID> --input .github/rulesets/<名前>.json   # 定義のファイルごとに、適用し直す
+   gh api repos/k3-ccsdd-ecosystem/<リポジトリ>/rulesets/<ID> --jq '[.rules[].parameters.required_status_checks // empty | .[].context] | sort'   # 適用済みの必須のステータスチェックの一覧が出る（無ければ []）
+   gh api repos/k3-ccsdd-ecosystem/<リポジトリ>/contents/.github/rulesets/<名前>.json --jq '.content | @base64d | fromjson | [.rules[].parameters.required_status_checks // empty | .[].context] | sort'   # main の定義の必須のステータスチェックの一覧が出る。上の行と同じ
+   ```
+
 - 設定の中身は、ruleset `main` が [機能仕様書](../reference/ecosystem/functions.md) の F6-2（ブランチの保護）、secret scanning と push protection と外部の貢献者の workflow の実行の承認が F4-3（秘密情報の保護）、ラベルが F8-4（改善提案の受け口）にある
 - 機能仕様書に無い中身: ruleset `main` の定義のファイルは `.github/rulesets/main.json`、必須のステータスチェックの名前は `lint / typecheck / test / build`
 - 必須のステータスチェックの名前は、CI（`.github/workflows/ci.yml`）の job の `name`。job の名前を変えるときは、`main.json` も直して、手順 1 の表の 3 行目で適用し直す。直さないと、どの PR もマージできなくなる
 - 1: 定義を最後に変えたコミットの日時は、`git log -1 --format=%cI -- .github/rulesets/main.json` で読める。前に適用した後に定義を変えたか分からないときは、表の 3 行目で適用し直してよい。定義が同じなら、ruleset の中身は変わらない
 - 4: `--force` は、同じ名前のラベルが既にあるときに、説明と色をコマンドの値に更新する。付けないと、既にあるラベルで失敗する
+- 5: `<リポジトリ>` はリポジトリの名前。定義のファイルは、actions と skills-vendored は `main.json`、雛形は `main.json` と `stage.json`。`<名前>` は、定義のファイルの名前から `.json` を除いたもの
 
 確かめ方:
 
 - 手順 1 の一覧に `main` の行がある
 - 手順 2〜4 のコマンドが、行末の注釈の出力を出す
+- 手順 5 の後に、定義のファイルごとに、5 の 3 行目と 4 行目のコマンドが同じ一覧を出す
 
 ## 7. 文書に指摘と変更を反映する
 

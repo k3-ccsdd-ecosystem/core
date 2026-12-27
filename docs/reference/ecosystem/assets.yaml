@@ -414,7 +414,7 @@ functions:
       - claude/settings.be.json # permissions.deny（Read）
       - claude/settings.infra.json # permissions.deny（Read）。*.tfvars、*.tfplan、.terraform/、backend.hcl も（L303）
       - claude/rules/security.md
-      - docs/how-to/maintain.md # 「リポジトリの設定の適用」の secret scanning と push protection の有効化（L234）
+      - docs/how-to/maintain.md # 「リポジトリの設定の適用」の secret scanning と push protection の有効化（L234）と、外部の貢献者の workflow の実行の承認（L306）
     skills-vendored:
       - README.md # 「リポジトリの設定」の secret scanning と push protection の有効化（L234）
     actions:
@@ -567,7 +567,7 @@ functions:
   F6-2:
     core:
       - .github/rulesets/main.json # core の main（削除と force push の禁止、PR の必須、必須ステータスチェック。L233）
-      - docs/how-to/maintain.md # 「リポジトリの設定の適用」の ruleset の適用（L233）
+      - docs/how-to/maintain.md # 「リポジトリの設定の適用」の ruleset の適用と、エコシステムのリポジトリの ruleset の適用し直し（L233、L428）
     skills-vendored:
       - .github/rulesets/main.json # skills-vendored の main（削除と force push の禁止、PR の必須。L233）
       - README.md # 「リポジトリの設定」の ruleset の適用（L233）
@@ -615,7 +615,6 @@ functions:
       - claude/rules/security.md # 設定を変えないこと、識別子と secret の値を書かないこと
       - claude/rules/commands.md # 段階 8 の読み取りのコマンドと、所有者が行う操作
       - claude/rules/delegation.md # クラウドとリポジトリの設定は所有者が行う
-      - docs/how-to/maintain.md # 「リポジトリの設定の適用」の外部の貢献者の workflow の実行の承認（L306）
     template-infra:
       - bootstrap/ # AWS 側の最初の準備（OIDC プロバイダ、plan 用と apply 用のロール、state のバケット、予算。L294）
       - README.md # 「AWS と GitHub の連携の準備」
