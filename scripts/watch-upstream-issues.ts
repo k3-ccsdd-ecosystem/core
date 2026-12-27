@@ -3,8 +3,9 @@
 // ラベル「検知」で作り、前の実行のまとめを閉じる。上流へは取りに行かない。Node.js の標準の機能だけで動く（npm の依存を読み込まない）。
 // 実行: node scripts/watch-upstream-issues.ts --result <結果の JSON> --repo <owner>/<repo> --run-url <workflow の実行の URL> --date <YYYY-MM-DD> [--dry-run]
 // GitHub の REST API のトークンは、環境変数 GITHUB_TOKEN で渡す（--dry-run では無くてよい）。
-// 終了コード: 0 = 書き込みがすべて成功し、読まなかったリポジトリが無い、1 = GitHub の API の失敗、本文が長さの上限を超える、
-//            読まなかったリポジトリがある、2 = 引数か結果の JSON の誤り（何も書き込まない）。
+// 終了コード: 0 = 書き込みがすべて成功し、見張れなかったものが無い、1 = GitHub の API の失敗、本文が長さの上限を超える、
+//            見張れなかったもの（取れなかったもの、表と実物の不一致、読まなかったリポジトリ）がある（書き込みをすべて行ってから）、
+//            2 = 引数か結果の JSON の誤り（何も書き込まない）。
 
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -21,6 +22,8 @@ export const ADVISORY_TITLE = "脆弱性の公表";
 export const BODY_MAX_CHARS = 65536;
 const RESULT_SCHEMA_VERSION = 1;
 const GITHUB_API = "https://api.github.com/";
+/** Issue の一覧の次の頁の URL（Link のヘッダの rel="next"）の形 */
+const NEXT_ISSUES_PAGE = /^https:\/\/api\.github\.com\/repositories\/[0-9]+\/issues\?/;
 /** Issue の一覧の頁の上限（100 件ずつ）。超えたら失敗にする */
 const MAX_PAGES = 1000;
 
@@ -399,8 +402,13 @@ export class GitHub {
         }
         issues.push({ number: x.number as number, title: x.title, state: x.state });
       }
+      // 次の頁の URL は、リポジトリの番号の形（repositories/<番号>/issues?…）で返る。トークンを GitHub の REST API のほかへ送らない
       const next = /<([^>]+)>;\s*rel="next"/.exec(r.link ?? "")?.[1];
-      if (next !== undefined && !next.startsWith(`${GITHUB_API}repos/${this.#repo}/issues?`)) {
+      if (
+        next !== undefined &&
+        !NEXT_ISSUES_PAGE.test(next) &&
+        !next.startsWith(`${GITHUB_API}repos/${this.#repo}/issues?`)
+      ) {
         throw new ApiError("Issue の一覧の次の頁の URL が形に合わない");
       }
       url = next;
@@ -493,7 +501,8 @@ const USAGE = `使い方: watch-upstream-issues --result <結果の JSON> --repo
 見張りのスクリプトの結果の JSON の形を確かめ、ラベル ${LABEL} の Issue の一覧を読んで、脆弱性の公表ごとの Issue と、まとめの Issue を作り、
 前の実行のまとめを閉じる。--dry-run は書き込まずに、作る Issue の題と本文と、閉じる Issue の番号を標準出力に書く（Issue の一覧は読む）。
 トークンは環境変数 GITHUB_TOKEN（--dry-run では無くてよい）。
-終了コード: 0 = 書き込みがすべて成功し、読まなかったリポジトリが無い、1 = GitHub の API の失敗、本文が長さの上限を超える、読まなかったリポジトリがある、2 = 引数か結果の JSON の誤り。`;
+終了コード: 0 = 書き込みがすべて成功し、見張れなかったものが無い、1 = GitHub の API の失敗、本文が長さの上限を超える、
+見張れなかったもの（取れなかったもの、表と実物の不一致、読まなかったリポジトリ）がある（書き込みをすべて行ってから）、2 = 引数か結果の JSON の誤り。`;
 
 export interface MainDeps {
   request?: ApiRequest;
@@ -607,7 +616,14 @@ export async function main(argv: string[], deps: MainDeps = {}): Promise<number>
     return 1;
   }
   const p = plan(result, issues, args.run);
-  const skipped = result.skippedRepos.length;
+  const u = unwatched(result);
+  // workflow のログで、失敗の理由が読めるように、見張れなかったものの件数を 1 行で出す
+  const reportUnwatched = () => {
+    err(
+      `見張れなかったもの ${u.total} 件（取れなかったもの ${u.errors} 件、表と実物の不一致 ${u.mismatches} 件、読まなかったリポジトリ ${u.skipped} 件）\n`,
+    );
+    if (u.skipped > 0) err(`読まなかったリポジトリ: ${result.skippedRepos.join("、")}\n`);
+  };
 
   if (args.dryRun) {
     const tooLong: string[] = [];
@@ -620,8 +636,8 @@ export async function main(argv: string[], deps: MainDeps = {}): Promise<number>
       `書き込まない指定: 作る脆弱性の Issue ${p.advisories.length} 件、既に Issue がある公表 ${p.existing.length} 件、作るまとめ ${p.summary ? 1 : 0} 件、閉じるまとめ ${p.openSummaries.length} 件\n`,
     );
     for (const t of tooLong) err(`本文が上限 ${BODY_MAX_CHARS} 文字を超える: ${t}\n`);
-    if (skipped > 0) err(`読まなかったリポジトリ: ${result.skippedRepos.join("、")}\n`);
-    return tooLong.length > 0 || skipped > 0 ? 1 : 0;
+    reportUnwatched();
+    return tooLong.length > 0 || u.total > 0 ? 1 : 0;
   }
 
   const o = await apply(p, gh);
@@ -629,8 +645,8 @@ export async function main(argv: string[], deps: MainDeps = {}): Promise<number>
     `作った Issue ${o.created.length} 件（${o.created.map((n) => `#${n}`).join(" ") || "なし"}）、閉じた Issue ${o.closed.length} 件（${o.closed.map((n) => `#${n}`).join(" ") || "なし"}）、既に Issue がある公表 ${p.existing.length} 件、失敗 ${o.failures.length} 件\n`,
   );
   for (const f of o.failures) err(`失敗\t${f}\n`);
-  if (skipped > 0) err(`読まなかったリポジトリ: ${result.skippedRepos.join("、")}\n`);
-  return o.failures.length > 0 || skipped > 0 ? 1 : 0;
+  reportUnwatched();
+  return o.failures.length > 0 || u.total > 0 ? 1 : 0;
 }
 
 function isEntryPoint(): boolean {

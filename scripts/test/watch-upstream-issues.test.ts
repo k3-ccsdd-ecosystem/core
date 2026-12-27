@@ -14,6 +14,8 @@ import {
 
 const REPO = "k3-ccsdd-ecosystem/core";
 const API = `https://api.github.com/repos/${REPO}/issues`;
+/** Issue の一覧の次の頁の URL の、? の前。GitHub は、リポジトリの番号の形で返す */
+const NEXT_PAGE = "https://api.github.com/repositories/1450859757/issues";
 const RUN_URL = `https://github.com/${REPO}/actions/runs/123456`;
 const DATE = "2026-12-28";
 const ID_A = "GHSA-vh95-rmgr-6w4m";
@@ -41,6 +43,8 @@ function fakeGitHub(
     failCreate?: (title: string) => boolean;
     failClose?: boolean;
     dropLabel?: boolean;
+    /** 次の頁の URL の作り方。既定は、GitHub の実物と同じ repositories/<番号>/issues?… の形 */
+    nextUrl?: (query: URLSearchParams) => string;
   } = {},
 ) {
   const issues = initial.map((i) => ({ ...i, labels: [...i.labels] }));
@@ -63,7 +67,9 @@ function fakeGitHub(
         ...(i.pullRequest ? { pull_request: {} } : {}),
       }));
       u.searchParams.set("page", String(page + 1));
-      const link = page * 2 < all.length ? `<${u.toString()}>; rel="next"` : undefined;
+      u.searchParams.set("after", `cursor${page}`);
+      const nextUrl = opts.nextUrl ?? ((q) => `${NEXT_PAGE}?${q.toString()}`);
+      const link = page * 2 < all.length ? `<${nextUrl(u.searchParams)}>; rel="next"` : undefined;
       return { status: 200, body: JSON.stringify(items), link };
     }
     if (method === "POST" && url === API) {
@@ -209,7 +215,7 @@ describe("まとめの Issue", () => {
       }),
       gh,
     );
-    expect(r.code).toBe(0);
+    expect(r.code).toBe(1);
     const body = String(writes(gh.calls)[0]?.body?.body);
     expect(body).toContain(RUN_URL);
     expect(body).toContain(
@@ -219,6 +225,48 @@ describe("まとめの Issue", () => {
     expect(body).not.toContain("HTTP 503");
     expect(body).not.toContain("go.mod");
   });
+
+  it.each([
+    [
+      "取れなかったもの",
+      {
+        errors: [
+          {
+            kind: "node-major",
+            name: "Node.js",
+            reason: "HTTP 503",
+            locations: [{ repo: "core", path: ".github/workflows/ci.yml", line: 25 }],
+          },
+        ],
+      },
+      "見張れなかったもの 1 件（取れなかったもの 1 件、表と実物の不一致 0 件、読まなかったリポジトリ 0 件）",
+    ],
+    [
+      "表と実物の不一致",
+      {
+        mismatches: [
+          { code: "file.unlisted", repo: "template-be", path: "go.mod", message: "表に無い" },
+        ],
+      },
+      "見張れなかったもの 1 件（取れなかったもの 0 件、表と実物の不一致 1 件、読まなかったリポジトリ 0 件）",
+    ],
+  ] as [string, Partial<Result>, string][])(
+    "%sが 1 件以上なら、まとめを作り、ほかの書き込みも行ってから、終了コード 1",
+    async (_, over, line) => {
+      const gh = fakeGitHub([summary(2)]);
+      const r = await run(
+        result({ ...over, advisories: [advisory(ID_A, "minimist", "1.2.5")] }),
+        gh,
+      );
+      expect(r.code).toBe(1);
+      expect(writes(gh.calls).map((c) => `${c.method} ${String(c.body?.title ?? c.url)}`)).toEqual([
+        `POST 脆弱性の公表 ${ID_A}`,
+        `POST 外の版の見張りのまとめ ${DATE}`,
+        `PATCH ${API}/2`,
+      ]);
+      expect(r.err).toContain(line);
+    },
+  );
 
   it("読まなかったリポジトリは見張れなかったものの件数に入り、まとめを作り、ほかの書き込みも行ってから、終了コード 1", async () => {
     const gh = fakeGitHub([summary(2)]);
@@ -239,6 +287,9 @@ describe("まとめの Issue", () => {
       "見張れなかったもの: 1 件（取れなかったもの 0 件、表と実物の不一致 0 件、workflow が渡さなかったリポジトリ 1 件）",
     );
     expect(r.err).toContain("読まなかったリポジトリ: template-infra");
+    expect(r.err).toContain(
+      "見張れなかったもの 1 件（取れなかったもの 0 件、表と実物の不一致 0 件、読まなかったリポジトリ 1 件）",
+    );
   });
 
   it("前の実行のまとめを閉じる時に、今作ったまとめと、題が「脆弱性の公表」で始まる Issue を閉じない", async () => {
@@ -429,8 +480,50 @@ describe("Issue の一覧", () => {
     stored.push({ number: 6, title: `脆弱性の公表 ${ID_A}`, state: "closed", labels: [LABEL] });
     const gh = fakeGitHub(stored);
     await run(result({ advisories: [advisory(ID_A, "minimist", "1.2.5")] }), gh);
-    expect(gh.calls.filter((c) => c.method === "GET")).toHaveLength(3);
+    const gets = gh.calls.filter((c) => c.method === "GET").map((c) => c.url);
+    expect(gets).toHaveLength(3);
+    // 2 頁目からは、Link のヘッダの次の頁の URL（repositories/<番号>/issues?…）を読む
+    expect(gets.slice(1).every((u) => u.startsWith(`${NEXT_PAGE}?`))).toBe(true);
     expect(writes(gh.calls)).toEqual([]);
+  });
+
+  it("次の頁の URL が repos/<owner>/<repo>/issues?… の形でも読む", async () => {
+    const stored: StoredIssue[] = Array.from({ length: 3 }, (_, i) => ({
+      number: i + 1,
+      title: `題 ${i + 1}`,
+      state: "open",
+      labels: [LABEL],
+    }));
+    const gh = fakeGitHub(stored, { nextUrl: (q) => `${API}?${q.toString()}` });
+    const r = await run(result(), gh);
+    expect(r.code).toBe(0);
+    expect(gh.calls.filter((c) => c.method === "GET")).toHaveLength(2);
+  });
+
+  it.each([
+    ["ほかのホスト", (q: URLSearchParams) => `https://example.com/repositories/1/issues?${q}`],
+    ["http", (q: URLSearchParams) => `http://api.github.com/repositories/1/issues?${q}`],
+    ["ほかのパス", (q: URLSearchParams) => `https://api.github.com/repositories/1/pulls?${q}`],
+    [
+      "番号でないリポジトリ",
+      (q: URLSearchParams) => `https://api.github.com/repositories/x/issues?${q}`,
+    ],
+    [
+      "ほかのリポジトリの repos の形",
+      (q: URLSearchParams) => `https://api.github.com/repos/other/core/issues?${q}`,
+    ],
+  ])("次の頁の URL が%sなら、次の頁を読まず、何も書き込まずに終了コード 1", async (_, nextUrl) => {
+    const stored: StoredIssue[] = Array.from({ length: 3 }, (_, i) => ({
+      number: i + 1,
+      title: `外の版の見張りのまとめ 2026-12-0${i + 1}`,
+      state: "open",
+      labels: [LABEL],
+    }));
+    const gh = fakeGitHub(stored, { nextUrl });
+    const r = await run(result({ updates: [UPDATE] }), gh);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("Issue の一覧の次の頁の URL が形に合わない");
+    expect(gh.calls).toHaveLength(1);
   });
 });
 
@@ -602,10 +695,33 @@ describe("書き込まない指定", () => {
     expect(r.out).toContain("=== 閉じる Issue: #9（外の版の見張りのまとめ 2026-12-21）");
   });
 
-  it("読まなかったリポジトリがあれば、書き込まない指定でも終了コード 1", async () => {
-    const gh = fakeGitHub();
-    const r = await run(result({ skippedRepos: ["actions"] }), gh, ["--dry-run"], {});
-    expect(r.code).toBe(1);
-    expect(writes(gh.calls)).toEqual([]);
-  });
+  it.each([
+    ["読まなかったリポジトリ", { skippedRepos: ["actions"] }],
+    [
+      "取れなかったもの",
+      {
+        errors: [
+          {
+            kind: "node-major",
+            name: "Node.js",
+            reason: "HTTP 503",
+            locations: [{ repo: "core", path: "a" }],
+          },
+        ],
+      },
+    ],
+    [
+      "表と実物の不一致",
+      { mismatches: [{ code: "path.missing", repo: "core", path: "a", message: "m" }] },
+    ],
+  ] as [string, Partial<Result>][])(
+    "%sがあれば、書き込まない指定でも終了コード 1",
+    async (_, over) => {
+      const gh = fakeGitHub();
+      const r = await run(result(over), gh, ["--dry-run"], {});
+      expect(r.code).toBe(1);
+      expect(writes(gh.calls)).toEqual([]);
+      expect(r.out).toContain(`=== 作る Issue: 外の版の見張りのまとめ ${DATE}\n`);
+    },
+  );
 });

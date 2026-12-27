@@ -415,7 +415,7 @@ git -C ../actions diff <前> <今> -- '*/action.yml'   # 取り込んだ外の�
 ```bash
 gh workflow run watch-upstream.yml --repo k3-ccsdd-ecosystem/core   # 2: 起動を受け付けたことを示す行が出る
 gh run list --repo k3-ccsdd-ecosystem/core --workflow watch-upstream.yml --limit 1 --json databaseId,event,status,url --jq '.[0]'   # 2: 最新の実行の番号（databaseId）、起動のしかた（workflow_dispatch）、状態、URL
-gh run watch <番号> --repo k3-ccsdd-ecosystem/core --exit-status   # 2: 2 つの job の進み具合を出す。実行が成功すれば終了コード 0
+gh run watch <番号> --repo k3-ccsdd-ecosystem/core --exit-status   # 2: 2 つの job の進み具合を出す。実行が成功すれば終了コード 0。見張れなかったものがあれば、知らせる job が Issue を作った後に失敗し、0 でない終了コード
 gh issue list --repo k3-ccsdd-ecosystem/core --label 検知 --state open --json number,title --jq '.[] | "\(.number)\t\(.title)"'   # 3: 開いている検知の Issue の番号と題。まとめは 1 件まで
 ```
 
@@ -439,12 +439,13 @@ gh issue list --repo k3-ccsdd-ecosystem/core --label 検知 --state open --json 
 | まとめの「取れなかったもの」が 0 件でない | 実行のログの `取れなかったもの` の行（種類、名前、理由、版を書いた場所）を読む。次の週の実行も同じ行を出したら、Claude のセッションが、その行と 2 つの実行の URL を書いた改善提案を作る（「core の変更」） |
 | まとめの「表と実物の不一致」が 0 件でない | 実行のログの `不一致` の行を読み、下の「読む場所の表の直し方」で表を直す PR を作る |
 | まとめの「workflow が渡さなかったリポジトリ」が 0 件でない | 実行のログの `読まなかったリポジトリ` の行の名前を、workflow の取得の step と、見張りのスクリプトの `--repo` に足す PR を作る（「core の変更」） |
-| workflow の実行が失敗したと通知が来た。その実行の新しいまとめの Issue が無い | 結果の JSON ができなかったか、知らせる job が失敗した。所有者が、失敗した step のログを読み、リポジトリの取得か GitHub の API の失敗なら、実行の全体を再実行する。再実行しても、脆弱性の Issue は重ならない。ログが表か引数の誤り（見張りのスクリプトの終了コード 2）を示すなら、再実行せずに「core の変更」で直す |
+| workflow の実行が失敗した（失敗の通知か、手順 2 の `gh run watch` の 0 でない終了コード）。手順 3 のコマンドが、その実行の日付のまとめを出す | まとめの見張れなかったものの件数を、上の 3 行で読む。件数が 0 なら、Issue の書き込みの一部が失敗した。下の行と同じく、失敗した step のログを読む |
+| workflow の実行が失敗した。手順 3 のコマンドが、その実行の日付のまとめを出さない | 結果の JSON ができなかったか、知らせる job が失敗した。所有者が、失敗した step のログを読み、リポジトリの取得か GitHub の API の失敗なら、実行の全体を再実行する。再実行しても、脆弱性の Issue は重ならない。ログが表か引数の誤り（見張りのスクリプトの終了コード 2）を示すなら、再実行せずに「core の変更」で直す |
 | `gh run list` の最新の実行が 7 日より前。workflow の状態が `disabled_inactivity` | 公開のリポジトリで 60 日、動きが無かったため、GitHub が定期の起動を止めた。所有者が workflow を有効にし直す（その後の通知は、所有者に届く） |
 | ほかの所で、コマンドの出力が行末の注釈と違う。手順を進められない | 進めずに、所有者に報告する |
 
 ```bash
-gh run view <番号> --repo k3-ccsdd-ecosystem/core --log | grep -E '取れなかったもの|不一致|読まなかったリポジトリ'   # 取れなかったもの・不一致・渡さなかったリポジトリ: 見張りのスクリプトの要約の行と、1 件 1 行の行
+gh run view <番号> --repo k3-ccsdd-ecosystem/core --log | grep -E '取れなかったもの|不一致|読まなかったリポジトリ'   # 取れなかったもの・不一致・渡さなかったリポジトリ: 調べる job の、見張りのスクリプトの要約の行と 1 件 1 行の行。知らせる job の、見張れなかったものの件数の行
 gh run view <番号> --repo k3-ccsdd-ecosystem/core --log-failed   # 実行の失敗: 失敗した step のログ
 gh run rerun <番号> --repo k3-ccsdd-ecosystem/core   # 実行の失敗: 実行の全体を再実行する
 gh workflow list --repo k3-ccsdd-ecosystem/core --all --json path,state --jq '.[] | select(.path == ".github/workflows/watch-upstream.yml") | .state'   # 定期の起動の停止: active か、止められていれば disabled_inactivity
@@ -465,6 +466,6 @@ npm run watch-upstream -- --check --repo skills-vendored=../skills-vendored --re
 
 確かめ方:
 
-- 手順 2 の `gh run watch` の終了コードが 0
+- 手順 2 の `gh run watch` の終了コードが 0。0 でなければ、手順 3 のコマンドが、起動した日（UTC）のまとめを出すかで、止まるときの表の行を選ぶ
 - 手順 3 のコマンドが出す、開いているまとめが、0 件か、題の日付が起動した日（UTC）の 1 件
 - 読む場所の表の直し方の 5 で、照合の不一致が 0 件

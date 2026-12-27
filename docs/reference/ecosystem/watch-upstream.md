@@ -133,10 +133,11 @@ node scripts/watch-upstream-issues.ts --result result.json --repo k3-ccsdd-ecosy
 - 本文の長さの上限は 65,536 文字。超える Issue は作らず、ほかの書き込みを行ってから終了コード 1 にする。まとめを作れなかったときは、前の実行のまとめを閉じない
 - 脆弱性の Issue を、まとめの Issue より先に作る。1 つの書き込みが失敗しても、ほかの書き込みを行ってから終了コード 1 にする
 - 作った Issue にラベル `検知` が付かなかったときは、失敗にする
-- 標準エラーには、作った Issue と閉じた Issue の番号、既に Issue がある公表の件数、失敗の 1 件 1 行、読まなかったリポジトリを書く
+- 見張れなかったもの（結果の `errors`、`mismatches`、`skippedRepos`）が 1 件以上なら、まとめを作り、ほかの書き込みもすべて行ってから終了コード 1 にする。`--dry-run` も同じ終了コードにする
+- 標準エラーには、作った Issue と閉じた Issue の番号、既に Issue がある公表の件数、失敗の 1 件 1 行、見張れなかったものの件数の 1 行、読まなかったリポジトリを書く
 
 | 終了コード | 意味 |
 |---|---|
-| 0 | 書き込みがすべて成功し、結果の `skippedRepos` が空 |
-| 1 | GitHub の API の失敗、本文が長さの上限を超える、結果の `skippedRepos` が空でない |
+| 0 | 書き込みがすべて成功し、結果の `errors`、`mismatches`、`skippedRepos` が空 |
+| 1 | GitHub の API の失敗、本文が長さの上限を超える、結果の `errors`、`mismatches`、`skippedRepos` のどれかが空でない |
 | 2 | 引数の誤り、結果の JSON を読めないか形が違う、`--dry-run` でないのにトークンが無い |
