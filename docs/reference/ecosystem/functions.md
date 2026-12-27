@@ -816,7 +816,7 @@ AI に段階の作業を確認なしで行わせ、判定・取り消せない�
 - 秘密情報のファイルは、環境変数のファイル、鍵と証明書、認証情報のファイル、Terraform の state。infra では、加えて Terraform の変数の値のファイル（`*.tfvars`）、plan のファイル、`.terraform/`、backend の設定のファイル（`backend.hcl`）
 - 監視の SaaS（段階 9）のキー（New Relic の User キーとライセンスキー）は、所有者が SSM Parameter Store の SecureString に置き、GitHub の secret とリポジトリのファイルに置かない。workflow とホストは、ロールでパラメータを読んで環境変数で使い、値をマスクする（L336、L337）
 - 環境変数のファイルは、雛形の設定で git の追跡から外れる
-- GitHub の secret scanning と push protection は、組織のすべてのリポジトリ（core、skills-vendored、雛形、製品）で、人が有効にする。手順は、core は core の保守の「リポジトリの設定の適用」、skills-vendored と actions は各リポジトリの README、雛形から作る製品は雛形の README の「製品リポジトリの作り方」にある
+- GitHub の secret scanning と push protection は、組織のすべてのリポジトリ（core、skills-vendored、actions、雛形、製品）で、人が有効にする。手順は、core は core の保守の「リポジトリの設定の適用」、skills-vendored と actions は各リポジトリの README、雛形から作る製品は雛形の README の「製品リポジトリの作り方」にある
 - 公開リポジトリでは、GitHub Secret Protection なしで両方を使える。非公開のリポジトリを作るときは見直す
 - フォークからの PR の workflow は、外部の貢献者のものを承認の後にだけ動かす。人が、組織のすべてのリポジトリで「Require approval for all external contributors」に設定する。core の設定の手順は core の保守の「リポジトリの設定の適用」にある。ほかのリポジトリの手順は、実装で各リポジトリの README に足す
 
