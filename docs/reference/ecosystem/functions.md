@@ -816,7 +816,7 @@ AI に段階の作業を確認なしで行わせ、判定・取り消せない�
 - 秘密情報のファイルは、環境変数のファイル、鍵と証明書、認証情報のファイル、Terraform の state。infra では、加えて Terraform の変数の値のファイル（`*.tfvars`）、plan のファイル、`.terraform/`、backend の設定のファイル（`backend.hcl`）
 - 監視の SaaS（段階 9）のキー（New Relic の User キーとライセンスキー）は、所有者が SSM Parameter Store の SecureString に置き、GitHub の secret とリポジトリのファイルに置かない。workflow とホストは、ロールでパラメータを読んで環境変数で使い、値をマスクする（L336、L337）
 - 環境変数のファイルは、雛形の設定で git の追跡から外れる
-- GitHub の secret scanning と push protection は、組織のすべてのリポジトリ（core、skills-vendored、雛形、製品）で有効にする。人が、各リポジトリの README の手順で有効にする（雛形から作る製品は「製品リポジトリの作り方」）
+- GitHub の secret scanning と push protection は、組織のすべてのリポジトリ（core、skills-vendored、actions、雛形、製品）で、人が有効にする。手順は、core は core の保守の「リポジトリの設定の適用」、skills-vendored と actions は各リポジトリの README、雛形から作る製品は雛形の README の「製品リポジトリの作り方」にある
 - 公開リポジトリでは、GitHub Secret Protection なしで両方を使える。非公開のリポジトリを作るときは見直す
 - フォークからの PR の workflow は、外部の貢献者のものを承認の後にだけ動かす。人が、組織のすべてのリポジトリで「Require approval for all external contributors」に設定する。core の設定の手順は core の保守の「リポジトリの設定の適用」にある。ほかのリポジトリの手順は、実装で各リポジトリの README に足す
 
@@ -830,7 +830,7 @@ AI に段階の作業を確認なしで行わせ、判定・取り消せない�
 | リポジトリの設定 | secret scanning と push protection。core で有効にする手順は core に置く |
 | skills-vendored | 自身で secret scanning と push protection を有効にする手順 |
 
-関連する決定: D18、L49、L70、L234、L303、L306、L336、L337、T3
+関連する決定: D18、L49、L70、L234、L303、L306、L336、L337、L428、T3
 
 ### F4-4 配布物と CI の保護
 
@@ -1170,7 +1170,7 @@ core の配布物を版を固定して雛形と製品リポジトリへ届け、
 
 - 承認の件数は求めない。PR を作るアカウントと判定者が同じで、作成者は自分の PR を承認できないため
 - マージの方法は ruleset で絞らない。判定の PR はマージコミット、実装の PR はスカッシュでマージする
-- 定義は各リポジトリにあり、適用は人が行う。製品リポジトリは雛形から複製された定義を作成の後に適用する（F6-1）。core、skills-vendored、actions は、自身の定義を自身の README の手順で適用する
+- 定義は各リポジトリにあり、適用は人が行う。製品リポジトリは雛形から複製された定義を作成の後に適用する（F6-1）。skills-vendored と actions は、自身の定義を自身の README の手順で最初に適用する。core の ruleset を適用する手順と、core、skills-vendored、actions、雛形の定義を変える PR をマージした後に所有者が ruleset を適用し直す手順は、core の保守の「リポジトリの設定の適用」にある
 
 実現手段と分担:
 
@@ -1181,7 +1181,7 @@ core の配布物を版を固定して雛形と製品リポジトリへ届け、
 | skills-vendored | 自身の main の ruleset の定義と適用の手順 |
 | actions | 自身の main の ruleset の定義と適用の手順 |
 
-関連する決定: D9、D12、D18、L84、L85、L89、L231、L233、L265、L268、T7、T8、T9、T10
+関連する決定: D9、D12、D18、L84、L85、L89、L231、L233、L265、L268、L428、T7、T8、T9、T10
 
 ### F6-3 マージ後の作業ブランチの削除
 
