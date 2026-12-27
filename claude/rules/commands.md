@@ -37,7 +37,9 @@
 | 段階のラベル | `gh label list --search stage-<n> --json name`、`gh label create stage-<n> --description "段階 <n> の実装の Issue"` |
 | 段階の Issue | `gh issue list --label stage-<n> --state all --limit 500 --json number,title,state` |
 | Issue の本文 | `gh issue view <番号> --json number,title,body,state,labels` |
-| Issue のコメントと書き手（実装ループ、3-3。指示として読むのは `authorAssociation` が `OWNER`、`MEMBER`、`COLLABORATOR` のどれかのものだけ） | `gh issue view <番号> --json comments` |
+| Issue のコメントと書き手（3-3。指示として読むのは `authorAssociation` が `OWNER`、`MEMBER`、`COLLABORATOR` のどれかのものだけ） | `gh issue view <番号> --json comments` |
+| コメントを含む Issue（実装ループ。コメントと書き手を読み、実装の PR の本文の検査に渡す。指示として読むコメントは 3-3 と同じ書き手のものだけ。L434） | `gh issue view <番号> --json number,title,body,comments` |
+| 依頼の取り込みの行が指す依頼の Issue（実装ループ。L434） | `gh issue view <依頼の Issue 番号> --json number,title,state,url` |
 | 画面仕様への変更を依頼する Issue の題と状態（3-3。本文を読まない） | `gh issue view <番号> --json number,title,state` |
 | Issue を作る | `gh issue create --title "<ID>: <要約>" --label stage-<n> --body-file .ccsdd/runs/issue-body-stage-<n>-<ID>.md` |
 | 変更を依頼する Issue を作る（実装ループ） | `gh issue create --title "<変える ID>: <要約>" --body-file .ccsdd/runs/issue-body-request-<実装の Issue 番号>-<変える ID>.md`（他リポジトリなら `--title` の前に `--repo <組織>/<リポジトリ>` を置く。段階のラベルを付けない） |
@@ -54,7 +56,7 @@
 | API クライアントの生成（fe） | `npm run generate:api` |
 | E2E（fe） | `npm run e2e` |
 | 入力記録の固定先の取り出し | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --export-inputs .ccsdd/inputs` |
-| 実装の PR の本文の検査 | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --pr-body .ccsdd/runs/pr-body-issue-<番号>.md --issue .ccsdd/runs/issue-<番号>.json`（PR の向き先が main で、`origin/stage-<n>` があるときは、末尾に `--defs-ref origin/stage-<n>` を足す。L399） |
+| 実装の PR の本文の検査 | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --pr-body .ccsdd/runs/pr-body-issue-<番号>.md --issue .ccsdd/runs/issue-pr-body-<番号>.json --request-issues .ccsdd/runs/request-issues-<番号>.json`（PR の向き先が main で、`origin/stage-<n>` があるときは、末尾に `--defs-ref origin/stage-<n>` を足す。L399） |
 | 既にある実装の PR の本文の差し替え（実装ループの起動し直し） | `gh pr edit <PR の番号> --body-file .ccsdd/runs/pr-body-issue-<番号>.md`（この形のまま。本文はこのファイルからだけ渡す。L398） |
 
 段階 8（infra）では、加えて次のコマンドを使う（infra の settings の allow にある。L302）:

@@ -357,6 +357,15 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ],
     ["be", "git pull --ff-only origin stage-5"],
     ["be", "git push -u origin issue-7"],
+    // 実装ループの依頼の取り込みの行の検査の入力（足す allow は無い。L434）
+    ["be", "gh issue view 4 --json number,title,body,comments"],
+    ["be", "gh issue view 27 --json number,title,state,url"],
+    ["fe", "gh issue view 4 --json number,title,body,comments"],
+    ["fe", "gh issue view 27 --json number,title,state,url"],
+    [
+      "be",
+      "node .ccsdd/gate-checker/dist/gate-check.mjs --stage 5 --root . --pr-body .ccsdd/runs/pr-body-issue-4.md --issue .ccsdd/runs/issue-pr-body-4.json --request-issues .ccsdd/runs/request-issues-4.json --defs-ref origin/stage-5",
+    ],
     // 7-2 の固定先の読み方と、7-4 の入力の取り出しと判定者の既定（L282）
     [
       "infra",
