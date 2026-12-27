@@ -254,6 +254,13 @@ describe("settings.json の Bash の規則", () => {
     "git log --oneline -5 -- gates/gate-1.md",
     "gh pr checks stage-1",
     "gh run view 123",
+    // 影響の一覧: 取得したコミットの中の検索と、変更の Issue へのコメント（本文は .ccsdd/runs/impact- のファイルからだけ。L440）
+    'git grep -n -w -F "CST-5" 0123456789abcdef0123456789abcdef01234567 -- docs/',
+    "gh issue comment 12 --body-file .ccsdd/runs/impact-12.md",
+    // 止めた製品の再開: ほかのリポジトリの core.lock と core の変更履歴を読み、祖先かを確かめる（L441）
+    "git fetch https://github.com/k3-ccsdd-ecosystem/core.git main",
+    "git show FETCH_HEAD:core.lock",
+    "git log --oneline -1 0123456789abcdef0123456789abcdef01234567..89abcdef0123456789abcdef0123456789abcdef",
     "ls docs/01-planning",
     "ls",
     "pwd",
@@ -468,6 +475,15 @@ describe("雛形の種類ごとの settings（L95）", () => {
       "infra",
       'gh issue close 31 --reason "not planned" --comment "THR-2 の判断を対策から受容に変えた（判断記録のコミット 0123456）"',
     ],
+    // 影響の一覧の検索とコメント（全種類。L440）と、7-2 の戻さない決まりの祖先の確かめ（足す allow は無い。L439）
+    ["fe", 'git grep -n -w -F "SCR-2" 0123456789abcdef0123456789abcdef01234567 -- docs/'],
+    ["be", "gh issue comment 7 --body-file .ccsdd/runs/impact-7.md"],
+    ["infra", 'git grep -n -w -F "NFR-24" 0123456789abcdef0123456789abcdef01234567 -- docs/'],
+    ["infra", "gh issue comment 40 --body-file .ccsdd/runs/impact-40.md"],
+    [
+      "infra",
+      "git log --oneline -1 0123456789abcdef0123456789abcdef01234567..89abcdef0123456789abcdef0123456789abcdef",
+    ],
   ] as const)("%s の allow かつ deny でない: %s", (type, cmd) => {
     expect(deniedIn(SETTINGS[type], cmd)).toBe(false);
     expect(allowedIn(SETTINGS[type], cmd)).toBe(true);
@@ -525,6 +541,12 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["fe", 'gh issue close 12 --reason "not planned" --comment "理由"'],
     ["be", 'gh issue close 3 --reason "not planned" --comment "理由"'],
     ["spec", 'gh issue close 1 --reason "not planned" --comment "理由"'],
+    // Issue へのコメントは .ccsdd/runs/impact- のファイルから本文を渡す形だけ。ほかの本文の渡し方と置き場には許さない（L440）
+    ["spec", "gh issue comment 12 --body 本文"],
+    ["spec", "gh issue comment 12"],
+    ["fe", "gh issue comment 12 --body-file body.md"],
+    ["be", "gh issue comment 7 --body-file .ccsdd/runs/pr-body-issue-7.md"],
+    ["infra", "gh issue comment 40 --edit-last --body 本文"],
   ] as const)("%s の allow に無い: %s", (type, cmd) => {
     expect(allowedIn(SETTINGS[type], cmd)).toBe(false);
   });

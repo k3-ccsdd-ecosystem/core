@@ -84,6 +84,7 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
     - Read の deny: `**/*.tfvars`、`**/*.tfplan`、`**/.terraform/**`、`**/backend.hcl`
     - Edit の deny: `CLAUDE.md`、`.ccsdd/inputs/**`
     - 判定者の GitHub アカウントの参照（`gh api user --jq .login`）も spec・be と同じく許可せず、判定の skill はアカウントを尋ねる
+  - 全種類の settings の allow は、影響の一覧を作るための、取得したコミットの中の検索（`git grep`）と、本文を `.ccsdd/runs/impact-` のファイルから渡す `gh issue comment`（変更の Issue へのコメント）を持つ（L440）
   - 全種類の settings は、利用者の `~/.claude/CLAUDE.md`（リポジトリがホームの下にあると、上位のディレクトリの `.claude/CLAUDE.md` として読まれる）と auto memory を読まない設定（`claudeMdExcludes: ["**/.claude/CLAUDE.md"]`、`autoMemoryEnabled: false`）を持つ
 - ライセンス: core と雛形（template-*）は MIT（core の [LICENSE](../../../LICENSE)）。製品リポジトリは LICENSE を置かない（全権利保留）。sync-core は LICENSE を配らず、雛形から複製された LICENSE は製品の生成時（1-1）に削除する。輸入物（`vendored/`）は MIT の対象の外で、輸入物ごとのライセンスに従う。輸入物のフォルダのライセンスの写しは一緒に配り、製品の生成時にも消さない
 

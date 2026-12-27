@@ -23,6 +23,15 @@
 | 段階全体の機械チェック | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --no-write` |
 | PR と CI | `gh pr view stage-<n>`、`gh pr checks stage-<n>` |
 
+影響の一覧を作るとき（判定の後の製品の変更。段階によらない。`.ccsdd/docs/reference/process/common.md` の「影響の一覧」）は、加えて次のコマンドを使う（すべての種類の settings の allow にある。L440）:
+
+| すること | コマンド |
+|---|---|
+| 製品のリポジトリの main の最新のコミット | `git fetch https://github.com/<組織>/<製品>-<種類>.git main` の後に `git rev-parse FETCH_HEAD` |
+| 変わる ID を参照する成果物 | `git grep -n -w -F "<ID>" <コミット> -- docs/`（`-w` を外さない。`CST-5` で `CST-50` を拾わないため） |
+| 制約一覧と入力記録を読む | `git show <コミット>:<パス>` |
+| 影響の一覧を変更の Issue のコメントにする | `gh issue comment <番号> --body-file .ccsdd/runs/impact-<番号>.md`（この形のまま。本文はこのファイルからだけ渡す） |
+
 段階 3〜12 では、加えて次のコマンドを使う（fe・be の settings の allow にある。infra の settings の allow には、段階のラベル、Issue を再び開くコマンド、PR の本文の差し替えがあり、`npm run build`・`npm run contract`・`npm run generate:api`・`npm run e2e` が無い。段階 7〜10 はそれらの npm のコマンドを使わない）:
 
 | すること | コマンド |
@@ -33,6 +42,7 @@
 | 固定先のコミットを手元に取得する | `git fetch https://github.com/<組織>/<リポジトリ>.git <コミット>` |
 | 固定先のファイルを読む | `git show <コミット>:<パス>` |
 | 固定先のディレクトリのファイル | `git ls-tree -r --name-only <コミット> -- <パス>` |
+| コミットの祖先か（7-2 の spec の戻さない決まり。L439） | `git log --oneline -1 <A>..<B>`（出力が空なら、B は A の祖先か同じ） |
 | 実装ブランチで変えたファイル | `git diff --name-only origin/<base>...HEAD` |
 | 段階のラベル | `gh label list --search stage-<n> --json name`、`gh label create stage-<n> --description "段階 <n> の実装の Issue"` |
 | 段階の Issue | `gh issue list --label stage-<n> --state all --limit 500 --json number,title,state` |
