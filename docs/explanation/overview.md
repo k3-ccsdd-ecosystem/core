@@ -104,8 +104,8 @@ flowchart LR
 |---|---|---|---|
 | 上流 → skills-vendored | 外部の skill と、出所と hash の lockfile | skills の CLI（`npx skills add`、`npx skills update`） | 人（skills-vendored のクローンで実行） |
 | skills-vendored → core | 輸入物と輸入の記録 | 取り込みスクリプト | 人（core のクローンで実行） |
-| core → 雛形 | 配布物と版の記録 | 配布スクリプト | 人（core のクローンで実行） |
-| actions → 雛形 | CI の部品の版（SHA） | 雛形の CI の SHA を置き換える PR | 人（雛形ごとに PR を作ってマージ） |
+| core → 雛形 | 配布物と版の記録 | 配布スクリプト | Claude のセッション（core のクローンで実行し、雛形ごとに PR を作る。マージは人。L432） |
+| actions → 雛形 | CI の部品の版（SHA） | 雛形の CI の SHA を置き換える PR | Claude のセッション（雛形ごとに PR を作る。マージは人。L432） |
 | 雛形 → 製品リポジトリ | 雛形のファイル | GitHub のテンプレートリポジトリからの作成 | 人（小項目 1-1、3-1、4-1、7-1） |
 | core → 製品リポジトリ | 配布物と版の記録 | 配布スクリプト | 人（core のクローンで実行） |
 | 製品リポジトリ → core・雛形 | 配布物の変更の依頼 | Issue | 利用者、AI |
@@ -176,5 +176,6 @@ flowchart LR
 | 判定の PR のマージ（判定の確定） | 人 |
 
 - 分担の原則は D9 と、core の `claude/rules/delegation.md`
+- 表で「人」が行う操作のうち、所有者が事前に承認した範囲の所有者の操作は、製品のリポジトリの外で起動した、所有者の手元の対話のセッションが代わりに行える。代わりに行える操作と行わない操作、承認の残し方は、機能仕様書の F4-5（所有者の操作の代行。L429〜L431）
 - 判定の流れの詳細は、工程定義書の [gates.md](../reference/process/gates.md) の「判定の流れ」
 - AI が行わない操作（判定、マージ、取り消せない操作、配布物の編集）の止め方は、機能仕様書の F4（権限の統制。[functions.md](../reference/ecosystem/functions.md)）
