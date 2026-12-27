@@ -263,7 +263,7 @@ npm run check-vendored   # 輸入物と輸入の記録の照合だけ（CI と�
 前提:
 
 - 版に入れる変更の変更要求の Issue に、`実装済み（` で始まるコメントがある（「core の変更」）。版の決まりは、[機能仕様書](../reference/ecosystem/functions.md) の F5-7（版の公開と変更履歴）にある
-- core のクローンと同じ階層に、4 つの雛形（template-spec、template-fe、template-be、template-infra）と actions のクローンがあり、どれも `git fetch origin` で最新にしてある（core は main を表示し、`git pull --ff-only origin main` も実行してある）。下のコマンドは、core のクローンのルートで実行する
+- core のクローンと同じ階層に、4 つの雛形（template-spec、template-fe、template-be、template-infra）と actions のクローンがあり、どれも `git fetch origin` で最新にしてある。下のコマンドは、core のクローンのルートで実行する
 - 手順 2 を始めてから手順 8 のマージまで、core、4 つの雛形、actions の main に、版の公開の PR（雛形の追従の PR、1 件を足す PR）と、不具合を直す PR（手順 3 で見つけた資材の不具合と、手順 4 の CI の不合格を直すもの）のほかをマージしない
 - `<前>` は 1 つ前の版のそのリポジトリのコミット（[変更履歴](../reference/ecosystem/changelog.md) の先頭の 1 件の「コミット」）、`<今>` はこの版のそのリポジトリのコミット（手順 5）。actions の `<前>` と `<今>` は、雛形の `<前>` と `<今>` の CI が参照する部品の SHA（下の「6:」と「1・5:」の行）
 
@@ -292,7 +292,7 @@ gh issue comment <番号> --repo k3-ccsdd-ecosystem/<リポジトリ> --body "<�
 gh issue close <番号> --repo k3-ccsdd-ecosystem/<リポジトリ>   # 9: 閉じる
 ```
 
-手順 7 は、core の main からブランチを切り、コミットのメッセージと PR の題を「`docs: 変更履歴に <版の core のコミットの先頭 7 桁> の版を足す`」にする。
+手順 7 は、core のリモートの main（`origin/main`）からブランチを切り、コミットのメッセージと PR の題を「`docs: 変更履歴に <版の core のコミットの先頭 7 桁> の版を足す`」にする。
 
 止まるとき:
 
