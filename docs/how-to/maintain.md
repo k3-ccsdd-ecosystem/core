@@ -285,7 +285,7 @@ gh issue close <番号> --repo k3-ccsdd-ecosystem/<リポジトリ>   # 9: 閉�
 | 起きたこと | 行うこと |
 |---|---|
 | 手順 1 で、部品の SHA が 2 種類以上 | 「CI の部品の更新」の 2〜4 を終えてから、手順 1 からやり直す |
-| 手順 3 で資材の不具合が見つかった。手順 4 で追従の PR の CI が合格しない | 追従の PR をマージせずに、「core の変更」（部品は「CI の部品の更新」の 1〜4）で直し、下の「配り直し」を行う。試す版は手順 3 から、ほかの版は手順 4 からやり直す |
+| 手順 3 で資材の不具合が見つかった。手順 4 で追従の PR の CI が合格しない | 追従の PR をマージせずに、「core の変更」（部品は「CI の部品の更新」の 1〜4）で直し、下の「配り直し」を行う。手順 3 からやり直す |
 | ほかの所で、コマンドの出力が行末の注釈と違う。手順を進められない | 進めずに、所有者に報告する |
 
 - 配り直し: 4 つの雛形のそれぞれで、手順 2 で作った作業ブランチ `chore/sync-core` で、次を順に行う
@@ -299,11 +299,13 @@ gh issue close <番号> --repo k3-ccsdd-ecosystem/<リポジトリ>   # 9: 閉�
   - 段階の skill: core で `git diff --name-only <前> <今> -- claude/skills/` が 1 行でも出す
   - 完了条件: 「完了条件が変わった段階」が「なし」でない
   - 雛形のコード: 「雛形から写すファイルの変更」に、パスが 1 つでもある
-- 試す版かは、手順 2 の後に決める。`<今>` は、core は手順 2 で配った core のコミット、雛形は追従の PR のブランチの先端（上の「3:」の行）、actions は手順 1 の SHA
+- 試す版かは、Claude のセッションが、手順 3 を始める時に決める。試す版なら、下の「試し方」の 2 つのコミットを、所有者に渡す
+  - `<今>` は、core は追従の PR のブランチの `core.lock` の `commit`、雛形は追従の PR のブランチの先端（上の「3:」の行）、actions は手順 1 の SHA
 - 試す製品: 所有者が選んだ 1 つの製品
 - 試し方: 試す製品で、[段階に共通の操作](./common.md) の「core への追従」を、その種類の雛形の README の「core への追従」のコマンドの `main` を 2 か所、40 桁のコミットに替えて行う
-  - 2 の `--ref main` の `main`: 手順 2 で配った core のコミット
-  - 3 の `git fetch https://github.com/k3-ccsdd-ecosystem/<雛形> main` の `main`: その種類の雛形の追従の PR のブランチの先端（上の「3:」の行）
+  - 2 の `--ref main` の `main`: core の `<今>`
+  - 3 の `git fetch https://github.com/k3-ccsdd-ecosystem/<雛形> main` の `main`: その種類の雛形の `<今>`
+- 試し直すとき: 人が、先に、試す製品の前の追従の PR を閉じ（開いていれば）、リモートの作業ブランチを消す（残っていれば。`git push origin --delete chore/sync-core`）
 - 試した製品は、公開の後に上げ直さない
 
 注記:
@@ -333,7 +335,7 @@ gh issue close <番号> --repo k3-ccsdd-ecosystem/<リポジトリ>   # 9: 閉�
 ```bash
 gh issue list --repo k3-ccsdd-ecosystem/<リポジトリ> --state open --limit 1000 --json number,comments --jq '.[] | select(any(.comments[]; (.body | startswith("実装済み（")) and (.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR")))) | .number'   # 改善提案と変更要求の Issue: 版に書く変更要求の Issue の番号。core、4 つの雛形、actions のそれぞれで実行する
 gh issue view <番号> --repo k3-ccsdd-ecosystem/<リポジトリ> --json body --jq .body   # 変えたこと・改善提案と変更要求の Issue: 変更要求の Issue の本文
-gh issue view <番号> --repo k3-ccsdd-ecosystem/core --comments   # 急ぎか: 改善提案の Issue のコメント（本文は上の行で読む）
+gh issue view <番号> --repo k3-ccsdd-ecosystem/core --json body,comments --jq '.body, (.comments[] | "\(.authorAssociation): \(.body)")'   # 急ぎか: 改善提案の Issue の本文と、コメント（先頭は書き手の authorAssociation）
 git diff <前> <今> -- docs/reference/process/gates.md templates/ gate-checker/rules/ids.json   # 互換を壊すか
 git -C ../<雛形> diff --name-only <前> <今>   # 雛形から写すファイルの変更
 git -C ../<雛形> diff --name-only <前> <今> -- .github/rulesets/ bootstrap/ README.md   # 所有者だけができる操作
