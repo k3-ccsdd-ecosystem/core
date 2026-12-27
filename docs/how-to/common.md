@@ -424,18 +424,34 @@ bash .ccsdd/scripts/run-stage.sh 6 6-4 "ブランチ: stage-3"              # �
 
 入口（手順 1 の前に、所有者が行う）:
 
-- 所有者が、core の main の [変更履歴](https://github.com/k3-ccsdd-ecosystem/core/blob/main/docs/reference/ecosystem/changelog.md) の「公開した版」と、製品の各リポジトリの `core.lock` の `commit`（下のコマンド）を読み、上げるかを決める。上げないときは、ここで終える
-- 上げるときは、所有者が、製品の spec リポジトリに更新の Issue を作る。上げる版、本文に書くこと、急ぎの版があるときの製品の順は、[段階に共通の進め方](../reference/process/common.md) の「core への追従」の入口にある
+- 所有者が、core の main の [変更履歴](https://github.com/k3-ccsdd-ecosystem/core/blob/main/docs/reference/ecosystem/changelog.md) の「公開した版」と、製品の各リポジトリの `core.lock` の `commit`（下のコマンド）を読み、上げるかを決める。上げる版があるのは、先頭の版の core のコミットが `core.lock` の `commit` より後のとき（`core.lock` の `commit` が変更履歴に無いリポジトリは、下の `merge-base` のコマンドで確かめる）。上げないときは、更新の Issue を作らずに終える
+- 上げるときは、所有者が、製品の spec リポジトリに更新の Issue を 1 件作る。上げる版は、変更履歴の先頭の版。本文の形は下の markdown のコードブロック。段階のラベルを付けない
+- 今の版より後の版に、「急ぎか」が「急ぎ」の 1 件があれば、作業が止まっている製品から先に上げる
+- 理由と、上げる途中で新しい版が公開されたときの決まりは、[段階に共通の進め方](../reference/process/common.md) の「core への追従」の入口にある
 
 ```bash
 gh api -H "Accept: application/vnd.github.raw+json" repos/<組織>/<製品>-<種類>/contents/core.lock | grep '"commit"'   # 入口・出口: リポジトリごとに実行する。そのリポジトリの main の版（40 桁）が出る
+git -C <core のクローン> fetch origin   # 入口: 次の行の前に、core のクローンに先頭の版のコミットを入れる
+git -C <core のクローン> merge-base --is-ancestor <core.lock の commit> <先頭の版の core のコミット>; echo $?   # 入口: core.lock の commit が変更履歴に無いリポジトリで実行する。0 なら先頭の版のほうが後
 gh issue create --repo <組織>/<製品>-spec --title "chore: <変更履歴の 1 件の見出し> の版に上げる" --body-file <本文のファイル>   # 入口: 更新の Issue の URL が出る
 ```
+
+```markdown
+上げる版: <変更履歴の 1 件の見出し>（https://github.com/k3-ccsdd-ecosystem/core/blob/main/docs/reference/ecosystem/changelog.md）
+
+- 版のコミット
+  - core: <40 桁>
+  - <製品が使う雛形（例: template-spec）>: <40 桁>
+- 今の版（core.lock の commit）
+  - <製品のリポジトリ（例: <製品>-spec）>: <40 桁>
+```
+
+- 本文の形: 版のコミットは、製品が使う雛形ごとに 1 行。今の版は、製品のリポジトリごとに 1 行
 
 手順:
 
 1. 人が、リモートの main から追従の作業ブランチ（`stage-<n>` と `issue-<n>` 以外の名前）を作る
-2. 人が、core のクローンを main の最新にし、版の指定に、更新の Issue に書いた版の core のコミット（40 桁）を渡して（`--ref <版の core のコミット>`）配布スクリプトを実行する
+2. 人が、core のクローンで、更新の Issue に書いた版の core のコミット（40 桁）を表示し、版の指定にも同じコミットを渡して（`--ref <版の core のコミット>`）配布スクリプトを実行する
 3. 人が、更新の Issue に書いた版の、その種類の雛形のコミット（40 桁）から、雛形から写すファイルを写す（[段階に共通の進め方](../reference/process/common.md) の「core への追従」の「雛形から写すファイル」の表。写すファイルの一覧とコマンドは雛形の README の「core への追従」）
 4. 人が、配布物の照合を手元で確かめて、「`chore: core を <core のコミットの先頭 7 桁> に追従`」のメッセージでコミットし、同じタイトルで追従の PR を作る。CI の合格を確かめてから、スカッシュ（Squash and merge）でマージする
 5. 段階の作業ブランチがリモートにあれば、人が、4 のマージの後にリモートの main を作業ブランチに取り込んで push する
@@ -445,9 +461,9 @@ gh issue create --repo <組織>/<製品>-spec --title "chore: <変更履歴の 1
 9. 構成規約のコードの書き方の決まりが変わったら、人が、4 のマージの後に、変わった決まりに合わない既にあるコードを探し、そのコードを持つ実装の Issue を再び開く（[段階に共通の進め方](../reference/process/common.md) の「実装の Issue と実装ループ」の「Issue の再オープン」）
 
 - 1〜5: 所有者が事前に承認した範囲で、代行するセッションが人に代わって行える（「人の判定の受け渡し」の「代行」）。5 の注記のリモートの作業ブランチの削除は、代行せずに人が行う
-- 4: PR の本文に、core の前の版と新しい版（`core.lock` の `commit`。前の版は、PR の差分の `core.lock` の消えた行にある）と、写した雛形のファイルと雛形のコミットを書く。雛形の README の「core への追従」の PR を作る手順は、この注記を参照する
+- 4: PR の本文に、core の前の版と新しい版（`core.lock` の `commit`。前の版は、PR の差分の `core.lock` の消えた行にある）と、写した雛形のファイルと、写す元の雛形のコミット（40 桁。写すファイルに差が無くても書く）を書く。雛形の README の「core への追従」の PR を作る手順は、この注記を参照する
 - 4 のマージの後: fe と be は、手元のクローンを main の最新にする（`git switch main` → `git pull --ff-only origin main`。作業ブランチを表示したままなら `git fetch origin main:main`）。`gh pr diff <4 の PR の番号> --name-only` に `package-lock.json` があれば、`npm ci` で依存を入れ直してから小項目を起動する。実装ループと手元の試験は手元の `node_modules` で動くため
-- 1・2: 作業ブランチを表示したまま手元の main を最新にするときは、`git fetch origin main:main` を使う。main を表示しているときと、fast-forward にならないときは、何も変えずに失敗する
+- 4 のマージの後: 作業ブランチを表示したまま手元の main を最新にするときは、`git fetch origin main:main` を使う。main を表示しているときと、fast-forward にならないときは、何も変えずに失敗する
 - 雛形のリポジトリ自身を core に追従させるときは、入口と出口（更新の Issue）、3（雛形から写す）、5〜9 を行わない。写す元が雛形自身で、雛形は段階の成果物と作業ブランチを持たないため
 - 製品の README は写さない。製品の README は手順を持たず、雛形の main の README へのリンクを持つ（「リポジトリの作成」）。手順の写しを持つ製品は、追従の PR のマージの後に、README をリンクの形に直す PR を別に出す（追従の PR は配布物と雛形から写すファイルだけを変えるため）
 - 5: 判定の PR がマージ済みの `stage-<n>` がリモートに残っていても、`git log --oneline origin/main..origin/stage-<n>` が何も表示しなければ取り込まない。人が `git push origin --delete stage-<n>` で消す

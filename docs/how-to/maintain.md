@@ -283,7 +283,7 @@ npm run check-vendored   # 輸入物と輸入の記録の照合だけ（CI と�
 
 ```bash
 for t in template-spec template-fe template-be template-infra; do git -C ../$t grep -h -o -E 'k3-ccsdd-ecosystem/actions/[a-z0-9-]+@[0-9a-f]{40}' origin/main -- .github/workflows; done | cut -d@ -f2 | sort -u   # 1・5: 4 つの雛形を合わせた部品の SHA。1 行だけなら 1 種類。手順 5 では、その 1 行が actions の <今>
-git rev-parse HEAD   # 2・配り直し: 雛形の README の「core への追従」の 2 の git pull の後に実行する。core の main の先端の 40 桁が出る。2 の <版の core のコミット> に渡す
+git rev-parse origin/main   # 2・配り直し: 雛形の README の「core への追従」の 2 の git fetch origin の後に実行する。core の main の先端の 40 桁が出る。2 の <版の core のコミット> に渡す
 gh pr view <追従の PR の番号> --repo k3-ccsdd-ecosystem/<雛形> --json headRefOid --jq .headRefOid   # 3: 追従の PR のブランチの先端のコミット（40 桁）
 for r in . ../actions ../template-spec ../template-fe ../template-be ../template-infra; do git -C $r fetch origin; done   # 5: 6 つのクローンを最新にする
 for t in template-spec template-fe template-be template-infra; do echo "$t $(git -C ../$t rev-parse origin/main) $(git -C ../$t show origin/main:core.lock | grep -o -E '"commit": "[0-9a-f]{40}"' | cut -d'"' -f4)"; done; git rev-parse origin/main   # 5: 雛形ごとに、名前、版の雛形のコミット、main の core.lock の commit。最後の行は core の main の先端で、4 つの commit と同じ
