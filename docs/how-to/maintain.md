@@ -272,7 +272,7 @@ npm run check-vendored   # 輸入物と輸入の記録の照合だけ（CI と�
 | 手順 | 行う人 | 行うこと |
 |---|---|---|
 | 1. 部品の版を確かめる | Claude のセッション | 4 つの雛形の main が参照する部品の SHA が、1 種類であることを確かめる |
-| 2. 雛形を追従させる | Claude のセッション | 4 つの雛形のそれぞれで、雛形の README の「core への追従」の 1、2 と 4 の照合とコミットを行い、追従の PR を作る。配布物が変わらない版でも、4 つのすべてで行う |
+| 2. 雛形を追従させる | Claude のセッション | 4 つの雛形のそれぞれで、雛形の README の「core への追従」の 1、2 と 4 の照合とコミットを行い、追従の PR を作る。2 には core の main の先端のコミットを渡す。配布物が変わらない版でも、4 つのすべてで行う |
 | 3. 製品で試す | 人 | 試す版だけ。2 の PR をマージする前に、所有者が選んだ 1 つの製品で、core への追従を通す（下の「公開の前に試す」） |
 | 4. 追従の PR をマージする | 人 | 2 の PR の CI の合格を確かめて、マージする |
 | 5. 版のコミットを読む | Claude のセッション | 4 つの雛形の main のコミットと `core.lock` の `commit`、部品の SHA を読む。4 つの `commit` と core の main の先端が同じなら、それが版の core のコミット |
@@ -283,6 +283,7 @@ npm run check-vendored   # 輸入物と輸入の記録の照合だけ（CI と�
 
 ```bash
 for t in template-spec template-fe template-be template-infra; do git -C ../$t grep -h -o -E 'k3-ccsdd-ecosystem/actions/[a-z0-9-]+@[0-9a-f]{40}' origin/main -- .github/workflows; done | cut -d@ -f2 | sort -u   # 1・5: 4 つの雛形を合わせた部品の SHA。1 行だけなら 1 種類。手順 5 では、その 1 行が actions の <今>
+git rev-parse HEAD   # 2・配り直し: 雛形の README の「core への追従」の 2 の git pull の後に実行する。core の main の先端の 40 桁が出る。2 の <版の core のコミット> に渡す
 gh pr view <追従の PR の番号> --repo k3-ccsdd-ecosystem/<雛形> --json headRefOid --jq .headRefOid   # 3: 追従の PR のブランチの先端のコミット（40 桁）
 for r in . ../actions ../template-spec ../template-fe ../template-be ../template-infra; do git -C $r fetch origin; done   # 5: 6 つのクローンを最新にする
 for t in template-spec template-fe template-be template-infra; do echo "$t $(git -C ../$t rev-parse origin/main) $(git -C ../$t show origin/main:core.lock | grep -o -E '"commit": "[0-9a-f]{40}"' | cut -d'"' -f4)"; done; git rev-parse origin/main   # 5: 雛形ごとに、名前、版の雛形のコミット、main の core.lock の commit。最後の行は core の main の先端で、4 つの commit と同じ
@@ -303,7 +304,7 @@ gh issue close <番号> --repo k3-ccsdd-ecosystem/<リポジトリ>   # 9: 閉�
 
 - 配り直し: 4 つの雛形のそれぞれで、手順 2 で作った作業ブランチ `chore/sync-core` で、次を順に行う
   - 雛形のクローンで、`git switch chore/sync-core`、`git fetch origin main`、`git merge --no-edit origin/main` を実行する
-  - 雛形の README の「core への追従」の 2 と、4 の照合とコミットを行い、作業ブランチを push する
+  - 雛形の README の「core への追従」の 2（core の main の先端のコミットを渡す）と、4 の照合とコミットを行い、作業ブランチを push する
   - 追従の PR の題と本文の core のコミットを直す: `gh pr edit <番号> --repo k3-ccsdd-ecosystem/<雛形> --title "chore: core を <core のコミットの先頭 7 桁> に追従" --body-file <本文のファイル>`
 
 公開の前に試す:
@@ -315,9 +316,9 @@ gh issue close <番号> --repo k3-ccsdd-ecosystem/<リポジトリ>   # 9: 閉�
 - 試す版かは、Claude のセッションが、手順 3 を始める時に決める。試す版なら、下の「試し方」の 2 つのコミットを、所有者に渡す
   - `<今>` は、core は追従の PR のブランチの `core.lock` の `commit`、雛形は追従の PR のブランチの先端（上の「3:」の行）、actions は手順 1 の SHA
 - 試す製品: 所有者が選んだ 1 つの製品
-- 試し方: 試す製品で、[段階に共通の操作](./common.md) の「core への追従」を、その種類の雛形の README の「core への追従」のコマンドの `main` を 2 か所、40 桁のコミットに替えて行う
-  - 2 の `--ref main` の `main`: core の `<今>`
-  - 3 の `git fetch https://github.com/k3-ccsdd-ecosystem/<雛形> main` の `main`: その種類の雛形の `<今>`
+- 試し方: 試す製品で、[段階に共通の操作](./common.md) の「core への追従」を、更新の Issue を作らずに（入口と出口を行わずに）、その種類の雛形の README の「core への追従」のコマンドに次の 40 桁のコミットを渡して行う
+  - 2 の `<版の core のコミット>`: core の `<今>`
+  - 3 の `<版の <雛形> のコミット>`: その種類の雛形の `<今>`
 - 試し直すとき: 人が、先に、試す製品の前の追従の PR を閉じ（開いていれば）、リモートの作業ブランチを消す（残っていれば。`git push origin --delete chore/sync-core`）
 - 試した製品は、公開の後に上げ直さない
 
@@ -327,7 +328,7 @@ gh issue close <番号> --repo k3-ccsdd-ecosystem/<リポジトリ>   # 9: 閉�
 - 急ぎの版: 所有者が急ぎと決めた改善提案は、ほかの変更要求を待たずに、その変更が入ったら手順 1〜9 で版を公開する。「core の変更」の設計 PR は省かない
 - 出した版の巻き戻し: 前の状態に戻す変更を「core の変更」から行い、手順 1〜9 で新しい版として公開する。公開した版と、その 1 件は消さない
   - 巻き戻しの変更要求の Issue の本文に、戻す版（1 件の見出し）と戻す変更を書く。1 件の「変えたこと」にも、どの版の何を戻したかを書く
-- 公開の後: 製品の側は、変更履歴を読んで上げるかを決め、[段階に共通の操作](./common.md) の「core への追従」で上げる
+- 公開の後: 製品の側は、[段階に共通の操作](./common.md) の「core への追従」の入口で、変更履歴を読んで上げるかを決め、更新の Issue に書いた版に上げる
 
 欄ごとの決め方:
 
