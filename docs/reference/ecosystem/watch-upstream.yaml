@@ -12,7 +12,7 @@
 #   advisories: 脆弱性の公表を引く GitHub Advisory Database の区分（npm、actions、go）。引かないときは null にし、advisoriesReason に理由を書く
 #   names: 脆弱性の公表を引く名前の対応（advisories があるとき）
 #   tools: tool-defaults だけ。部品の入力ごとの上流のツール（latest は github-release:<owner>/<repo>、hashicorp-releases:<製品>、node-lts-major のどれか）と Go のモジュールの名前
-# ignore: 版を書いた場所の形のファイル（lock など）のうち、外のものの版ではないもの。--check で表に無いファイルとして出さない
+# ignore: 版を書いた場所の形のファイル（lock など）のうち、外のものの版ではないもの。表と実物の照らし合わせで、表に無いファイルとして出さない
 #
 # 新しく頼る外のものを入れて、その版を書いた場所がこの表に無ければ、同じ変更で足す。
 # 表と 7 つのリポジトリの照らし合わせは、上流へ取りに行く実行も行う。照らし合わせだけ（上流へ取りに行かない）:
