@@ -1,18 +1,19 @@
 # watch-upstream リファレンス
 
-見張りのスクリプト（`scripts/watch-upstream.ts`）の使い方、入力、結果の形、照合、終了コードを示す。
+見張りのスクリプト（`scripts/watch-upstream.ts`）の使い方、入力、結果の形、照合、終了コードと、検知の Issue を作るスクリプト（`scripts/watch-upstream-issues.ts`）の使い方、確かめる形、題と本文、終了コードを示す。
 
-結論: 見張りのスクリプトは、読む場所の表（`docs/reference/ecosystem/watch-upstream.yaml`）のとおりに、core と `--repo` で渡したクローンから外のものの版を読み、上流の最新の版と GitHub Advisory Database の脆弱性の公表と比べ、表とクローンを照らして、結果の JSON を標準出力に書く。上流から取れなかったものは結果の `errors` に、表と実物の不一致は `mismatches` に出し、どちらかがあれば終了コード 1 にする。`--check` は上流へ取りに行かずに、表とクローンを照らすだけを行う。
+結論: 見張りのスクリプトは、読む場所の表（`docs/reference/ecosystem/watch-upstream.yaml`）のとおりに、core と `--repo` で渡したクローンから外のものの版を読み、上流の最新の版と GitHub Advisory Database の脆弱性の公表と比べ、表とクローンを照らして、結果の JSON を標準出力に書く。上流から取れなかったものは結果の `errors` に、表と実物の不一致は `mismatches` に出し、どちらかがあれば終了コード 1 にする。`--check` は上流へ取りに行かずに、表とクローンを照らすだけを行う。検知の Issue を作るスクリプトは、結果の JSON だけを読み、形を確かめてから、ラベル `検知` の Issue を作り、前の実行のまとめを閉じる。定期の workflow（`.github/workflows/watch-upstream.yml`）が、2 つを順に動かす。
 
-この文書の構成（呼び出しから結果への順に読む）:
+この文書の構成（1〜5 は見張りのスクリプト、6 は検知の Issue を作るスクリプト。呼び出しから結果への順に読む）:
 
 1. 使い方
 2. 入力
 3. 結果の形
 4. 照合（`--check`）
 5. 終了コード
+6. 検知の Issue を作るスクリプト
 
-見張りが何を保証し、どの種類をどう扱うかは、[機能仕様書](./functions.md) の F5-8（外の版と脆弱性の見張り）と読む場所の表にある。
+見張りが何を保証し、どの種類をどう扱い、どの Issue を作って閉じるかは、[機能仕様書](./functions.md) の F5-8（外の版と脆弱性の見張り）と読む場所の表にある。workflow の手動の起動と、検知の Issue の読み方は、[core の保守](../../how-to/maintain.md) の「外の版と脆弱性の見張り」にある。
 
 ## 1. 使い方
 
@@ -92,3 +93,50 @@ npm run watch-upstream -- --check --repo <リポジトリ名>=<クローン> ...
 | 0 | すべて取れて、不一致が 0 件。`--check` では不一致が 0 件 |
 | 1 | 取れなかったもの（結果の `errors`）か、不一致（結果の `mismatches`）が 1 件以上。`--check` では不一致がある |
 | 2 | 引数の誤り、表の誤り、クローンを読めない |
+
+## 6. 検知の Issue を作るスクリプト
+
+```bash
+node scripts/watch-upstream-issues.ts --result result.json --repo k3-ccsdd-ecosystem/core --run-url https://github.com/k3-ccsdd-ecosystem/core/actions/runs/<番号> --date <YYYY-MM-DD> --dry-run
+```
+
+| 引数 | 意味 |
+|---|---|
+| `--result <パス>` | 見張りのスクリプトの結果の JSON（3 章） |
+| `--repo <owner>/<repo>` | Issue を作るリポジトリ |
+| `--run-url <URL>` | workflow の実行の URL。`https://github.com/<owner>/<repo>/actions/runs/<番号>` の形で、`<owner>/<repo>` は `--repo` と同じ |
+| `--date <YYYY-MM-DD>` | 実行の日付（UTC）。まとめの Issue の題に入る |
+| `--dry-run` | 書き込まずに、作る Issue の題と本文と、閉じる Issue の番号を標準出力に書く。既にある Issue の一覧は読む |
+
+- Node.js の標準の機能だけで動く（npm の依存を入れずに `node` で実行できる）
+- GitHub の REST API のトークンは、環境変数 `GITHUB_TOKEN` で渡す。`--dry-run` では無くてよい（一覧を認証なしで読む）
+- 既にある Issue は、ラベル `検知` の、開いているものと閉じたものを、すべての頁まで読む（pull request を除く）
+- 書き込む前に、結果の JSON と引数の形を確かめる。合わなければ、何も書き込まずに終了コード 2
+
+| 確かめる形 | 決まり |
+|---|---|
+| 結果の欄 | `schemaVersion` が `1`。3 章の欄がすべてあり、型が合う |
+| 本文に入る値 | `kind`、`name`、`current`、`latest`、`version`、`path` が、改行などの制御文字、`` ` ``、`\|`、`<`、`>`、`\` を含まない 300 文字までの文字列 |
+| URL | `url` が `https://` で始まる。`advisories` の `url` は `https://github.com/advisories/<id>` |
+| 公表の ID | `GHSA-xxxx-xxxx-xxxx` の形 |
+| 実行の URL、日付 | 上の引数の表のとおり |
+
+題と本文:
+
+| Issue | 題 | 本文 |
+|---|---|---|
+| まとめ | `外の版の見張りのまとめ <YYYY-MM-DD>` | workflow の実行の URL、見張れなかったものの件数（取れなかったもの、表と実物の不一致、workflow が渡さなかったリポジトリ）、新しい版の表（種類、名前、今の版、新しい版、上流の URL、版を書いた場所） |
+| 脆弱性 | `脆弱性の公表 <公表の ID>` | workflow の実行の URL、公表の ID、上流の URL、当たった名前と版の表（種類、名前、今の版、版を書いた場所） |
+
+- 版を書いた場所は、`<リポジトリ名>:<パス>[:<行>]` を空白で区切る
+- 題に同じ公表の ID があるかは、ID の全体で比べる（`GHSA-xxxx-xxxx-xxxx` の前後に英数字か `-` が続くものは、同じ ID としない）
+- 本文の長さの上限は 65,536 文字。超える Issue は作らず、ほかの書き込みを行ってから終了コード 1 にする。まとめを作れなかったときは、前の実行のまとめを閉じない
+- 脆弱性の Issue を、まとめの Issue より先に作る。1 つの書き込みが失敗しても、ほかの書き込みを行ってから終了コード 1 にする
+- 作った Issue にラベル `検知` が付かなかったときは、失敗にする
+- 標準エラーには、作った Issue と閉じた Issue の番号、既に Issue がある公表の件数、失敗の 1 件 1 行、読まなかったリポジトリを書く
+
+| 終了コード | 意味 |
+|---|---|
+| 0 | 書き込みがすべて成功し、結果の `skippedRepos` が空 |
+| 1 | GitHub の API の失敗、本文が長さの上限を超える、結果の `skippedRepos` が空でない |
+| 2 | 引数の誤り、結果の JSON を読めないか形が違う、`--dry-run` でないのにトークンが無い |
