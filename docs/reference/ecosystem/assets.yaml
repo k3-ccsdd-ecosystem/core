@@ -494,7 +494,7 @@ functions:
       - README.md # 「輸入している skill」「skills の CLI の版と実行のしかた」「取り込みと追従の手順」
   F5-6:
     core:
-      - docs/how-to/maintain.md # 「CI の部品の更新」の、4 つの雛形の部品の SHA を置き換える手順と、「版の公開」の、4 つの雛形の部品の SHA が 1 種類であることの確かめ（L421）
+      - docs/how-to/maintain.md # 「CI の部品の更新」の、4 つの雛形の部品の SHA を置き換える手順と、「版の公開」の、4 つの雛形の部品の SHA のそろえる先の決め方と、1 種類であることの確かめ（L421）
     actions:
       - core-lock/action.yml
       - gate-check/action.yml
@@ -523,7 +523,7 @@ functions:
   F5-7:
     core:
       - docs/reference/ecosystem/changelog.md # 変更履歴。公開した版、1 件の欄、1 件の形（L418、L419）。配布しない
-      - docs/how-to/maintain.md # 「版の公開」の通しの手順（雛形の追従、公開の前に 1 つの製品で試す道、1 件を足す手順、Issue を閉じる手順、急ぎの版、巻き戻し）と、欄ごとの決め方・完了条件が変わった段階の決め方・版に書く Issue の確かめ方・前の版が無いときの改善提案と変更要求の Issue の決め方（L419〜L425）。「core の変更」の Issue を閉じる時期と、実装済みのコメントを付ける時期（L425）
+      - docs/how-to/maintain.md # 「版の公開」の通しの手順（雛形の追従、公開の前に製品で試す道、配り直し、1 件を足す手順、Issue を閉じる手順、急ぎの版、巻き戻し）と、欄ごとの決め方・完了条件が変わった段階の決め方・版に書く Issue の確かめ方（L419〜L425）。「core の変更」の変更要求の Issue の置き場と数、Issue を閉じる時期、実装済みのコメントを付ける時期、公開した版の後の直し（L425）
 
   # F6 リポジトリの生成と保護
   F6-1:
