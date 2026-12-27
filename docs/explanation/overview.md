@@ -79,7 +79,7 @@ flowchart LR
 
 - 受け渡す成果物と受け取る小項目は、工程定義書の各段階の文書の「判定と引き渡し物」と、入力の固定の小項目（3-2、4-2、6-1、7-2、10-1）のインプットにある
 - 固定先の読み方、検査、更新は、機能仕様書の F2-4（段階をまたぐ参照の固定。[functions.md](../reference/ecosystem/functions.md)）
-- 前段階の成果物の変更の依頼は、工程定義書の「段階に共通の進め方」（[docs/reference/process/common.md](../reference/process/common.md)）の「前段階の成果物の変更」。判定の後の変更を受け取るのは、変更の影響を受ける段階（同じ文書の「影響の一覧」に載った段階）だけ（L438）
+- 前段階の成果物の変更の依頼は、工程定義書の「段階に共通の進め方」（[docs/reference/process/common.md](../reference/process/common.md)）の「前段階の成果物の変更」。判定の後の変更を受け取る判定済みの段階は、影響の一覧で絞る（同じ文書の「影響の一覧」。L438）
   - fe の評価の修正点が spec の受け入れ条件の変更を要るときに、spec の変更から fe の再評価・再判定までを進める順序（今入れる道）と、spec への依頼を残して判定へ進む順序（見送る道）は、工程定義書の段階 3 の文書（[docs/reference/process/stages/stage-03.md](../reference/process/stages/stage-03.md)）の「受け入れ条件の変更が要る修正点」
 - 段階 6 の E2E で fe が be を起動するため、fe と be の雛形は次の形をそろえる（L97）
   - be: 依存の導入と起動を決まったコマンドで行い、待ち受けるポートと許可する送り元（CORS）を設定値で受け取る。Node.js と npm のほかにミドルウェアを要らない
