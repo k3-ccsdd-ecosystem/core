@@ -824,7 +824,7 @@ AI に段階の作業を確認なしで行わせ、判定・取り消せない�
 - 環境変数のファイルは、雛形の設定で git の追跡から外れる
 - GitHub の secret scanning と push protection は、組織のすべてのリポジトリ（core、skills-vendored、actions、雛形、製品）で、人が有効にする。手順は、core は core の保守の「リポジトリの設定の適用」、skills-vendored と actions は各リポジトリの README、雛形から作る製品は雛形の README の「製品リポジトリの作り方」にある
 - 公開リポジトリでは、GitHub Secret Protection なしで両方を使える。非公開のリポジトリを作るときは見直す
-- フォークからの PR の workflow は、外部の貢献者のものを承認の後にだけ動かす。人が、組織のすべてのリポジトリで「Require approval for all external contributors」に設定する。core の設定の手順は core の保守の「リポジトリの設定の適用」にある。ほかのリポジトリの手順は、実装で各リポジトリの README に足す
+- フォークからの PR の workflow は、外部の貢献者のものを承認の後にだけ動かす。人が、組織のすべてのリポジトリで「Require approval for all external contributors」に設定する。core の設定の手順は core の保守の「リポジトリの設定の適用」にある。製品のリポジトリの手順は、雛形の README の「製品リポジトリの作り方」にある。actions と skills-vendored の手順は、それぞれの README の「リポジトリの設定」にある
 
 実現手段と分担:
 
