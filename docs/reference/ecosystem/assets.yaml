@@ -307,7 +307,7 @@ functions:
     template-infra:
       - .github/workflows/pr-body.yml # 段階 8 以降の実装の PR のため
     actions:
-      - pr-body/action.yml # 実装の PR の本文の検査の部品。Issue のコメントの番号の依頼の Issue を集めて渡す（L434）
+      - pr-body/action.yml # 実装の PR の本文の検査の部品。Issue のコメントのうち書き手の条件に合うものの番号の依頼の Issue を集めて渡す（L434）
 
   # F3 判定
   F3-1:
