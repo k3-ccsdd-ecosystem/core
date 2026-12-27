@@ -565,6 +565,25 @@ describe("見本の応答での見張り", () => {
     ]);
   });
 
+  it("表のパスに当たるファイルが無いことは、不一致にだけ出す（取れなかったものと二重にしない）", async () => {
+    const repos = allRepos();
+    const infra = Object.fromEntries(
+      Object.entries(INFRA_FILES).filter(([path]) => path !== ".tflint.hcl"),
+    );
+    repos.set("template-infra", repo(infra));
+    const { get } = upstreamSample(false);
+    const result = await watch(TABLE, repos, new Upstream(get), { kinds: ["tflint-plugin"] });
+    expect(result.errors).toEqual([]);
+    expect(result.mismatches).toEqual([
+      {
+        code: "path.missing",
+        repo: "template-infra",
+        path: ".tflint.hcl",
+        message: "tflint-plugin のパスに当たるファイルが無い",
+      },
+    ]);
+  });
+
   it("上流の最新が固定より古いときは差なし", async () => {
     const { get } = upstreamSample(false, {
       "https://registry.npmjs.org/yaml/latest": json({ version: "2.8.0" }),

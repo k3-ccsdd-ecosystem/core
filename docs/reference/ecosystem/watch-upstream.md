@@ -36,7 +36,7 @@ npm run watch-upstream -- --check --repo <リポジトリ名>=<クローン> ...
 - 版は、各クローンの追跡中のファイルを、作業ツリーから読む。読んだコミットは、クローンの HEAD
 - 表にあるが `--repo` で渡していないリポジトリは読まず、結果の `skippedRepos` に出す
 - 部品の入力の既定は、YAML の値にせず、書いてある文字のまま読む（引用符の無い `1.10` は `1.10`。引用符で囲んだ値は、引用符を除く）
-- tflint の規則のプラグインは、`source` の無いブロック（tflint に同梱のプラグイン）を読まない
+- tflint の規則のプラグインは、`source` の無いブロック（tflint に同梱のプラグインか、手で入れたプラグイン）を読まない
 - 環境変数 `GITHUB_TOKEN` があれば、GitHub の REST API（`https://api.github.com/`）の要求にだけ付ける。ほかの入口には付けない
 - 上流の入口は、npm のレジストリ、GitHub の REST API、Terraform のレジストリ、HashiCorp の releases、Node.js の配布の一覧。どの種類がどの入口を使うかは、読む場所の表の `latest` にある
 - 脆弱性の公表は、GitHub の REST API の `/advisories` を、区分（`npm`、`actions`、`go`）ごとに、`affects` に名前と版を並べて引く。取り下げられた公表と、`vulnerable_version_range` に当たらない版は除く

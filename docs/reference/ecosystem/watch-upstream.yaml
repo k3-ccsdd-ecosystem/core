@@ -116,7 +116,7 @@ kinds:
       template-infra: [.tflint.hcl]
     read: >-
       plugin "<名前>" のブロックの version と source（github.com/<owner>/<repo>）を読む。
-      source の無いブロック（tflint に同梱のプラグイン）は読まない（版は TFLint の版で決まる）
+      source の無いブロック（tflint に同梱のプラグインか、手で入れたプラグイン）は読まない（版を書いていない）
     compare: true
     latest: GitHub の REST API（/repos/<owner>/<repo>/releases/latest の tag_name）。上流が新しければ差
     advisories: go

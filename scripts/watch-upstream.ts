@@ -923,7 +923,7 @@ const readTflintPlugin: Reader = (c, kind, repo, path, content) => {
     const at: Location = { repo, path, line: b.line };
     const current = hclString(b.body, "version");
     const source = hclString(b.body, "source");
-    // source の無いブロック（tflint に同梱のプラグイン）は、版を TFLint の版で決めるので読まない
+    // source の無いブロック（tflint に同梱のプラグインか、手で入れたプラグイン）は、版を書いていないので読まない
     if (source === undefined) continue;
     const m = /^github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)$/.exec(source);
     if (!m || !current || !VERSION.test(current)) {
@@ -1167,13 +1167,8 @@ export async function watch(
       named.add(repo);
       const src = repos.get(repo);
       if (!src) continue;
-      const matched = matchFiles(patterns, src.files);
-      if (matched.length === 0) {
-        c.fail(kind.id, patterns.join(", "), "表のパスに当たるファイルが無い", [
-          { repo, path: patterns.join(", ") },
-        ]);
-      }
-      for (const path of matched) {
+      // 表のパスに当たるファイルが無いことは、照らし合わせが mismatches（path.missing）に出す
+      for (const path of matchFiles(patterns, src.files)) {
         let content: string;
         try {
           content = src.read(path);
