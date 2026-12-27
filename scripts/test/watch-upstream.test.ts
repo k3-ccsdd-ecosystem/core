@@ -9,11 +9,13 @@ import {
   ADVISORY_MAX_URL,
   advisoryBatches,
   checkTable,
+  cloneSource,
   compareVersions,
   type HttpGet,
   type HttpResponse,
   inRange,
   KIND_IDS,
+  locationLabel,
   main,
   parseTable,
   type RepoSource,
@@ -128,6 +130,8 @@ const ACTIONS_FILES: Record<string, string> = {
     // GitHub Actions の式（${{ … }}）の値は読まない
     ["        node-version: ", "$", "{{ inputs.node-version }}"].join(""),
   ].join("\n"),
+  // trivy-scan の自己試験の見本の lock（表の ignore）
+  "test/trivy-scan/locks/vuln-fe/package-lock.json": CORE_FILES["package-lock.json"] as string,
 };
 
 const SKILLS_FILES: Record<string, string> = {
@@ -177,6 +181,28 @@ const runRepos = () =>
     ["skills-vendored", repo(SKILLS_FILES)],
     ["template-infra", repo(INFRA_FILES)],
   ]);
+
+const LOCK = CORE_FILES["package-lock.json"] as string;
+const TEMPLATE_BE_FILES: Record<string, string> = {
+  "package-lock.json": LOCK,
+  ".github/workflows/ci.yml": "jobs: {}\n",
+  "core.lock": "{}",
+};
+
+/** 7 つのリポジトリ（表と実物が合う形）。extra でファイルを足す */
+const allRepos = (extra: Record<string, Record<string, string>> = {}) => {
+  const base: Record<string, Record<string, string>> = {
+    core: CORE_FILES,
+    actions: ACTIONS_FILES,
+    "skills-vendored": SKILLS_FILES,
+    "template-spec": { ".github/workflows/ci.yml": "jobs: {}\n", "core.lock": "{}" },
+    "template-fe": { ...TEMPLATE_BE_FILES },
+    "template-be": TEMPLATE_BE_FILES,
+    "template-infra": INFRA_FILES,
+  };
+  for (const [name, files] of Object.entries(extra)) base[name] = { ...base[name], ...files };
+  return new Map(Object.entries(base).map(([name, files]) => [name, repo(files)]));
+};
 
 /** 見本の公表（GitHub Advisory Database の応答の形） */
 interface SampleAdvisory {
@@ -386,25 +412,30 @@ describe("見本の応答での見張り", () => {
     const { get } = upstreamSample(true);
     const result = await watch(TABLE, runRepos(), new Upstream(get));
     expect(result.errors).toEqual([]);
+    expect(result.mismatches).toEqual([]);
     const got = result.updates.map((u) => `${u.kind} ${u.name} ${u.current} -> ${u.latest}`);
-    expect(got).toEqual(
-      expect.arrayContaining([
-        "npm-lock yaml 2.9.1 -> 2.10.0",
-        "npm-lock minimist 1.2.5 -> 1.2.9",
-        `skills-lock frontend-design ${SHA_SKILL} -> ${SHA_SKILL_LATER}`,
-        "actions-uses actions/checkout v7.0.1 -> v7.1.0",
-        "actions-uses aquasecurity/trivy-action v0.30.0 -> v0.35.0",
-        `actions-uses aquasecurity/trivy-action ${SHA_TRIVY_ACTION} -> ${SHA_TRIVY_ACTION_TAG}`,
-        "tool-defaults Terraform 1.14.7 -> 1.17.3",
-        "tool-defaults TFLint v0.66.0 -> v0.67.0",
-        "tool-defaults Trivy 0.69.4 -> v0.77.0",
-        "tool-defaults k6 2.4.0 -> v2.5.0",
-        "tool-defaults Node.js 24 -> 26",
-        "terraform-provider-lock hashicorp/aws 6.75.0 -> 6.80.0",
-        "tflint-plugin github.com/terraform-linters/tflint-ruleset-aws 0.50.0 -> v0.51.0",
-        "node-major Node.js 24 -> 26",
-        "skills-cli skills 1.10.1 -> 1.12.2",
-      ]),
+    // 余計な差が出たら落ちるように、すべてを並べる。新しい版の書き方は今の版（先頭の v の有無）にそろう
+    expect(got).toEqual([
+      "actions-uses actions/checkout v7.0.1 -> v7.1.0",
+      "actions-uses actions/setup-node v7.1.0 -> v8.0.0",
+      "actions-uses aquasecurity/trivy-action v0.30.0 -> v0.35.0",
+      `actions-uses aquasecurity/trivy-action ${SHA_TRIVY_ACTION} -> ${SHA_TRIVY_ACTION_TAG}`,
+      "node-major Node.js 24 -> 26",
+      "npm-lock minimist 1.2.5 -> 1.2.9",
+      "npm-lock yaml 2.9.1 -> 2.10.0",
+      "skills-cli skills 1.10.1 -> 1.12.2",
+      `skills-lock frontend-design ${SHA_SKILL} -> ${SHA_SKILL_LATER}`,
+      "terraform-provider-lock hashicorp/aws 6.75.0 -> 6.80.0",
+      "tflint-plugin github.com/terraform-linters/tflint-ruleset-aws 0.50.0 -> 0.51.0",
+      "tool-defaults k6 2.4.0 -> 2.5.0",
+      "tool-defaults Node.js 24 -> 26",
+      "tool-defaults Terraform 1.14.7 -> 1.17.3",
+      "tool-defaults TFLint v0.66.0 -> v0.67.0",
+      "tool-defaults Trivy 0.69.4 -> 0.77.0",
+    ]);
+    // 上流の URL は上流のタグのまま
+    expect(result.updates.find((u) => u.name === "Trivy")?.url).toBe(
+      "https://github.com/aquasecurity/trivy/releases/tag/v0.77.0",
     );
     // 同じ外のものは 1 件にまとめ、版を書いた場所を並べる
     const checkout = result.updates.find(
@@ -516,6 +547,242 @@ describe("見本の応答での見張り", () => {
     expect(result.updates.map((u) => u.kind)).toEqual(["node-major"]);
     expect(calls.map((c) => c.url)).toEqual(["https://nodejs.org/dist/index.json"]);
   });
+
+  it("上流へ取りに行く実行でも表と実物を照らし、--kind で絞っても不一致を結果に入れる", async () => {
+    const { get } = upstreamSample(false);
+    const ok = await watch(TABLE, allRepos(), new Upstream(get), { kinds: ["node-major"] });
+    expect(ok.mismatches).toEqual([]);
+    const repos = allRepos({ "template-be": { "go.mod": "module x" } });
+    const result = await watch(TABLE, repos, new Upstream(get), { kinds: ["node-major"] });
+    expect(result.errors).toEqual([]);
+    expect(result.mismatches).toEqual([
+      {
+        code: "file.unlisted",
+        repo: "template-be",
+        path: "go.mod",
+        message: "版を書いた場所の形のファイルが、表のどの種類にも ignore にも無い",
+      },
+    ]);
+  });
+
+  it("上流の最新が固定より古いときは差なし", async () => {
+    const { get } = upstreamSample(false, {
+      "https://registry.npmjs.org/yaml/latest": json({ version: "2.8.0" }),
+      "https://api.github.com/repos/aquasecurity/trivy/releases/latest": json({
+        tag_name: "v0.60.0",
+      }),
+    });
+    const result = await watch(TABLE, runRepos(), new Upstream(get));
+    expect(result.errors).toEqual([]);
+    expect(result.updates).toEqual([]);
+  });
+
+  it("今の版が v 付きで上流のタグが v 無しのとき、新しい版は v 付き", async () => {
+    const { get } = upstreamSample(false, {
+      "https://api.github.com/repos/terraform-linters/tflint/releases/latest": json({
+        tag_name: "0.67.0",
+      }),
+    });
+    const result = await watch(TABLE, runRepos(), new Upstream(get), { kinds: ["tool-defaults"] });
+    expect(result.updates.map((u) => `${u.name} ${u.current} -> ${u.latest} ${u.url}`)).toEqual([
+      "TFLint v0.66.0 -> v0.67.0 https://github.com/terraform-linters/tflint/releases/tag/0.67.0",
+    ]);
+  });
+
+  it("部品の入力の既定は、書いてある文字のまま読む（引用符の無い 1.10 を 1.1 にしない）", async () => {
+    const repos = new Map([
+      [
+        "actions",
+        repo({
+          "terraform-check/action.yml": "inputs:\n  terraform-version:\n    default: 1.10\n",
+          "trivy-scan/action.yml": "inputs:\n  trivy-version:\n    default: '0.70'\n",
+        }),
+      ],
+    ]);
+    const { get } = upstreamSample(false, {
+      "https://api.releases.hashicorp.com/v1/releases/terraform/latest": json({
+        version: "1.11.0",
+      }),
+      "https://api.github.com/repos/aquasecurity/trivy/releases/latest": json({
+        tag_name: "v0.71.0",
+      }),
+    });
+    const result = await watch(TABLE, repos, new Upstream(get), { kinds: ["tool-defaults"] });
+    expect(result.errors).toEqual([]);
+    expect(result.updates.map((u) => `${u.name} ${u.current} -> ${u.latest}`)).toEqual([
+      "Terraform 1.10 -> 1.11.0",
+      "Trivy 0.70 -> 0.71.0",
+    ]);
+  });
+
+  it("source の無い tflint のプラグインのブロックは読まない", async () => {
+    const repos = new Map([
+      [
+        "template-infra",
+        repo({
+          ".tflint.hcl": [
+            'plugin "terraform" {',
+            "  enabled = true",
+            '  preset  = "recommended"',
+            "}",
+            INFRA_FILES[".tflint.hcl"] as string,
+          ].join("\n"),
+        }),
+      ],
+    ]);
+    const { get } = upstreamSample(true);
+    const result = await watch(TABLE, repos, new Upstream(get), { kinds: ["tflint-plugin"] });
+    expect(result.errors).toEqual([]);
+    expect(result.updates.map((u) => u.name)).toEqual([
+      "github.com/terraform-linters/tflint-ruleset-aws",
+    ]);
+  });
+
+  it("Terraform のレジストリのものでない provider は、取れなかったもの", async () => {
+    const repos = new Map([
+      [
+        "template-infra",
+        repo({
+          "bootstrap/.terraform.lock.hcl":
+            'provider "example.com/acme/foo" {\n  version = "1.0.0"\n}\n',
+        }),
+      ],
+    ]);
+    const { get } = upstreamSample(false);
+    const result = await watch(TABLE, repos, new Upstream(get), {
+      kinds: ["terraform-provider-lock"],
+    });
+    expect(result.errors.map((e) => `${e.name} ${e.reason}`)).toEqual([
+      "example.com/acme/foo provider が Terraform のレジストリのものでないか、版が形に合わない",
+    ]);
+  });
+
+  it.each([
+    ["behind", []],
+    ["diverged", [`frontend-design ${SHA_SKILL} -> ${SHA_SKILL_LATER}`]],
+  ])("skill の比べの結果が %s", async (status, expected) => {
+    const { get } = upstreamSample(true, {
+      [`https://api.github.com/repos/anthropics/claude-plugins-official/compare/${SHA_SKILL}...${SHA_SKILL_LATER}`]:
+        json({ status }),
+    });
+    const result = await watch(TABLE, runRepos(), new Upstream(get), { kinds: ["skills-lock"] });
+    expect(result.errors).toEqual([]);
+    expect(result.updates.map((u) => `${u.name} ${u.current} -> ${u.latest}`)).toEqual(expected);
+  });
+
+  it("skill の比べの結果が知らない状態なら、取れなかったもの", async () => {
+    const { get } = upstreamSample(true, {
+      [`https://api.github.com/repos/anthropics/claude-plugins-official/compare/${SHA_SKILL}...${SHA_SKILL_LATER}`]:
+        json({ status: "unknown" }),
+    });
+    const result = await watch(TABLE, runRepos(), new Upstream(get), { kinds: ["skills-lock"] });
+    expect(result.updates).toEqual([]);
+    expect(result.errors.map((e) => `${e.name} ${e.reason}`)).toEqual([
+      "frontend-design コミットの比べの結果が形に合わない",
+    ]);
+  });
+});
+
+describe("脆弱性の公表の引き方", () => {
+  const advisory = (id: string, ecosystem: string, name: string, range: string) => ({
+    ghsa_id: id,
+    html_url: `https://github.com/advisories/${id}`,
+    withdrawn_at: null,
+    vulnerabilities: [{ package: { ecosystem, name }, vulnerable_version_range: range }],
+  });
+
+  /** 公表の要求だけを差し替える（ほかは上流と同じ版の見本） */
+  const withAdvisories = (respond: (url: URL) => HttpResponse) => {
+    const { get, calls } = upstreamSample(false);
+    const wrapped: HttpGet = async (url, headers) => {
+      if (!url.startsWith("https://api.github.com/advisories")) return get(url, headers);
+      calls.push({ url, headers });
+      return respond(new URL(url));
+    };
+    return { get: wrapped, calls };
+  };
+
+  it("Go の区分は大文字と小文字を区別せずに名前を照らし、npm は区別する", async () => {
+    const { get } = withAdvisories((url) =>
+      json(
+        url.searchParams.get("ecosystem") === "go"
+          ? [advisory("GHSA-6635-c626-vj4r", "go", "github.com/AquaSecurity/Trivy", "< 1.0.0")]
+          : url.searchParams.get("ecosystem") === "npm"
+            ? [advisory("GHSA-xvch-5gv4-984h", "npm", "Minimist", "< 2.0.0")]
+            : [],
+      ),
+    );
+    const result = await watch(TABLE, runRepos(), new Upstream(get), {
+      kinds: ["tool-defaults", "npm-lock"],
+    });
+    expect(result.errors).toEqual([]);
+    // 結果の名前は、こちらが引いた名前のまま
+    expect(result.advisories.map((a) => `${a.id} ${a.name}@${a.version}`)).toEqual([
+      "GHSA-6635-c626-vj4r github.com/aquasecurity/trivy@0.69.4",
+    ]);
+  });
+
+  it("範囲の形を読めない公表は、公表にする", async () => {
+    const { get } = withAdvisories((url) =>
+      json(
+        url.searchParams.get("ecosystem") === "npm"
+          ? [advisory("GHSA-xvch-5gv4-984h", "npm", "minimist", "~1.2")]
+          : [],
+      ),
+    );
+    const result = await watch(TABLE, runRepos(), new Upstream(get), { kinds: ["npm-lock"] });
+    expect(result.advisories.map((a) => `${a.name}@${a.version}`)).toEqual([
+      "minimist@1.2.5",
+      "minimist@1.2.8",
+    ]);
+  });
+
+  it("応答の Link の next をたどる", async () => {
+    const next = "https://api.github.com/advisories?ecosystem=npm&per_page=100&after=c1";
+    const { get, calls } = withAdvisories((url) => {
+      if (url.searchParams.get("ecosystem") !== "npm") return json([]);
+      if (url.searchParams.get("after") === "c1") {
+        return json([advisory("GHSA-xvch-5gv4-984h", "npm", "minimist", "< 1.2.6")]);
+      }
+      return json([], { link: `<${next}>; rel="next"` });
+    });
+    const result = await watch(TABLE, runRepos(), new Upstream(get), { kinds: ["npm-lock"] });
+    expect(result.errors).toEqual([]);
+    expect(result.advisories.map((a) => `${a.name}@${a.version}`)).toEqual(["minimist@1.2.5"]);
+    expect(calls.filter((c) => c.url === next)).toHaveLength(1);
+  });
+
+  it("次の頁の宛先が GitHub の REST API の公表の一覧でなければ、取れなかったもの", async () => {
+    const { get } = withAdvisories((url) =>
+      json([], {
+        link:
+          url.searchParams.get("ecosystem") === "npm"
+            ? '<https://example.com/advisories?after=c1>; rel="next"'
+            : "",
+      }),
+    );
+    const result = await watch(TABLE, runRepos(), new Upstream(get), { kinds: ["npm-lock"] });
+    expect(result.errors.map((e) => `${e.name} ${e.reason}`)).toEqual([
+      "minimist@1.2.5 公表の次の頁の URL が形に合わない",
+      "minimist@1.2.8 公表の次の頁の URL が形に合わない",
+      "yaml@2.9.1 公表の次の頁の URL が形に合わない",
+    ]);
+  });
+
+  it("頁の上限を超えたら、取れなかったもの", async () => {
+    const { get } = withAdvisories((url) => {
+      const n = Number(url.searchParams.get("after") ?? "0") + 1;
+      return json([], {
+        link: `<https://api.github.com/advisories?ecosystem=npm&per_page=100&after=${n}>; rel="next"`,
+      });
+    });
+    const result = await watch(TABLE, runRepos(), new Upstream(get), { kinds: ["npm-lock"] });
+    expect(result.advisories).toEqual([]);
+    expect(new Set(result.errors.map((e) => e.reason))).toEqual(
+      new Set(["公表の頁が 10 を超えた"]),
+    );
+    expect(result.errors).toHaveLength(3);
+  });
 });
 
 describe("取得の層", () => {
@@ -548,6 +815,21 @@ describe("取得の層", () => {
     });
     expect((await up.json("https://registry.npmjs.org/x/latest")).ok).toBe(true);
     expect(calls).toEqual(["https://api.github.com/a", "https://registry.npmjs.org/x/latest"]);
+  });
+
+  it("HTTP 429 も上限として扱い、残りの GitHub の要求を送らない", async () => {
+    const calls: string[] = [];
+    const get: HttpGet = async (url) => {
+      calls.push(url);
+      return { status: 429, body: "{}", headers: {} };
+    };
+    const up = new Upstream(get);
+    expect(await up.json("https://api.github.com/a")).toEqual({
+      ok: false,
+      reason: "GitHub の REST API の上限に当たった",
+    });
+    expect((await up.json("https://api.github.com/b")).ok).toBe(false);
+    expect(calls).toEqual(["https://api.github.com/a"]);
   });
 
   it("同じ URL は 1 回だけ送る", async () => {
@@ -584,32 +866,26 @@ describe("公表の要求の分け方", () => {
     }
     expect(batches.flat()).toHaveLength(400);
   });
+
+  it("Go と GitHub Actions は大文字と小文字だけ違う名前を同じ名前として別の要求にし、npm は分けない", () => {
+    const item = (ecosystem: "npm" | "go" | "actions", name: string) => ({
+      kind: "npm-lock" as const,
+      ecosystem,
+      name,
+      version: "1.0.0",
+      locations: [],
+    });
+    expect(
+      advisoryBatches("go", [item("go", "github.com/A/x"), item("go", "github.com/a/x")]),
+    ).toHaveLength(2);
+    expect(
+      advisoryBatches("actions", [item("actions", "A/x"), item("actions", "a/x")]),
+    ).toHaveLength(2);
+    expect(advisoryBatches("npm", [item("npm", "A"), item("npm", "a")])).toHaveLength(1);
+  });
 });
 
 describe("表と実物の照らし合わせ（--check）", () => {
-  const allRepos = (extra: Record<string, Record<string, string>> = {}) => {
-    const lock = CORE_FILES["package-lock.json"] as string;
-    const base: Record<string, Record<string, string>> = {
-      core: CORE_FILES,
-      actions: { ...ACTIONS_FILES, "test/trivy-scan/locks/vuln-fe/package-lock.json": lock },
-      "skills-vendored": SKILLS_FILES,
-      "template-spec": { ".github/workflows/ci.yml": "jobs: {}\n", "core.lock": "{}" },
-      "template-fe": {
-        "package-lock.json": lock,
-        ".github/workflows/ci.yml": "jobs: {}\n",
-        "core.lock": "{}",
-      },
-      "template-be": {
-        "package-lock.json": lock,
-        ".github/workflows/ci.yml": "jobs: {}\n",
-        "core.lock": "{}",
-      },
-      "template-infra": INFRA_FILES,
-    };
-    for (const [name, files] of Object.entries(extra)) base[name] = { ...base[name], ...files };
-    return new Map(Object.entries(base).map(([name, files]) => [name, repo(files)]));
-  };
-
   it("表と実物が合えば不一致 0 件", () => {
     expect(checkTable(TABLE, allRepos())).toEqual([]);
   });
@@ -622,7 +898,7 @@ describe("表と実物の照らし合わせ（--check）", () => {
       },
       actions: { "helm/action.yml": "inputs:\n  helm-version:\n    default: 3.0.0\n" },
     });
-    expect(checkTable(TABLE, repos).map((p) => `${p.code} ${p.target}`)).toEqual([
+    expect(checkTable(TABLE, repos).map((p) => `${p.code} ${locationLabel(p)}`)).toEqual([
       "tool.unlisted actions:helm/action.yml",
       "line.unlisted template-fe:.github/actions/setup/action.yml:3",
       "line.unlisted template-fe:.github/actions/setup/action.yml:5",
@@ -636,8 +912,24 @@ describe("表と実物の照らし合わせ（--check）", () => {
       Object.entries(INFRA_FILES).filter(([path]) => path !== ".tflint.hcl"),
     );
     repos.set("template-infra", repo(infra));
-    expect(checkTable(TABLE, repos).map((p) => `${p.code} ${p.target}`)).toEqual([
+    expect(checkTable(TABLE, repos).map((p) => `${p.code} ${locationLabel(p)}`)).toEqual([
       "path.missing template-infra:.tflint.hcl",
+    ]);
+  });
+
+  it("ignore のパスに当たるファイルが無ければ出す", () => {
+    const repos = allRepos();
+    const actions = Object.fromEntries(
+      Object.entries(ACTIONS_FILES).filter(([path]) => !path.startsWith("test/")),
+    );
+    repos.set("actions", repo(actions));
+    expect(checkTable(TABLE, repos)).toEqual([
+      {
+        code: "path.missing",
+        repo: "actions",
+        path: "test/trivy-scan/locks/**",
+        message: "ignore のパスに当たるファイルが無い",
+      },
     ]);
   });
 });
@@ -669,15 +961,54 @@ describe("CLI", () => {
     expect(result.updates[0]).toMatchObject({ kind: "node-major", current: "24", latest: "26" });
   });
 
-  it("取れなかったものがあれば終了コード 1", async () => {
+  it("取れなかったものがあれば終了コード 1 で、標準エラーに 1 件を 1 行で出す", async () => {
+    const err: string[] = [];
     const get: HttpGet = async () => ({ status: 503, body: "", headers: {} });
     const code = await main(["--root", CORE_ROOT, "--kind", "node-major"], {
       get,
       env: {},
       stdout: () => {},
-      stderr: () => {},
+      stderr: (s) => err.push(s),
     });
     expect(code).toBe(1);
+    const lines = err.join("").split("\n");
+    expect(lines[0]).toContain("取れなかったもの 1 件（node-major 1）、表と実物の不一致 0 件");
+    expect(lines.filter((l) => l.startsWith("取れなかったもの\t"))).toEqual([
+      expect.stringMatching(
+        /^取れなかったもの\tnode-major\tNode\.js\tHTTP 503\tcore:\.github\/workflows\//,
+      ),
+    ]);
+  });
+
+  it("表と実物の不一致があれば終了コード 1 で、結果と標準エラーに出す。無ければ 0", async () => {
+    const run = async (beFiles: Record<string, string>) => {
+      const out: string[] = [];
+      const err: string[] = [];
+      const { get } = upstreamSample(false);
+      const code = await main(
+        ["--root", CORE_ROOT, "--kind", "node-major", "--repo", "template-be=../template-be"],
+        {
+          get,
+          env: {},
+          stdout: (s) => out.push(s),
+          stderr: (s) => err.push(s),
+          source: (name, root) =>
+            name === "template-be" ? repo(beFiles) : cloneSource(name, root),
+        },
+      );
+      return { code, result: JSON.parse(out.join("")), err: err.join("") };
+    };
+    const ok = await run(TEMPLATE_BE_FILES);
+    expect(ok.code).toBe(0);
+    expect(ok.result.mismatches).toEqual([]);
+    const bad = await run({ ...TEMPLATE_BE_FILES, "go.mod": "module x" });
+    expect(bad.code).toBe(1);
+    expect(bad.result.errors).toEqual([]);
+    expect(
+      bad.result.mismatches.map((m: { code: string; path: string }) => `${m.code} ${m.path}`),
+    ).toEqual(["file.unlisted go.mod"]);
+    expect(bad.err).toContain("表と実物の不一致 1 件");
+    expect(bad.err).toContain("不一致\tfile.unlisted\ttemplate-be:go.mod\t");
   });
 
   it("--check は core だけでも不一致 0 件", async () => {

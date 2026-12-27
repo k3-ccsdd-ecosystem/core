@@ -1,16 +1,17 @@
 // 外の版と脆弱性の見張り（F5-8。L442〜L445）: 読む場所の表（docs/reference/ecosystem/watch-upstream.yaml）のとおりに、
 // core と --repo で渡したリポジトリのクローンから外のものの版を読み、上流の最新の版と、GitHub Advisory Database の
-// 脆弱性の公表と比べて、結果の JSON を標準出力に書く。--check は上流へ取りに行かずに、表と渡したクローンを照らす。
+// 脆弱性の公表と比べ、表と渡したクローンを照らして、結果の JSON を標準出力に書く。
+// --check は上流へ取りに行かずに、表と渡したクローンを照らすだけを行う。
 // 実行: npm run watch-upstream -- [--root <core のパス>] [--repo <リポジトリ名>=<クローンのパス> ...] [--kind <種類> ...] [--check]
 // GitHub の REST API には、環境変数 GITHUB_TOKEN があれば付ける（ほかの入口には付けない）。
-// 終了コード: 0 = すべて取れた（--check は不一致 0 件）、1 = 取れなかったものがある（--check は不一致がある）、2 = 引数か表の誤り。
+// 終了コード: 0 = すべて取れて不一致が無い、1 = 取れなかったものか不一致がある、2 = 引数か表の誤り、クローンを読めない。
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { parse as parseYaml } from "yaml";
+import { isScalar, parseDocument, parse as parseYaml } from "yaml";
 import { listRepoFiles, parseRepoOptions, pathPattern } from "./check-spec-assets.ts";
 
 export const TABLE_FILE = "docs/reference/ecosystem/watch-upstream.yaml";
@@ -434,6 +435,15 @@ export interface Failure {
   locations: Location[];
 }
 
+/** 表と実物の不一致（照らし合わせの 1 件） */
+export interface Mismatch {
+  code: CheckCode;
+  repo: string;
+  path: string;
+  line?: number;
+  message: string;
+}
+
 export interface Result {
   schemaVersion: number;
   /** 読んだリポジトリと、そのコミット（git の HEAD） */
@@ -443,6 +453,8 @@ export interface Result {
   updates: Update[];
   advisories: Advisory[];
   errors: Failure[];
+  /** 表と、渡したクローンの不一致（--check と同じ照らし合わせ） */
+  mismatches: Mismatch[];
 }
 
 /** 読むリポジトリ: 追跡中のファイルと、ファイルの読み方 */
@@ -504,14 +516,19 @@ const lineOf = (lines: string[], re: RegExp, from = 0): number | undefined => {
 const stripV = (v: string) => v.replace(/^v/, "");
 const unquote = (v: string) => v.replace(/^(["'])(.*)\1$/, "$2");
 
-/** 上流の版が今の版より新しければ差。形に合わなければ取れなかったもの */
+/** 上流の版の書き方を、今の版の書き方（先頭の v の有無）にそろえる */
+export function alignV(current: string, latest: string): string {
+  return current.startsWith("v") ? `v${stripV(latest)}` : stripV(latest);
+}
+
+/** 上流の版が今の版より新しければ差。形に合わなければ取れなかったもの。URL は上流の版のまま組み立てる */
 function newer(current: string, latest: unknown, url: (latest: string) => string) {
   if (typeof latest !== "string" || !VERSION.test(latest)) {
     return { failure: "上流の版が形に合わない" };
   }
   const c = compareVersions(latest, current);
   if (c === null) return { failure: "今の版か上流の版が形に合わない" };
-  return c > 0 ? { update: { latest, url: url(latest) } } : {};
+  return c > 0 ? { update: { latest: alignV(current, latest), url: url(latest) } } : {};
 }
 
 function githubLatestRelease(repo: string, current: string) {
@@ -803,22 +820,20 @@ function toolCheck(tool: Tool, current: string) {
 }
 
 const readToolDefaults: Reader = (c, kind, repo, path, content) => {
-  let action: unknown;
-  try {
-    action = parseYaml(content);
-  } catch {
+  const doc = parseDocument(content);
+  if (doc.errors.length > 0) {
     c.fail(kind.id, path, "部品の action.yml を YAML として読めない", [{ repo, path }]);
     return;
   }
-  const inputs = isObject(action) && isObject(action.inputs) ? action.inputs : {};
   const lines = content.split(/\r?\n/);
   for (const tool of kind.tools) {
-    const input = inputs[tool.input];
-    if (!isObject(input) || input.default === undefined) continue;
+    // 既定は YAML の値にせず、書いてある文字のまま読む（引用符の無い 1.10 を 1.1 にしない。引用符は除かれる）
+    const node = doc.getIn(["inputs", tool.input, "default"], true);
+    if (node === undefined || node === null) continue;
     const start = lineOf(lines, new RegExp(`^\\s+${tool.input}:\\s*$`));
     const line = start === undefined ? undefined : lineOf(lines, /^\s+default:/, start);
     const at: Location = line === undefined ? { repo, path } : { repo, path, line };
-    const current = String(input.default);
+    const current = isScalar(node) && typeof node.source === "string" ? node.source : "";
     if (
       !VERSION.test(current) ||
       (tool.latest.type === "node-lts-major" && !/^[0-9]+$/.test(current))
@@ -908,8 +923,10 @@ const readTflintPlugin: Reader = (c, kind, repo, path, content) => {
     const at: Location = { repo, path, line: b.line };
     const current = hclString(b.body, "version");
     const source = hclString(b.body, "source");
-    const m = source ? /^github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)$/.exec(source) : null;
-    if (!m || !source || !current || !VERSION.test(current)) {
+    // source の無いブロック（tflint に同梱のプラグイン）は、版を TFLint の版で決めるので読まない
+    if (source === undefined) continue;
+    const m = /^github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)$/.exec(source);
+    if (!m || !current || !VERSION.test(current)) {
       c.fail(
         kind.id,
         b.label,
@@ -1008,15 +1025,24 @@ export function matchFiles(patterns: string[], files: string[]): string[] {
 
 // ---- 脆弱性の公表 ----
 
+/**
+ * 公表の名前を照らすときの形。Go と GitHub Actions は大文字と小文字を区別しない（GitHub は affects の名前を
+ * 区別せずに当て、応答に上流の表記の名前を返す）。npm は区別する
+ */
+export function advisoryNameKey(ecosystem: Ecosystem, name: string): string {
+  return ecosystem === "npm" ? name : name.toLowerCase();
+}
+
 /** 区分ごとの項目を、1 回の要求に同じ名前が 2 つ無く、数と URL の長さが上限の内になるように分ける */
 export function advisoryBatches(ecosystem: Ecosystem, items: AdvisoryItem[]): AdvisoryItem[][] {
   const base = `${GITHUB_API}advisories?ecosystem=${ecosystem}&per_page=100&affects=`.length;
   const batches: { items: AdvisoryItem[]; names: Set<string>; length: number }[] = [];
   for (const item of items) {
     const len = encodeURIComponent(`${item.name}@${item.version}`).length + 1;
+    const key = advisoryNameKey(ecosystem, item.name);
     let batch = batches.find(
       (b) =>
-        !b.names.has(item.name) &&
+        !b.names.has(key) &&
         b.items.length < ADVISORY_MAX_PACKAGES &&
         b.length + len <= ADVISORY_MAX_URL,
     );
@@ -1025,7 +1051,7 @@ export function advisoryBatches(ecosystem: Ecosystem, items: AdvisoryItem[]): Ad
       batches.push(batch);
     }
     batch.items.push(item);
-    batch.names.add(item.name);
+    batch.names.add(key);
     batch.length += len;
   }
   return batches.map((b) => b.items);
@@ -1038,7 +1064,7 @@ async function queryAdvisories(
   out: Map<string, Advisory>,
   failures: Failure[],
 ): Promise<void> {
-  const byName = new Map(batch.map((i) => [i.name, i]));
+  const byName = new Map(batch.map((i) => [advisoryNameKey(ecosystem, i.name), i]));
   const failAll = (reason: string) => {
     for (const i of batch)
       failures.push({
@@ -1070,7 +1096,10 @@ async function queryAdvisories(
       const vulns = Array.isArray(adv.vulnerabilities) ? adv.vulnerabilities : [];
       for (const v of vulns) {
         if (!isObject(v) || !isObject(v.package) || v.package.ecosystem !== ecosystem) continue;
-        const item = typeof v.package.name === "string" ? byName.get(v.package.name) : undefined;
+        const item =
+          typeof v.package.name === "string"
+            ? byName.get(advisoryNameKey(ecosystem, v.package.name))
+            : undefined;
         if (!item) continue;
         const range = v.vulnerable_version_range;
         if (typeof range === "string" && inRange(item.version, range) === false) continue;
@@ -1121,7 +1150,7 @@ export interface WatchOptions {
 const byLocation = (a: Location, b: Location) =>
   a.repo.localeCompare(b.repo) || a.path.localeCompare(b.path) || (a.line ?? 0) - (b.line ?? 0);
 
-/** 表のとおりに版を読み、上流と比べる */
+/** 表のとおりに版を読み、上流と比べ、表と渡したクローンを照らす */
 export async function watch(
   table: Table,
   repos: Map<string, RepoSource>,
@@ -1197,27 +1226,30 @@ export async function watch(
       (a, b) => a.id.localeCompare(b.id) || a.name.localeCompare(b.name),
     ),
     errors: failures.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name)),
+    // --kind で絞っても、表のすべての種類と、渡したクローンを照らす
+    mismatches: checkTable(table, repos),
   };
 }
 
-// ---- 表と実物の照らし合わせ（--check） ----
+// ---- 表と実物の照らし合わせ（--check と、上流へ取りに行く実行） ----
 
 export type CheckCode = "path.missing" | "file.unlisted" | "line.unlisted" | "tool.unlisted";
 
-export interface CheckProblem {
-  code: CheckCode;
-  /** <リポジトリ名>:<パス>[:<行>] */
-  target: string;
-  message: string;
+/** 版を書いた場所を「<リポジトリ名>:<パス>[:<行>]」で書く */
+export function locationLabel(l: { repo: string; path: string; line?: number }): string {
+  return `${l.repo}:${l.path}${l.line === undefined ? "" : `:${l.line}`}`;
 }
 
 /** 版を書いた場所の形のファイル（lock など）の名前 */
 export const LOCK_SHAPED =
   /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|skills-lock\.json|\.terraform\.lock\.hcl|\.tflint\.hcl|versions\.tf|go\.mod|go\.sum|Gemfile\.lock|Cargo\.lock|poetry\.lock|requirements[^/]*\.txt|\.nvmrc|\.node-version|\.tool-versions|dependabot\.ya?ml|[^/]+\.lock)$/;
 
-/** 表のファイルの場所が実物に無いこと、表に無い lock の形のファイル、表の対象の外の外の Actions と Node.js の版、表に無いツールの版の入力を出す */
-export function checkTable(table: Table, repos: Map<string, RepoSource>): CheckProblem[] {
-  const problems: CheckProblem[] = [];
+/**
+ * 表のファイルの場所が実物に無いこと、表に無い lock の形のファイル、表の対象のファイルの外にある、外の Action の
+ * uses の行と node-version の行、表に無いツールの版の入力を出す
+ */
+export function checkTable(table: Table, repos: Map<string, RepoSource>): Mismatch[] {
+  const problems: Mismatch[] = [];
   const kind = (id: KindId) => table.kinds.find((k) => k.id === id);
   for (const [repo, src] of repos) {
     const listed: RegExp[] = [];
@@ -1227,7 +1259,8 @@ export function checkTable(table: Table, repos: Map<string, RepoSource>): CheckP
         if (matchFiles([p], src.files).length === 0) {
           problems.push({
             code: "path.missing",
-            target: `${repo}:${p}`,
+            repo,
+            path: p,
             message: `${k.id} のパスに当たるファイルが無い`,
           });
         }
@@ -1238,7 +1271,8 @@ export function checkTable(table: Table, repos: Map<string, RepoSource>): CheckP
       if (matchFiles([e.path], src.files).length === 0) {
         problems.push({
           code: "path.missing",
-          target: `${repo}:${e.path}`,
+          repo,
+          path: e.path,
           message: "ignore のパスに当たるファイルが無い",
         });
       }
@@ -1251,7 +1285,8 @@ export function checkTable(table: Table, repos: Map<string, RepoSource>): CheckP
       ) {
         problems.push({
           code: "file.unlisted",
-          target: `${repo}:${f}`,
+          repo,
+          path: f,
           message: "版を書いた場所の形のファイルが、表のどの種類にも ignore にも無い",
         });
       }
@@ -1271,7 +1306,9 @@ export function checkTable(table: Table, repos: Map<string, RepoSource>): CheckP
         if (u && !usesFiles.has(f) && isExternalUses(unquote(u[1] as string))) {
           problems.push({
             code: "line.unlisted",
-            target: `${repo}:${f}:${i + 1}`,
+            repo,
+            path: f,
+            line: i + 1,
             message: "外の Action の uses が、actions-uses のパスの外にある",
           });
         }
@@ -1279,7 +1316,9 @@ export function checkTable(table: Table, repos: Map<string, RepoSource>): CheckP
         if (n && !nodeFiles.has(f) && !unquote(n[1] as string).startsWith("${{")) {
           problems.push({
             code: "line.unlisted",
-            target: `${repo}:${f}:${i + 1}`,
+            repo,
+            path: f,
+            line: i + 1,
             message: "node-version が、node-major のパスの外にある",
           });
         }
@@ -1299,7 +1338,8 @@ export function checkTable(table: Table, repos: Map<string, RepoSource>): CheckP
         if (input.endsWith("-version") && !known.has(input)) {
           problems.push({
             code: "tool.unlisted",
-            target: `${repo}:${f}`,
+            repo,
+            path: f,
             message: `部品の入力 ${input} が tool-defaults の tools に無い`,
           });
         }
@@ -1335,16 +1375,18 @@ export function cloneSource(repo: string, root: string): RepoSource {
 const USAGE = `使い方: watch-upstream [--root <core のパス>] [--repo <リポジトリ名>=<クローンのパス> ...] [--kind <種類> ...] [--check]
 
 読む場所の表（${TABLE_FILE}）のとおりに、core と --repo で渡したクローンの追跡中のファイルから外のものの版を読み、
-上流の最新の版と脆弱性の公表と比べて、結果の JSON を標準出力に書く（例: --repo template-fe=../template-fe）。
---kind で読む種類を絞る。--check は上流へ取りに行かずに、表と渡したクローンを照らす。
+上流の最新の版と脆弱性の公表と比べ、表と渡したクローンを照らして、結果の JSON を標準出力に書く（例: --repo template-fe=../template-fe）。
+--kind で読む種類を絞る（照らし合わせは絞らない）。--check は上流へ取りに行かずに、表と渡したクローンを照らすだけを行う。
 GitHub の REST API には、環境変数 GITHUB_TOKEN があれば付ける。
-終了コード: 0 = すべて取れた（--check は不一致 0 件）、1 = 取れなかったものがある（--check は不一致がある）、2 = 引数か表の誤り。`;
+終了コード: 0 = すべて取れて不一致が無い、1 = 取れなかったものか不一致がある、2 = 引数か表の誤り、クローンを読めない。`;
 
 export interface MainDeps {
   get?: HttpGet;
   env?: Record<string, string | undefined>;
   stdout?: (s: string) => void;
   stderr?: (s: string) => void;
+  /** クローンの読み方（試験で差し替える） */
+  source?: (repo: string, root: string) => RepoSource;
 }
 
 export async function main(argv: string[], deps: MainDeps = {}): Promise<number> {
@@ -1390,8 +1432,9 @@ export async function main(argv: string[], deps: MainDeps = {}): Promise<number>
     } catch (e) {
       throw new TableError((e as Error).message);
     }
-    repos.set(CORE_REPO, cloneSource(CORE_REPO, root));
-    for (const [repo, path] of options) repos.set(repo, cloneSource(repo, path));
+    const source = deps.source ?? cloneSource;
+    repos.set(CORE_REPO, source(CORE_REPO, root));
+    for (const [repo, path] of options) repos.set(repo, source(repo, path));
   } catch (e) {
     if (e instanceof TableError) {
       err(`${e.message}\n`);
@@ -1402,7 +1445,7 @@ export async function main(argv: string[], deps: MainDeps = {}): Promise<number>
 
   if (values.check) {
     const problems = checkTable(table, repos);
-    for (const p of problems) out(`${p.code}\t${p.target}\t${p.message}\n`);
+    for (const p of problems) out(`${p.code}\t${locationLabel(p)}\t${p.message}\n`);
     const named = new Set(table.kinds.flatMap((k) => [...k.files.keys()]));
     const skipped = [...named].filter((r) => !repos.has(r)).sort();
     err(
@@ -1423,12 +1466,21 @@ export async function main(argv: string[], deps: MainDeps = {}): Promise<number>
     return [...m].map(([k, n]) => `${k} ${n}`).join("、") || "なし";
   };
   err(
-    `新しい版 ${result.updates.length} 件（${count(result.updates)}）、脆弱性の公表 ${result.advisories.length} 件（${count(result.advisories)}）、取れなかったもの ${result.errors.length} 件（${count(result.errors)}）、要求 ${up.requested.length} 回\n`,
+    `新しい版 ${result.updates.length} 件（${count(result.updates)}）、脆弱性の公表 ${result.advisories.length} 件（${count(result.advisories)}）、取れなかったもの ${result.errors.length} 件（${count(result.errors)}）、表と実物の不一致 ${result.mismatches.length} 件、要求 ${up.requested.length} 回\n`,
   );
   if (result.skippedRepos.length > 0) {
     err(`読まなかったリポジトリ（--repo で渡していない）: ${result.skippedRepos.join("、")}\n`);
   }
-  return result.errors.length > 0 ? 1 : 0;
+  // workflow のログで読めるように、1 件を 1 行で出す
+  for (const e of result.errors) {
+    err(
+      `取れなかったもの\t${e.kind}\t${e.name}\t${e.reason}\t${e.locations.map(locationLabel).join(" ")}\n`,
+    );
+  }
+  for (const m of result.mismatches) {
+    err(`不一致\t${m.code}\t${locationLabel(m)}\t${m.message}\n`);
+  }
+  return result.errors.length > 0 || result.mismatches.length > 0 ? 1 : 0;
 }
 
 function isEntryPoint(): boolean {

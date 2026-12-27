@@ -15,7 +15,8 @@
 # ignore: 版を書いた場所の形のファイル（lock など）のうち、外のものの版ではないもの。--check で表に無いファイルとして出さない
 #
 # 新しく頼る外のものを入れて、その版を書いた場所がこの表に無ければ、同じ変更で足す。
-# 表と 7 つのリポジトリの照らし合わせ（上流へ取りに行かない）: npm run watch-upstream -- --check --repo <リポジトリ名>=<クローンのパス> ...
+# 表と 7 つのリポジトリの照らし合わせは、上流へ取りに行く実行も行う。照らし合わせだけ（上流へ取りに行かない）:
+#   npm run watch-upstream -- --check --repo <リポジトリ名>=<クローンのパス> ...
 
 schemaVersion: 1
 
@@ -70,7 +71,7 @@ kinds:
     title: 部品の既定のツールの版
     files:
       actions: ["*/action.yml"]
-    read: 部品の入力（inputs）のうち、tools にある入力の default を読む
+    read: 部品の入力（inputs）のうち、tools にある入力の default を、書いてある文字のまま読む（引用符の無い 1.10 を 1.1 にしない）
     compare: true
     latest: tools の入力ごとの入口。上流が新しければ差（Node.js は node-major と同じ比べ方）
     advisories: go
@@ -107,13 +108,15 @@ kinds:
     compare: true
     latest: Terraform のレジストリ（https://registry.terraform.io/v1/providers/<namespace>/<name> の version）。上流が新しければ差
     advisories: go
-    names: github.com/<namespace>/terraform-provider-<name>（レジストリの source から作る）
+    names: github.com/<namespace>/terraform-provider-<name>（lock の provider の名前 registry.terraform.io/<namespace>/<name> から作る）
 
   - id: tflint-plugin
     title: tflint の規則のプラグイン
     files:
       template-infra: [.tflint.hcl]
-    read: plugin "<名前>" のブロックの version と source（github.com/<owner>/<repo>）を読む
+    read: >-
+      plugin "<名前>" のブロックの version と source（github.com/<owner>/<repo>）を読む。
+      source の無いブロック（tflint に同梱のプラグイン）は読まない（版は TFLint の版で決まる）
     compare: true
     latest: GitHub の REST API（/repos/<owner>/<repo>/releases/latest の tag_name）。上流が新しければ差
     advisories: go
