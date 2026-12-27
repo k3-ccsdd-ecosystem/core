@@ -18,7 +18,7 @@ core の文書を、読み手と問いから選ぶための索引と、文書の
 | 製品の開発者、製品で動く AI | 12 段階で何を作り、どこで人が判定するか | 工程定義書: [stages/](./reference/process/stages/)（[段階に共通の進め方](./reference/process/common.md) と段階ごとの文書）、[gates.md](./reference/process/gates.md)、[ids.md](./reference/process/ids.md)、[plan-path-criteria.md](./reference/process/plan-path-criteria.md) |
 | 製品の開発者 | 段階の skill をどう起動し、結果をどう読むか | [run-stage リファレンス](./reference/tools/run-stage.md) |
 | 製品の開発者、所有者の操作を代わりに行うセッション | 所有者が事前に承認した操作を、どのセッションが代わりに行い、何を行わず、承認をどう残すか | [how-to/common.md](./how-to/common.md) の「人の判定の受け渡し」の「代行」 |
-| 製品の開発者 | エコシステムの新しい版に上げるか。上げるときに何を作り直し、所有者が何をするか | [変更履歴](./reference/ecosystem/changelog.md)（core の main で読む） |
+| 製品の開発者 | エコシステムの新しい版に上げるか。上げるときに何を作り直し、所有者が何をするか | [変更履歴](./reference/ecosystem/changelog.md)（core の main で読む）、上げる手順は [how-to/common.md](./how-to/common.md) の「core への追従」 |
 | 製品で動く AI、core の保守者 | gate-checker の使い方、結果の形式、完了条件の規則の書き方 | [gate-checker リファレンス](./reference/tools/gate-checker.md) |
 | core の保守者 | 改善提案をどこで受け、core をどう変更し、検査し、配り、輸入物を取り込み、CI の部品を更新し、設定し、版を公開し、改善提案と変更要求の Issue をいつ閉じるか | [core の保守](./how-to/maintain.md) |
 | core の保守者 | 公開した版の変更履歴の 1 件に、どの欄に何を書くか | [変更履歴](./reference/ecosystem/changelog.md) の「1 件の欄」「1 件の形」 |
