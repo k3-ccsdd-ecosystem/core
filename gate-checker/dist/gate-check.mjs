@@ -8547,20 +8547,51 @@ var ConfigError = class extends Error {
 };
 
 // gate-checker/src/pr-body.ts
-function parseIssueJson(text, file) {
-  let data;
+function parseJson(text, option, file) {
   try {
-    data = JSON.parse(text);
+    return JSON.parse(text);
   } catch (e) {
-    throw new ConfigError(`--issue のファイルを JSON として読めません: ${file}: ${String(e)}`);
+    throw new ConfigError(`${option} のファイルを JSON として読めません: ${file}: ${String(e)}`);
   }
-  const d = data;
+}
+function parseIssueJson(text, file) {
+  const d = parseJson(text, "--issue", file);
   if (!d || !Number.isInteger(d.number) || typeof d.body !== "string") {
     throw new ConfigError(
       `--issue のファイルに number（整数）と body（文字列）が必要です（gh issue view <番号> --json number,title,body の出力）: ${file}`
     );
   }
-  return { number: d.number, title: d.title, body: d.body };
+  const issue = { number: d.number, title: d.title, body: d.body };
+  if (d.comments === void 0) return issue;
+  if (!Array.isArray(d.comments)) {
+    throw new ConfigError(
+      `--issue のファイルの comments が配列ではありません（gh issue view <番号> --json number,title,body,comments の出力）: ${file}`
+    );
+  }
+  issue.comments = d.comments.flatMap((c) => {
+    const x = c;
+    if (!x || typeof x.body !== "string") return [];
+    return [
+      {
+        body: x.body,
+        authorAssociation: typeof x.authorAssociation === "string" ? x.authorAssociation : void 0
+      }
+    ];
+  });
+  return issue;
+}
+function parseRequestIssuesJson(text, file) {
+  const d = parseJson(text, "--request-issues", file);
+  const valid = (x) => {
+    const r = x;
+    return !!r && Number.isInteger(r.number) && typeof r.title === "string" && typeof r.state === "string" && typeof r.url === "string";
+  };
+  if (!Array.isArray(d) || !d.every(valid)) {
+    throw new ConfigError(
+      `--request-issues のファイルは、要素が number（整数）、title、state、url（文字列）を持つ配列にしてください（gh issue view <番号> --json number,title,state,url の出力の配列）: ${file}`
+    );
+  }
+  return d.map((r) => ({ number: r.number, title: r.title, state: r.state, url: r.url }));
 }
 function bodyLines(text) {
   const doc = parseMarkdown(text);
@@ -8580,7 +8611,75 @@ function refsOf(text) {
   }
   return { pieces, lines };
 }
-function checkPrBody(body, issue, ids, isResolved, loadProblems, file) {
+var TRUSTED_AUTHORS = /* @__PURE__ */ new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+var INTAKE_COMMENT = /^\s*\S*依頼の取り込み\s*[:：]\s*(#\d+.*)$/;
+var NEXT_NUMBER = /^[\s,、，]*#(\d+)/;
+var INTAKE_LINE = /^\s*依頼の取り込み\s*[:：]\s*(\S+)\s+(\S+)/;
+function intakeNumbers(comments) {
+  const found = /* @__PURE__ */ new Set();
+  for (const c of comments) {
+    if (!TRUSTED_AUTHORS.has(c.authorAssociation ?? "")) continue;
+    for (const l of bodyLines(c.body)) {
+      const m = INTAKE_COMMENT.exec(l.text);
+      if (!m) continue;
+      let rest = m[1] ?? "";
+      let n = NEXT_NUMBER.exec(rest);
+      while (n) {
+        found.add(Number(n[1]));
+        rest = rest.slice(n[0].length);
+        n = NEXT_NUMBER.exec(rest);
+      }
+    }
+  }
+  return [...found];
+}
+function titleId(title, ids) {
+  const m = /^\s*([^\s:：]+)\s*[:：]/.exec(title);
+  return m?.[1] !== void 0 && ids.classify(m[1]) !== null ? m[1] : null;
+}
+var sameUrl = (a, b) => a.replace(/\/+$/, "") === b.replace(/\/+$/, "");
+function intakeFindings(body, comments, requests, ids, err) {
+  const findings = [];
+  const lines = bodyLines(body).flatMap((l) => {
+    const m = INTAKE_LINE.exec(l.text);
+    return m ? [{ id: m[1] ?? "", url: m[2] ?? "", line: l.line }] : [];
+  });
+  for (const n of intakeNumbers(comments)) {
+    const r = requests.find((x) => x.number === n);
+    if (r === void 0) {
+      findings.push(
+        err(
+          "pr.intake.unknown",
+          `取り込みの行が指す依頼の Issue #${n} の番号、題、状態、URL が渡されていません（--request-issues）`
+        )
+      );
+      continue;
+    }
+    if (r.state.toUpperCase() !== "OPEN") continue;
+    const id = titleId(r.title, ids);
+    const matched = lines.filter((l) => sameUrl(l.url, r.url));
+    if (matched.length === 0) {
+      findings.push(
+        err(
+          "pr.intake.missing",
+          `取り込む依頼の Issue #${r.number} の「依頼の取り込み: ${id ?? "<題の ID>"} ${r.url}」の行がありません`
+        )
+      );
+    } else if (id === null || !matched.some((l) => l.id === id)) {
+      for (const l of matched) {
+        findings.push(
+          err(
+            "pr.intake.id",
+            id === null ? `依頼の Issue #${r.number} の題が「<ID>:」で始まらないため、依頼の取り込みの行の ${l.id} と照らせません` : `依頼の取り込みの ${l.id} が、依頼の Issue #${r.number} の題の ID ${id} と違います`,
+            l.line
+          )
+        );
+      }
+    }
+  }
+  return findings;
+}
+function checkPrBody(body, issue, ids, isResolved, loadProblems, file, requests = []) {
   const check2 = (id, title, findings) => finalize({ id, title, target: file, status: "pass", findings });
   const err = (code, message, line) => ({
     code,
@@ -8644,12 +8743,22 @@ function checkPrBody(body, issue, ids, isResolved, loadProblems, file) {
       );
     }
   }
-  return [
+  const checks = [
     check2("pr:refs", "PR 本文の Refs:", refsFindings),
     check2("pr:resolve", "Refs: の ID の解決", resolveFindings),
     check2("pr:inherit", "Issue の Refs: の継承", inherit),
     check2("pr:closes", "Closes #<番号>", closes)
   ];
+  if (issue.comments !== void 0) {
+    checks.push(
+      check2(
+        "pr:intake",
+        "依頼の取り込みの行",
+        intakeFindings(body, issue.comments, requests, ids, err)
+      )
+    );
+  }
+  return checks;
 }
 
 // gate-checker/src/pr-check.ts
@@ -20651,7 +20760,8 @@ function runPrBody(options) {
     p.classifier,
     isResolved,
     loadProblems,
-    options.bodyFile
+    options.bodyFile,
+    options.requestIssues
   );
   const passed = checks.every((c) => c.status !== "fail");
   return {
@@ -20937,7 +21047,8 @@ removed: origin/main にあり HEAD に無い）。取得はしない。出せ�
   --json                   標準出力に結果 JSON を出す
   --export-inputs <dir>    入力記録の固定先を <dir>/<段階番号 2 桁>/<リポジトリ名>/<パス> に取り出す（検査はしない。取り出せなければ 1）
   --pr-body <file>         実装の PR の本文を検査する（--issue と併せて使う。成果物は検査しない）
-  --issue <file>           Issue（gh issue view <番号> --json number,title,body の出力）
+  --issue <file>           Issue（gh issue view <番号> --json number,title,body の出力。comments も足すと依頼の取り込みの行を検査する）
+  --request-issues <file>  --pr-body で、Issue のコメントの取り込みの行が指す依頼の Issue（gh issue view <番号> --json number,title,state,url の出力の配列）
   --defs-root <path>       --pr-body の ID の解決に、このディレクトリの成果物の定義も使う（例: 作業ブランチの取り出し先）
   --defs-ref <ref>         --pr-body の ID の解決に、--root のリポジトリの git の ref の成果物の定義も使う（例: origin/stage-<n>）
   --pr-check               PR ごとの成果物と判定記録の検査（下の 4 つと併せて使う）
@@ -20986,7 +21097,7 @@ ${USAGE}`);
 ${USAGE}`);
     return 2;
   }
-  for (const key of ["defs-root", "defs-ref"]) {
+  for (const key of ["defs-root", "defs-ref", "request-issues"]) {
     if (values[key] !== void 0 && values["pr-body"] === void 0) {
       io.err(`--${key} は --pr-body と使います
 
@@ -21035,6 +21146,7 @@ ${USAGE}`);
     if (prMode) {
       const bodyFile = values["pr-body"] ?? "";
       const issueFile = values.issue ?? "";
+      const requestsFile = values["request-issues"];
       const defsRoot = values["defs-root"];
       if (defsRoot !== void 0 && !isDir(defsRoot)) {
         throw new ConfigError(`--defs-root のディレクトリがありません: ${defsRoot}`);
@@ -21047,7 +21159,8 @@ ${USAGE}`);
         defsRef: values["defs-ref"],
         body: readArgFile(bodyFile, "--pr-body"),
         bodyFile,
-        issue: parseIssueJson(readArgFile(issueFile, "--issue"), issueFile)
+        issue: parseIssueJson(readArgFile(issueFile, "--issue"), issueFile),
+        requestIssues: requestsFile === void 0 ? void 0 : parseRequestIssuesJson(readArgFile(requestsFile, "--request-issues"), requestsFile)
       });
       io.out(values.json ? JSON.stringify(result2, null, 2) : formatText(result2));
       return result2.passed ? 0 : 1;
@@ -21088,6 +21201,7 @@ ${USAGE}`
     "export-inputs",
     "pr-body",
     "issue",
+    "request-issues",
     "defs-root",
     "defs-ref"
   ];
@@ -21161,6 +21275,7 @@ function parse2(argv) {
       "export-inputs": { type: "string" },
       "pr-body": { type: "string" },
       issue: { type: "string" },
+      "request-issues": { type: "string" },
       "defs-root": { type: "string" },
       "defs-ref": { type: "string" },
       "pr-check": { type: "boolean" },

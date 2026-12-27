@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // gate-check --stage <n> --root <repo-path> [--rules-dir <dir>] [--record | --subitem <ID>] [--no-write] [--json]
 // gate-check --stage <n> --root <repo-path> --export-inputs <dir>
-// gate-check --stage <n> --root <repo-path> --pr-body <file> --issue <file> [--defs-root <path> | --defs-ref <ref>] [--json]
+// gate-check --stage <n> --root <repo-path> --pr-body <file> --issue <file> [--request-issues <file>] [--defs-root <path> | --defs-ref <ref>] [--json]
 // gate-check --pr-check --base <rev> [--branch <name>] [--main] [--github] --root <repo-path> [--json]
 // gate-check --stage <n> --root <repo-path> --record-state
 
@@ -9,7 +9,7 @@ import { appendFileSync, existsSync, readFileSync, realpathSync, statSync } from
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { parseIssueJson } from "./pr-body.js";
+import { parseIssueJson, parseRequestIssuesJson } from "./pr-body.js";
 import { formatPrCheck, runPrCheck, summaryMarkdown } from "./pr-check.js";
 import { recordState } from "./record-state.js";
 import { formatText } from "./report.js";
@@ -44,7 +44,8 @@ removed: origin/main にあり HEAD に無い）。取得はしない。出せ�
   --json                   標準出力に結果 JSON を出す
   --export-inputs <dir>    入力記録の固定先を <dir>/<段階番号 2 桁>/<リポジトリ名>/<パス> に取り出す（検査はしない。取り出せなければ 1）
   --pr-body <file>         実装の PR の本文を検査する（--issue と併せて使う。成果物は検査しない）
-  --issue <file>           Issue（gh issue view <番号> --json number,title,body の出力）
+  --issue <file>           Issue（gh issue view <番号> --json number,title,body の出力。comments も足すと依頼の取り込みの行を検査する）
+  --request-issues <file>  --pr-body で、Issue のコメントの取り込みの行が指す依頼の Issue（gh issue view <番号> --json number,title,state,url の出力の配列）
   --defs-root <path>       --pr-body の ID の解決に、このディレクトリの成果物の定義も使う（例: 作業ブランチの取り出し先）
   --defs-ref <ref>         --pr-body の ID の解決に、--root のリポジトリの git の ref の成果物の定義も使う（例: origin/stage-<n>）
   --pr-check               PR ごとの成果物と判定記録の検査（下の 4 つと併せて使う）
@@ -99,7 +100,7 @@ export function main(argv: string[], io: Io = { out: console.log, err: console.e
     io.err(`--stage に 1〜12 の整数を指定してください\n\n${USAGE}`);
     return 2;
   }
-  for (const key of ["defs-root", "defs-ref"] as const) {
+  for (const key of ["defs-root", "defs-ref", "request-issues"] as const) {
     if (values[key] !== undefined && values["pr-body"] === undefined) {
       io.err(`--${key} は --pr-body と使います\n\n${USAGE}`);
       return 2;
@@ -140,6 +141,7 @@ export function main(argv: string[], io: Io = { out: console.log, err: console.e
     if (prMode) {
       const bodyFile = values["pr-body"] ?? "";
       const issueFile = values.issue ?? "";
+      const requestsFile = values["request-issues"];
       const defsRoot = values["defs-root"];
       if (defsRoot !== undefined && !isDir(defsRoot)) {
         throw new ConfigError(`--defs-root のディレクトリがありません: ${defsRoot}`);
@@ -153,6 +155,10 @@ export function main(argv: string[], io: Io = { out: console.log, err: console.e
         body: readArgFile(bodyFile, "--pr-body"),
         bodyFile,
         issue: parseIssueJson(readArgFile(issueFile, "--issue"), issueFile),
+        requestIssues:
+          requestsFile === undefined
+            ? undefined
+            : parseRequestIssuesJson(readArgFile(requestsFile, "--request-issues"), requestsFile),
       });
       io.out(values.json ? JSON.stringify(result, null, 2) : formatText(result));
       return result.passed ? 0 : 1;
@@ -195,6 +201,7 @@ function mainPrCheck(values: Values, io: Io): number {
     "export-inputs",
     "pr-body",
     "issue",
+    "request-issues",
     "defs-root",
     "defs-ref",
   ];
@@ -267,6 +274,7 @@ function parse(argv: string[]) {
       "export-inputs": { type: "string" },
       "pr-body": { type: "string" },
       issue: { type: "string" },
+      "request-issues": { type: "string" },
       "defs-root": { type: "string" },
       "defs-ref": { type: "string" },
       "pr-check": { type: "boolean" },

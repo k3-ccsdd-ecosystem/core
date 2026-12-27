@@ -31,7 +31,7 @@ import {
   unquoteCell,
 } from "./markdown.js";
 import { checkOpenApi } from "./openapi.js";
-import { checkPrBody, type IssueJson } from "./pr-body.js";
+import { checkPrBody, type IssueJson, type RequestIssueJson } from "./pr-body.js";
 import { checkRelease, checkWorkflow } from "./release.js";
 import { type FeatureState, type IdScan, Resolver, scanIds } from "./scan.js";
 import { evaluateScopes, type ScopeValue } from "./scopes.js";
@@ -1317,6 +1317,8 @@ export interface PrBodyOptions {
   /** PR の本文のファイル（指摘に書く名前） */
   bodyFile: string;
   issue: IssueJson;
+  /** Issue のコメントの取り込みの行が指す依頼の Issue（L434。無ければ空として扱う） */
+  requestIssues?: RequestIssueJson[];
   /** ID の定義も読むディレクトリ（例: 作業ブランチ stage-<n> の取り出し先） */
   defsRoot?: string;
   /** ID の定義も読む、root のリポジトリの git の ref（例: origin/stage-<n>。defsRoot と排他。L399） */
@@ -1400,6 +1402,7 @@ export function runPrBody(options: PrBodyOptions): GateResult {
     isResolved,
     loadProblems,
     options.bodyFile,
+    options.requestIssues,
   );
   const passed = checks.every((c) => c.status !== "fail");
   return {
