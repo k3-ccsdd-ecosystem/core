@@ -440,6 +440,14 @@ functions:
       - claude/rules/security.md # 完了条件・テンプレート・CI は Issue、.claude/ の設定は報告（L143）
       - claude/rules/commands.md # 依存の導入とビルド・試験の設定の変更はしない。依存の不足は報告（L143）
       - claude/rules/git-issue-pr.md # Issue の範囲の外（依存とビルド・試験の設定、CI）は変えずに報告（L143）
+  F4-5:
+    core:
+      - claude/rules/delegation.md # 「人と AI の分担」の所有者の操作の代行（代わりに行える操作と行わない操作、代行するセッション、承認の残し方。製品の settings で動くセッションは代行しない。L429〜L431）
+      - docs/how-to/common.md # 「人の判定の受け渡し」の「代行」と、「core への追従」の 1〜5 の代行（L429〜L431）
+      - claude/settings.json # gh pr merge の deny（製品の settings で動くセッションのマージの禁止。代行のために外さない。L430）
+      - claude/settings.fe.json # gh pr merge の deny
+      - claude/settings.be.json # gh pr merge の deny
+      - claude/settings.infra.json # gh pr merge の deny
 
   # F5 配布と更新
   F5-1:
