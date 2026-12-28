@@ -1181,11 +1181,11 @@ L490〜L496 の実装で変える・足すファイル（#243）:
   - テンプレート: `templates/app/12-release/plan.md`（新規。L492）、`templates/app/12-release/release-record.md`（新規。L494）
   - skill: `claude/skills/ccsdd-release/SKILL.md`（L491、L492）、`claude/skills/ccsdd-gate/SKILL.md`（L493）、`claude/skills/ccsdd-pipeline/SKILL.md`（L491、L494）
   - rule: `claude/rules/git-issue-pr.md`（「段階 3〜12 の作業ブランチ」の 4 の段階 12。L491）、`claude/rules/commands.md`（段階 12 の表。L494）
-  - subagent: `claude/agents/infra-developer.md`、`claude/agents/reviewer.md`（アプリのリポジトリで誤りになる文。L493、L494）
+  - subagent: `claude/agents/infra-designer.md`（アプリのリポジトリの段階 12 の計画。L492）、`claude/agents/infra-developer.md`、`claude/agents/reviewer.md`（アプリのリポジトリで誤りになる文。L493、L494）
   - how-to: `docs/how-to/stages/stage-12.md`（L490〜L494、L496）、`docs/how-to/stages/stage-07.md`（「うまくいかないとき」の 7-3。L496）、`docs/how-to/common.md`（「前段階の成果物の変更」と「製品の変更」。L496）、`docs/how-to/maintain.md`（gates.md の節の名前）
   - リファレンス: `docs/reference/tools/gate-checker.md`（「規則の書き方」の app 用の規則。L495）、`docs/reference/ecosystem/sync-core.md`（「配布物」の `templates/app/`。L492）、`docs/reference/ecosystem/glossary.md`（「リリース」「リリース計画」「リリース記録」。L490）
   - 機能一覧の行と対応表: `docs/reference/ecosystem/functions.md`（F9-13 の行と節、F9-12、F3-1、F3-7、F5-1）、`docs/reference/ecosystem/assets.yaml`（F9-13、`gate-checker/rules-app/` のコメント）
-  - 試験: `gate-checker/test/rules-app.test.ts`（段階 12 の差し替えるキーと、アプリの形の段階 12 の見本。L495）、`scripts/test/sync-core.test.ts`（種類 app の配布物に `templates/app/`。L492、L494）
+  - 試験: `gate-checker/test/rules-app.test.ts`（段階 12 の差し替えるキーと、アプリの形の段階 12 の見本。L495）、`scripts/test/sync-core.test.ts`（種類 app の配布物に `templates/app/`。L492、L494）、`scripts/test/settings.test.ts`（アプリのリポジトリの段階 12 で skill が実行するコマンドが app の settings の allow にあり、アプリのビルドと起動のコマンドが allow に無いこと。L494）
   - 変えないもの: gate-checker のコードと `dist/`、全種類の規則（`gate-checker/rules/`）、配布スクリプト、起動スクリプト、配る settings、代行の範囲の決まり、rule `commands.md` の settings の注記と雛形の数の文、core の CI
 - 雛形と actions: 変えない（アプリ用の雛形は、種類 app で配り直すときに受け取る）
 
