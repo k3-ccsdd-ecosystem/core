@@ -369,6 +369,9 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["be", "gh issue view 27 --json number,title,state,url"],
     ["fe", "gh issue view 4 --json number,title,body,comments"],
     ["fe", "gh issue view 27 --json number,title,state,url"],
+    // 実装ループが取り込む依頼の Issue の所有者の決定のコメントを読む（足す allow は無い。L451）
+    ["be", "gh issue view 27 --json comments"],
+    ["fe", "gh issue view 27 --json comments"],
     [
       "be",
       "node .ccsdd/gate-checker/dist/gate-check.mjs --stage 5 --root . --pr-body .ccsdd/runs/pr-body-issue-4.md --issue .ccsdd/runs/issue-pr-body-4.json --request-issues .ccsdd/runs/request-issues-4.json --defs-ref origin/stage-5",
@@ -632,6 +635,23 @@ describe("雛形の種類ごとの settings（L95）", () => {
     "%s: 依存の導入（npm ci、npm install）を許可しない",
     (type) => {
       for (const cmd of ["npm ci", "npm install", "npm install left-pad", "npm i left-pad"]) {
+        expect(allowedIn(SETTINGS[type], cmd)).toBe(false);
+      }
+    },
+  );
+
+  it.each(["spec", "fe", "be", "infra"] as const)(
+    "%s: ファイルを消す・移すコマンドを許可しない（skill は報告して止まり、所有者が消すか移す。L452）",
+    (type) => {
+      for (const cmd of [
+        "git rm e2e/steps/world.ts",
+        "git rm -r e2e/steps",
+        "git rm --cached src/a.ts",
+        "git mv e2e/steps/world.ts e2e/steps/shared/world.ts",
+        "rm e2e/steps/world.ts",
+        "rm -rf e2e",
+        "mv e2e/steps/world.ts e2e/steps/shared/world.ts",
+      ]) {
         expect(allowedIn(SETTINGS[type], cmd)).toBe(false);
       }
     },

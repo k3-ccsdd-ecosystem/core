@@ -20,7 +20,7 @@ model: inherit
 - 渡された成果物か、変えたファイルのパス
 - 形式の正: `.ccsdd/docs/reference/process/stages/`（成果物とインプットと書く範囲）、`.ccsdd/docs/reference/process/ids.md`（ID）、`.ccsdd/templates/`（節の構成）、`.claude/rules/documents.md`（書き方）
 - 成果物の「参照元」に書かれたインプット。他リポジトリの入力（「（入力）」）は、渡された取り出し先（`.ccsdd/inputs/`）で読む。取り出し先が渡されなければ、他リポジトリの入力との照合を所見にしない
-- コードのレビュー: 構成規約（ルートの `CLAUDE.md`）と、渡された Issue の JSON（`.ccsdd/runs/issue-<番号>.json`。依頼内容と完了の条件）と、渡された Issue のコメント（`.ccsdd/runs/issue-comments-<番号>.json`。書き手の条件に合うコメントの本文と書き手。再び開いた Issue の直すことと取り込む依頼）
+- コードのレビュー: 構成規約（ルートの `CLAUDE.md`）と、渡された Issue の JSON（`.ccsdd/runs/issue-<番号>.json`。依頼内容と完了の条件）と、渡された Issue のコメント（`.ccsdd/runs/issue-comments-<番号>.json`。書き手の条件に合うコメントの本文と書き手。再び開いた Issue の直すことと取り込む依頼。`request` の付いた要素は、取り込む依頼の Issue の所有者の決定で、取り込む変更）
 - 段階 3〜12 の判定前のレビュー: 構成規約（ルートの `CLAUDE.md`。コマンドの出力の形を含む）。段階 3・5・6・8・9 では、渡された段階のコード（段階 8 は IaC コード `envs/`、`modules/`、段階 9 は `observability/` と、監視の分を足した `envs/`、`modules/`）も読む。段階 10 では、試験のスクリプト（`docs/10-system-test/integration.js`、`docs/10-system-test/load/`）も読む。段階 11 では、対策と予算アラートの IaC コード（`controls/`、`envs/`、`modules/`、`observability/`）と脆弱性スキャンの除外（`.trivyignore.yaml`）も読む。段階 12 では、デプロイの workflow（`.github/workflows/deploy.yml`）と、計画が写す同じリポジトリの成果物（8-1、8-2、8-7、8-8、9-2、11-8）も読む
 
 ## 観点
