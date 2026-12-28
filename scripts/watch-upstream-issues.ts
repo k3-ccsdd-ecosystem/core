@@ -1,5 +1,5 @@
-// 外の版と脆弱性の見張り（F5-8。L446）の、検知の Issue を作るスクリプト: 見張りのスクリプト（watch-upstream.ts）の
-// 結果の JSON だけを読み、形を確かめてから、脆弱性の公表ごとの Issue と、まとめの Issue（新しい版の差と、見張れなかったものの件数）を
+// 外の版と脆弱性の見張り（F5-8。L446、L484）の、検知の Issue を作るスクリプト: 見張りのスクリプト（watch-upstream.ts）の
+// 結果の JSON だけを読み、形を確かめてから、脆弱性の公表・名前・版ごとの Issue と、まとめの Issue（新しい版の差と、見張れなかったものの件数）を
 // ラベル「検知」で作り、前の実行のまとめを閉じる。上流へは取りに行かない。Node.js の標準の機能だけで動く（npm の依存を読み込まない）。
 // 実行: node scripts/watch-upstream-issues.ts --result <結果の JSON> --repo <owner>/<repo> --run-url <workflow の実行の URL> --date <YYYY-MM-DD> [--dry-run]
 // GitHub の REST API のトークンは、環境変数 GITHUB_TOKEN で渡す（--dry-run では無くてよい）。
@@ -16,7 +16,7 @@ import type { Advisory, Failure, Location, Mismatch, Result, Update } from "./wa
 export const LABEL = "検知";
 /** まとめの Issue の題の始まり。後に実行の日付（UTC）を続ける */
 export const SUMMARY_TITLE = "外の版の見張りのまとめ";
-/** 脆弱性の Issue の題の始まり。後に公表の ID を続ける */
+/** 脆弱性の Issue の題の始まり。後に公表の ID と <名前>@<版> を続ける（L484） */
 export const ADVISORY_TITLE = "脆弱性の公表";
 /** GitHub の Issue の本文の長さの上限（文字数）。超える本文は途中で切らずに、作らない */
 export const BODY_MAX_CHARS = 65536;
@@ -34,7 +34,6 @@ const SHA = /^[0-9a-f]{40}$/;
 const KIND = /^[a-z0-9][a-z0-9-]*$/;
 const ECOSYSTEMS = ["npm", "actions", "go"];
 const GHSA_ID = /^GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}$/;
-const GHSA_IN_TEXT = /(?<![A-Za-z0-9-])GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}(?![A-Za-z0-9-])/g;
 const MISMATCH_CODES = ["path.missing", "file.unlisted", "line.unlisted", "tool.unlisted"];
 // biome-ignore lint/suspicious/noControlCharactersInRegex: 制御文字を含む値を拒むため
 const TEXT = /^[^\u0000-\u001f\u007f`|<>\\]{1,300}$/;
@@ -242,7 +241,7 @@ export function summaryBody(result: Result, run: RunInfo): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** 1 つの公表の本文。同じ公表の、名前と版の組を 1 行ずつ並べる */
+/** 1 つの公表・名前・版の本文。その名前と版が当たった種類ごとに 1 行ずつ並べる */
 export function advisoryBody(id: string, items: Advisory[], run: RunInfo): string {
   const lines = [
     `- workflow の実行: ${run.runUrl}`,
@@ -269,17 +268,16 @@ export interface Issue {
   state: "open" | "closed";
 }
 
-/** 題に、その公表の ID が（ID の全体で）あるか */
-export function titleHasAdvisory(title: string, id: string): boolean {
-  return [...title.matchAll(GHSA_IN_TEXT)].some((m) => m[0] === id);
-}
-
 export const isSummaryTitle = (title: string) => title.startsWith(SUMMARY_TITLE);
 
+/** 脆弱性の Issue の題。重ねない決まりは、この題の全体で比べる（L484） */
+export const advisoryTitle = (a: Pick<Advisory, "id" | "name" | "version">) =>
+  `${ADVISORY_TITLE} ${a.id} ${a.name}@${a.version}`;
+
 export interface Plan {
-  /** 作る脆弱性の Issue（公表の ID の順） */
+  /** 作る脆弱性の Issue（公表の ID、名前、版の順） */
   advisories: { id: string; title: string; body: string }[];
-  /** 既に Issue があるので作らない公表の ID */
+  /** 既に Issue があるので作らない脆弱性の Issue の題 */
   existing: string[];
   /** 作るまとめの Issue（差も見張れなかったものも 0 件なら null） */
   summary: { title: string; body: string } | null;
@@ -288,26 +286,30 @@ export interface Plan {
 }
 
 export function plan(result: Result, issues: Issue[], run: RunInfo): Plan {
-  const byId = new Map<string, Advisory[]>();
-  for (const a of result.advisories) {
-    const list = byId.get(a.id) ?? [];
-    list.push(a);
-    byId.set(a.id, list);
+  // 公表の ID・名前・版の組ごとにまとめる（公表の ID、名前、版の順）。同じ組の、種類の違う要素は、1 件の本文の行になる
+  const sorted = [...result.advisories].sort(
+    (a, b) =>
+      a.id.localeCompare(b.id) ||
+      a.name.localeCompare(b.name) ||
+      a.version.localeCompare(b.version) ||
+      a.kind.localeCompare(b.kind),
+  );
+  const groups = new Map<string, { id: string; items: Advisory[] }>();
+  for (const a of sorted) {
+    const title = advisoryTitle(a);
+    const group = groups.get(title) ?? { id: a.id, items: [] };
+    group.items.push(a);
+    groups.set(title, group);
   }
+  const titles = new Set(issues.map((i) => i.title));
   const advisories: Plan["advisories"] = [];
   const existing: string[] = [];
-  for (const id of [...byId.keys()].sort()) {
-    if (issues.some((i) => titleHasAdvisory(i.title, id))) {
-      existing.push(id);
+  for (const [title, { id, items }] of groups) {
+    if (titles.has(title)) {
+      existing.push(title);
       continue;
     }
-    const items = (byId.get(id) ?? []).sort(
-      (a, b) =>
-        a.kind.localeCompare(b.kind) ||
-        a.name.localeCompare(b.name) ||
-        a.version.localeCompare(b.version),
-    );
-    advisories.push({ id, title: `${ADVISORY_TITLE} ${id}`, body: advisoryBody(id, items, run) });
+    advisories.push({ id, title, body: advisoryBody(id, items, run) });
   }
   const summary =
     result.updates.length > 0 || unwatched(result).total > 0
@@ -498,7 +500,7 @@ export async function apply(p: Plan, gh: GitHub): Promise<Outcome> {
 
 const USAGE = `使い方: watch-upstream-issues --result <結果の JSON> --repo <owner>/<repo> --run-url <workflow の実行の URL> --date <YYYY-MM-DD> [--dry-run]
 
-見張りのスクリプトの結果の JSON の形を確かめ、ラベル ${LABEL} の Issue の一覧を読んで、脆弱性の公表ごとの Issue と、まとめの Issue を作り、
+見張りのスクリプトの結果の JSON の形を確かめ、ラベル ${LABEL} の Issue の一覧を読んで、脆弱性の公表・名前・版ごとの Issue と、まとめの Issue を作り、
 前の実行のまとめを閉じる。--dry-run は書き込まずに、作る Issue の題と本文と、閉じる Issue の番号を標準出力に書く（Issue の一覧は読む）。
 トークンは環境変数 GITHUB_TOKEN（--dry-run では無くてよい）。
 終了コード: 0 = 書き込みがすべて成功し、見張れなかったものが無い、1 = GitHub の API の失敗、本文が長さの上限を超える、
@@ -633,7 +635,7 @@ export async function main(argv: string[], deps: MainDeps = {}): Promise<number>
     }
     for (const i of p.openSummaries) out(`=== 閉じる Issue: #${i.number}（${i.title}）\n`);
     err(
-      `書き込まない指定: 作る脆弱性の Issue ${p.advisories.length} 件、既に Issue がある公表 ${p.existing.length} 件、作るまとめ ${p.summary ? 1 : 0} 件、閉じるまとめ ${p.openSummaries.length} 件\n`,
+      `書き込まない指定: 作る脆弱性の Issue ${p.advisories.length} 件、既に Issue がある公表・名前・版 ${p.existing.length} 件、作るまとめ ${p.summary ? 1 : 0} 件、閉じるまとめ ${p.openSummaries.length} 件\n`,
     );
     for (const t of tooLong) err(`本文が上限 ${BODY_MAX_CHARS} 文字を超える: ${t}\n`);
     reportUnwatched();
@@ -642,7 +644,7 @@ export async function main(argv: string[], deps: MainDeps = {}): Promise<number>
 
   const o = await apply(p, gh);
   err(
-    `作った Issue ${o.created.length} 件（${o.created.map((n) => `#${n}`).join(" ") || "なし"}）、閉じた Issue ${o.closed.length} 件（${o.closed.map((n) => `#${n}`).join(" ") || "なし"}）、既に Issue がある公表 ${p.existing.length} 件、失敗 ${o.failures.length} 件\n`,
+    `作った Issue ${o.created.length} 件（${o.created.map((n) => `#${n}`).join(" ") || "なし"}）、閉じた Issue ${o.closed.length} 件（${o.closed.map((n) => `#${n}`).join(" ") || "なし"}）、既に Issue がある公表・名前・版 ${p.existing.length} 件、失敗 ${o.failures.length} 件\n`,
   );
   for (const f of o.failures) err(`失敗\t${f}\n`);
   reportUnwatched();
