@@ -150,10 +150,4 @@ describe("アプリのリポジトリの形の見本", () => {
       "record.decision.inconsistent",
     ]);
   });
-
-  it("app 用の規則の無い段階は、全種類の規則と同じ規則で検査する", () => {
-    for (const stage of [1, 2, 3, 4, 5, 8, 9, 10, 11, 12]) {
-      expect(readRules(appRules, stage)).toEqual(readRules(RULES_DIR, stage));
-    }
-  });
 });

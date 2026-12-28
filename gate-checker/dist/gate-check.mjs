@@ -20401,7 +20401,7 @@ function checkDecisionCount(doc, rule) {
   return fields.slice(1).map((f) => ({
     code: "record.decision.multiple",
     severity: "error",
-    message: `「${rule.decisionKey}」の箇条が ${fields.length} 件あります（判定は最初の箇条「${fields[0]?.value ?? ""}」で読みます）。1 件だけにしてください`,
+    message: `「${rule.decisionKey}」の箇条が ${fields.length} 件あります（判定は最初の箇条「${fields[0]?.value ?? ""}」で読みます）。「人の判定」の節の 1 件だけを残してください`,
     file: rule.path,
     line: f.line
   }));
