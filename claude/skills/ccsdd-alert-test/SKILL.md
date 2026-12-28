@@ -48,11 +48,11 @@ metadata:
    - 伝えない行は「未実施」のまま残ることを伝える。どの行の値か決められない文は、推測で埋めずに尋ねる
    - 結果を渡した人: `gh api user --jq .login` が成功してアカウント名が 1 つ出れば、それに「（対話）」を付けて尋ねない。失敗したときだけ、対話している人（結果を渡す人）の GitHub アカウントを尋ね、答えたアカウントに「（対話）」を付ける（GitHub アカウントの形（「代行での受け取り」の 2）でなければ尋ね直す）。確かめた人本人が渡したときは、確かめた人と同じアカウントに「（対話）」が付く（L395）
 4. しきい値の一時変更の行ごとに、apply の実行を読み取りで確かめる（L393）
-   - `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,createdAt,url,event` で main の apply の実行を読み、`gh run view <番号> --json jobs,conclusion,headSha,createdAt,url` で結論と日時と job を確かめる
-   - 発報の操作: `event` が `workflow_dispatch` の実行のうち、通知の受信の日時より前で最も新しい、`conclusion` が success の実行
-   - 戻した確認: `event` で絞らず、通知の受信の日時より後に作られた、`conclusion` が success の実行を古い順に見る。実行ごとに apply の job（`apply (<環境>)`）の ID を `gh run view <番号> --json jobs` の出力から読み、その job のログ（`gh run view <番号> --log --job <job の ID>`）に `TF_VAR_alert_test_thresholds: {}` の行がある最初の実行にする。変数を消す前に起きた実行も通知の受信の後に入りうるため、この行で変数を消した後の実行であることを確かめる。ログに出る試験のしきい値の値を写さない
+   - `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url,event` で main の apply の実行を読み、`gh run view <番号> --json jobs,conclusion,headSha,attempt,startedAt,url` で結論と日時と job を確かめる。再実行した実行（`attempt` が 2 以上）は、試行ごとに `gh run view <番号> --attempt <試行> --json jobs,conclusion,headSha,attempt,startedAt,url` で結論と job を読む（`.ccsdd/docs/reference/process/stages/stage-08.md` の「再実行した apply とデプロイの実行の読み方」）。実行の日時は、最新の試行の `startedAt`（`gh run list` と、`--attempt` を付けない `gh run view` の `startedAt`）
+   - 発報の操作: `event` が `workflow_dispatch` の実行のうち、通知の受信の日時より前に始まった最も新しい、`conclusion` が success の試行のある実行
+   - 戻した確認: `event` で絞らず、通知の受信の日時より後に始まった、`conclusion` が success の試行のある実行を古い順に見る。実行ごとに apply の job（`apply (<環境>)`）の ID を、success の試行のうち最後の試行の job（試行が 1 つの実行は `gh run view <番号> --json jobs`、再実行した実行は `gh run view <番号> --attempt <試行> --json jobs,conclusion,headSha,attempt,startedAt,url`）の出力から読み、その job のログ（`gh run view <番号> --log --job <job の ID>`）に `TF_VAR_alert_test_thresholds: {}` の行がある最初の実行にする。変数を消す前に起きた実行も通知の受信の後に入りうるため、この行で変数を消した後の実行であることを確かめる。ログに出る試験のしきい値の値を写さない
    - `gh variable list` の出力に `ALERT_TEST_THRESHOLDS` が無いことを確かめる（値を写さない）
-   - 戻した後の実行（ログに `TF_VAR_alert_test_thresholds: {}` の行がある success の実行）が無いか終わっていない、または変数が残っていれば、その行の結果を書かずに「未実施」のままにし、所有者が行うこと（変数を消し、その後の apply の実行（手動の起動か、main への push で起きた実行）を承認する）を報告する
+   - 戻した後の実行（ログに `TF_VAR_alert_test_thresholds: {}` の行がある、success の試行のある実行）が無いか終わっていない、または変数が残っていれば、その行の結果を書かずに「未実施」のままにし、所有者が行うこと（変数を消し、その後の apply の実行（手動の起動か、main への push で起きた実行）を承認する）を報告する
 5. 伝えられた値と 4 で確かめた値で「手順」の 3 から行う。Issue を再び開く行が無ければ、書く前に「作ってよいか」を尋ねない
    - 結果は、通知を受け、戻した確認がそろえば「合格」。3 の待つ時間を過ぎ、apply より後の時刻を持つデータが生じても通知を受けなかったと伝えられたら「不合格」にし、そのアラートの「モジュール」の実装の Issue（ラベル `stage-9`）を再び開く（`git-issue-pr.md`。コメントは 1 行で、アラートの ID と「発報試験で通知を受けなかった」）。待っていない、またはデータが生じていなければ、その行を「未実施」のままにし、データを生じさせてもう一度待つことを伝える（L390）
    - Issue を再び開く行があれば、書く前に 1 回だけ、不合格の行と再び開く Issue を示し、「この内容で記録して Issue を再び開いてよいか」を尋ねる（配布する settings は Issue を閉じる操作を許さず、言い直しでは取り消せないため。機能仕様書の F1-7）。人が直すと伝えたら直して尋ね直し、やめると伝えたら発報試験結果を変えず、コミットしない
@@ -98,7 +98,7 @@ metadata:
 - 共通: 人が読める体裁、テンプレートの節と表がそろっている、記入欄が残っていない、「参照元」のパスが存在する
 - アラート一覧の全 `ALT` に、Runbook の節（見出しが `初動: ALT-<n>` で始まる）と試験の行がある
 - 外形監視のアラートの方法が「BE の停止」、ほかが「しきい値の一時変更」
-- 実行の URL が `gh run list`・`gh run view` の出力と同じ。発報の操作の実行が手動の起動（`workflow_dispatch`）の実行で、戻した確認の実行の apply の job のログに `TF_VAR_alert_test_thresholds: {}` の行がある。通知の受信が伝えられたとおり（代行では引数のまとまりのとおり）。伝えられていない行が「未実施」のまま
+- 実行の URL が `gh run list`・`gh run view` の出力と同じ。再実行した実行を、試行ごとに読んだ結論と job で選んでいる。発報の操作の実行が手動の起動（`workflow_dispatch`）の実行で、戻した確認の実行の apply の job のログに `TF_VAR_alert_test_thresholds: {}` の行がある。通知の受信が伝えられたとおり（代行では引数のまとまりのとおり）。伝えられていない行が「未実施」のまま
 - 結果を書いた行の「通知の受信」の末尾に、結果を渡した人がある（対話は gh の認証済みアカウントか尋ねたアカウントに「（対話）」、代行は引数の渡した人に「（代行）」）。「未実施」の行に無い。AI のセッションの名前が無い
 - 代行: 値が欠けるか形が違うまとまり、同じ `ALT` が 2 つ以上あるまとまりの行を推測で埋めていない。使わなかったまとまりと値、変えずに残した行が報告にある
 - 成果物と報告に、New Relic の画面の URL、アカウント ID、メールアドレス、通知の本文、変数の値が無い。Runbook の初動が所有者の操作として書かれている

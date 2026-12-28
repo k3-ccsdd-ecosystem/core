@@ -273,4 +273,22 @@ describe("段階 7 の不合格例", () => {
     expect(result.passed).toBe(false);
     expect(errorCodes(result)).toEqual(["table.pending"]);
   });
+
+  it("表の下の負荷の上限と対応時間の「未決定」の行は、小項目 7-3 でも判定でも合格", () => {
+    const root = infra();
+    edit(
+      root,
+      REQ,
+      "| CST-4 |\n\n### 可用性",
+      "| CST-4 |\n\n未決定（負荷の上限の同時数、時間、総リクエスト数）\n\n### 可用性",
+    );
+    edit(
+      root,
+      REQ,
+      "| 人の指示（2026-12-01） |\n\n### コスト上限",
+      "| 人の指示（2026-12-01） |\n\n未決定（対応時間）\n\n### コスト上限",
+    );
+    expect(sub(root, "7-3").passed).toBe(true);
+    expect(errorCodes(gate(root, 7).result)).toEqual([]);
+  });
 });

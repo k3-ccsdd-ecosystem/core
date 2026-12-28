@@ -39,11 +39,12 @@ metadata:
      - 確認ごとに 1 行を書く。「結果」は、そろっていれば合格、足りなければ不合格。足りない設定は、所有者が行う操作として報告する（手順は README の「AWS と GitHub の連携の準備」）
      - OIDC と state の接続は、最初の IaC の実装の PR の plan で確かめる（8-6）。8-5 では確かめない
    - 8-8
-     - 所有者が承認した apply とデプロイの workflow の実行を探し、`gh run view <番号> --json jobs,conclusion,headSha,createdAt,url` で読む。apply の実行は `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,createdAt,url`、デプロイの実行は `gh run list --workflow <ファイル> --limit 5 --json databaseId,headSha,conclusion,createdAt,url` で探す。実行が無ければ、書かずに止まり、所有者が承認する実行を報告する
-     - apply: main の apply の workflow の実行のうち、`conclusion` が success の実行を古い順にすべて 1 行ずつ書く（L327）。最新の実行が success でなければ、その実行も最後の行に「不合格」で書く。最新でない失敗と取り消された実行は書かない（その変更は後の成功した実行が含む）。最新の実行が終わっていない（`conclusion` が空。承認待ちか待機）ときは、書かずに止まり、所有者が承認する実行を報告する
-       - 行ごとに、実行の URL、適用したコミット（`headSha`）、日時、結果（success なら合格）
-     - デプロイ: fe と be の行ごとに、実行の URL、デプロイしたコミット、日時、結果。デプロイしたコミットと結果は、fe は job `build-fe` と `deploy-fe`、be は job `build-be` と `deploy-be` の結果（job の名前と出力）から読む。結果は、2 つの job がともに success なら合格、それ以外は不合格。7-2 の入力記録の「6-3 接続済み FE」と「5-7 実行環境要件」のコミットと違えば、そのまま書いて報告する
-     - 疎通: 8-2 の「疎通の確認」の行ごとに、job `smoke` の結果から、確かめた URL、応答、結果を書く。代表画面は、判定者が判定の前にブラウザで確かめる（8-9）
+     - 所有者が承認した apply とデプロイの workflow の実行を探し、`gh run view <番号> --json jobs,conclusion,headSha,attempt,startedAt,url` で読む。apply の実行は `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url`、デプロイの実行は `gh run list --workflow <ファイル> --limit 5 --json databaseId,headSha,conclusion,attempt,startedAt,url` で探す。実行が無ければ、書かずに止まり、所有者が承認する実行を報告する
+     - 再実行した実行（`attempt` が 2 以上）は、試行ごとに `gh run view <番号> --attempt <試行> --json jobs,conclusion,headSha,attempt,startedAt,url` で結論と job を読む（`.ccsdd/docs/reference/process/stages/stage-08.md` の「再実行した apply とデプロイの実行の読み方」）。`--attempt` を付けない出力の結論と job は、最新の試行のもの。日時は、どの実行も最新の試行の `startedAt`（`gh run list` と `gh run view` の `startedAt`）で書く
+     - apply: main の apply の workflow の実行のうち、`conclusion` が success の試行のある実行を古い順にすべて 1 行ずつ書く（L327）。最新の試行が失敗していても、success の試行があれば書く。最新の実行に success の試行が無ければ、その実行も最後の行に「不合格」で書く。最新でない失敗と取り消された実行は書かない（その変更は後の成功した実行が含む）。最新の実行が終わっていない（`conclusion` が空。承認待ちか待機）ときは、書かずに止まり、所有者が承認する実行を報告する
+       - 行ごとに、実行の URL、適用したコミット（`headSha`）、日時、結果（success の試行があれば合格）
+     - デプロイ: fe と be の行ごとに、実行の URL、デプロイしたコミット、日時、結果。デプロイしたコミットと結果は、fe は job `build-fe` と `deploy-fe`、be は job `build-be` と `deploy-be` の結果（job の名前と出力）から読む。結果は、2 つの job がともに success なら合格、それ以外は不合格。再実行した実行は、fe と be の 4 つの job（`build-fe`、`deploy-fe`、`build-be`、`deploy-be`）がすべて success の試行のうち最後の試行の job から読み、その試行が無ければ最新の試行の job から読む。7-2 の入力記録の「6-3 接続済み FE」と「5-7 実行環境要件」のコミットと違えば、そのまま書いて報告する
+     - 疎通: 8-2 の「疎通の確認」の行ごとに、job `smoke` の結果から、確かめた URL、応答、結果を書く（再実行した実行は、デプロイの行と同じ試行の job）。代表画面は、判定者が判定の前にブラウザで確かめる（8-9）
      - apply かデプロイが不合格なら、原因のモジュールの実装の Issue を再び開く（`git-issue-pr.md`）。疎通が不合格なら、確かめた事実（URL、応答）だけを報告し、原因を推測で書かない
 3. 「セルフレビューの観点」で見直し、`node .ccsdd/gate-checker/dist/gate-check.mjs --stage 8 --subitem <小項目 ID>` の終了コード 0 を確かめる。不合格の行があれば、成果物は直さずに報告する（結果を変えない）
 4. `git status --porcelain -- <出力のパス>` が空なら、コミットせずに 5 へ進む。差分があれば、出力のパスだけを `git add` し、`docs: <小項目 ID> <成果物名>` でコミットして、`git push -u origin stage-8` を実行する
@@ -82,5 +83,5 @@ GATE-12 の判定の PR のマージの後に行う（判定の後の実施。L3
 - 共通: 人が読める体裁、テンプレートの節と表がそろっている、記入欄が残っていない、「参照元」のパスが存在する
 - 成果物と報告に、secret の値、ロールの ARN、バケット名、アカウント ID が無い
 - 8-5: 確かめたコマンドが読み取りだけで、各行の結果がコマンドの出力に合う
-- 8-8: 実行の URL とコミットが `gh run view` の出力と同じ。デプロイの fe と be のコミットが 7-2 の固定先と同じか、違えば報告にある。疎通の行が 8-2 の「疎通の確認」の全行にある
+- 8-8: 実行の URL とコミットが `gh run view` の出力と同じ。日時が実行の `startedAt`（`createdAt` でない）。再実行した実行の結果が、試行ごとに読んだ結論と job に合う。デプロイの fe と be のコミットが 7-2 の固定先と同じか、違えば報告にある。疎通の行が 8-2 の「疎通の確認」の全行にある
 - 12-3: 実施の実行のコミットに GATE-12 の判定記録（Go か条件付き Go）がある。実施の環境と fe と be が計画の範囲と同じ。承認した人が承認の履歴と同じ。実施の実行の URL が実施の履歴にある。前の実施の履歴と不具合の行が残っている。原因が渡された値だけ

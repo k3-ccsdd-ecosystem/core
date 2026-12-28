@@ -82,7 +82,7 @@
 | GitHub の secret と変数の名前 | `gh secret list`、`gh secret list --env <environment>`、`gh variable list`、`gh variable list --env <environment>` |
 | environment の承認者とデプロイできるブランチ | `gh api repos/<組織>/<リポジトリ>/environments/<environment>`、`gh api repos/<組織>/<リポジトリ>/environments/<environment>/deployment-branch-policies` |
 | 外部の貢献者の workflow の承認の設定 | `gh api repos/<組織>/<リポジトリ>/actions/permissions/fork-pr-contributor-approval` |
-| workflow の実行の結果 | `gh run list --workflow <ファイル> --limit 5 --json databaseId,headSha,conclusion,createdAt,url`（8-8 の apply の実行は `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,createdAt,url`）、`gh run view <番号> --json jobs,conclusion,headSha,createdAt,url` |
+| workflow の実行の結果 | `gh run list --workflow <ファイル> --limit 5 --json databaseId,headSha,conclusion,attempt,startedAt,url`（8-8 の apply の実行は `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url`）、`gh run view <番号> --json jobs,conclusion,headSha,attempt,startedAt,url`、再実行した実行（`attempt` が 2 以上）の試行ごとの結論と job は `gh run view <番号> --attempt <試行> --json jobs,conclusion,headSha,attempt,startedAt,url`（L465） |
 
 - 環境のディレクトリでの terraform は、リポジトリのルートから `terraform -chdir=envs/<環境> <コマンド>` の形で実行する（`cd` と組み合わせない）。書式の整形と検査（`fmt`）だけは、ルートで `-recursive` を付けて全体に行う
 - tflint は、環境とモジュールを 1 つずつ、上の表の形で実行する（L324）。シェルの変数の展開（`$…`）とコマンド置換を使わず、`<環境>` と `<モジュール>` に実際の名前を書く。`--config=../../.tflint.hcl` は `--chdir` で移った先から読まれ、ルートの設定を指す
@@ -95,7 +95,7 @@
 | すること | コマンド |
 |---|---|
 | 監視のモジュールの静的検査（CI の `terraform-check` と同じ単位） | モジュールごとに `tflint --chdir=observability/<モジュール> --config=../../.tflint.hcl` |
-| 発報試験の apply の実行（9-7） | `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,createdAt,url,event`、`gh run view <番号> --json jobs,conclusion,headSha,createdAt,url`、`gh run view <番号> --log --job <apply の job の ID>` |
+| 発報試験の apply の実行（9-7） | `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url,event`、`gh run view <番号> --json jobs,conclusion,headSha,attempt,startedAt,url`、再実行した実行の試行ごとの結論と job は `gh run view <番号> --attempt <試行> --json jobs,conclusion,headSha,attempt,startedAt,url`、`gh run view <番号> --log --job <apply の job の ID>`（L465） |
 | 試験のしきい値の変数が無いこと（9-7） | `gh variable list` |
 
 - 段階 9 でも、変数の設定（`gh variable set`・`delete`）、workflow の起動（`gh workflow run`）、保留中のデプロイの承認、`aws` は所有者が行い、Claude は実行しない（settings の deny にある。発報試験の操作と BE の停止を含む）
@@ -124,7 +124,7 @@
 | 対策の無くなったモジュールの実装の Issue を閉じる（11-5 の起動し直し） | `gh issue close <番号> --reason "not planned" --comment "<理由>"`（この形のまま。`--reason` の値は二重引用符で囲む。L411） |
 | 閉じる Issue の開いている実装の PR（11-5 の起動し直し） | `gh pr list --head issue-<番号> --state open --json number,url` |
 | 判断を変えた脅威のマージ済みの実装の PR（11-5 の起動し直し） | `gh pr list --state merged --search "THR-<n>" --json number,title,url` |
-| 段階 10 の試験の後に稼働環境を変えた実行（11-7） | `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url` と `gh run list --workflow deploy.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url` の後に、段階 10 の試験の後に始まった（`startedAt` で比べる）実行の job を `gh run view <番号> --json jobs,conclusion,headSha,attempt,startedAt,url` で読む（L412、L416） |
+| 段階 10 の試験の後に稼働環境を変えた実行（11-7） | `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url` と `gh run list --workflow deploy.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url` の後に、段階 10 の試験の後に始まった（`startedAt` で比べる）実行の job を `gh run view <番号> --json jobs,conclusion,headSha,attempt,startedAt,url` で読む。再実行した実行は、試行ごとに `gh run view <番号> --attempt <試行> --json jobs,conclusion,headSha,attempt,startedAt,url` で読む（L412、L416、L465） |
 | 試験の実行と結果の行（11-7） | 段階 10 の表の 10-4・10-5 の行と同じ |
 | Issue と PR の URL（11-8） | `gh issue view <番号> --repo <組織>/<リポジトリ> --json number,title,state,url`、`gh pr view <番号> --repo <組織>/<リポジトリ> --json number,state,url` |
 
