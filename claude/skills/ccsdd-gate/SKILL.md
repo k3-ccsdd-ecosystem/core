@@ -123,16 +123,18 @@ metadata:
 
 計画パスで適用が「省略」の段階の判定記録（判定「省略」。`.ccsdd/docs/reference/process/gates.md` の「判定記録」の「省略の判定記録」）を、挙げた段階のすべてについて、ブランチ `gate-omitted` の 1 つのコミットと 1 つの PR で作る（`.ccsdd/docs/reference/process/common.md` の「判定の小項目」の「省略の判定記録」。L470）。機械チェック、AI レビュー、段階の Issue の確かめ、結果 JSON（`gates/gate-<n>.result.json`）の作成は行わない。判定は引数のとおりに書き、自分で決めない。
 
-1. 引数を読む。`段階:`、`判定者:`、`日付:`、`理由:` の値は、それぞれ次の項目名の前まで（前後の空白を除く）。段階番号は重複を 1 つにして小さい順に並べる。次のどれかなら、何も変えずに止まって報告する
+1. 引数を読む。`段階:`、`判定者:`、`日付:` の値は、それぞれ次の項目名の前まで（前後の空白を除く）。`理由:` は最後の項目で、その後の全体を理由として扱う。段階番号は重複を 1 つにして小さい順に並べる。次のどれかなら、何も変えずに止まって報告する
    - 判定者が無いか、GitHub アカウントの形（B の 1）でない
    - 段階が無いか、1〜12 の整数でない番号がある
    - 理由が無い
    - 日付があり、YYYY-MM-DD の形でない（日付が無ければ今日の日付）
-2. `git fetch --prune origin` の後、`git ls-tree --name-only origin/main -- gates/gate-<n>.md …`（挙げた段階のすべてのパス）を実行する。何か出たら、何も変えずに止まり、出た段階が判定済みであることを報告する（判定済みの段階を、この入口で省略にしない）
-3. ブランチ `gate-omitted` を用意する（`git-issue-pr.md` の「段階 3〜12 の作業ブランチ」の 2・3 を、`stage-<n>` を `gate-omitted` に読み替えて行う。3 の main の取り込みと 4 の段階の開始の確かめは行わない）
+2. `git fetch --prune origin` の後、次の 2 つを確かめる。どちらかに当たれば、何も変えずに止まって報告する
+   - `git ls-tree --name-only origin/main -- gates/gate-<n>.md …`（挙げた段階のすべてのパス）が何か出す: 出た段階が判定済み（判定済みの段階を、この入口で省略にしない）
+   - `gh pr view gate-omitted --json state --jq .state` が `OPEN` を出す: 省略の判定記録の PR が開いている（直すときは、判定者が PR を閉じてから起動し直す）。PR が無くてコマンドが失敗したときと、出力がほかの語のときは進む
+3. 作業ツリーを、0 の 4 と同じく確かめる。止まる行があれば、何も変えずに止まって報告する（ブランチを切り替える前に確かめる）
+4. ブランチ `gate-omitted` を用意する（`git-issue-pr.md` の「段階 3〜12 の作業ブランチ」の 2・3 を、`stage-<n>` を `gate-omitted` に読み替えて行う。3 の main の取り込みと 4 の段階の開始の確かめは行わない）
    - `git branch --show-current` が `gate-omitted` でなければ `git switch gate-omitted`。失敗したら `git switch --no-track -c gate-omitted origin/main`
    - `git rev-parse --verify --quiet origin/gate-omitted` が成功したら `git pull --ff-only origin gate-omitted`。失敗したら「手元にだけ残った作業ブランチ」（何か出たら、段階 3〜12 と同じく作業せずに報告する）
-4. 作業ツリーを、0 の 4 と同じく確かめる。止まる行があれば、作業せずに報告する
 5. 挙げた段階ごとに `gates/gate-<n>.md` を、次の内容だけで書く（既にあれば書き直す）。テンプレートの「対象」「機械チェック結果」「引き渡し物」と HTML コメントを書かない
 
    ```markdown
@@ -150,9 +152,9 @@ metadata:
 6. 挙げた段階ごとに `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --record --no-write` を実行する。どれかが不合格なら、コミットせずに止まり、不合格の段階と指摘を報告する（書いたファイルは作業ツリーに残る。判定者が消してから起動し直す）
 7. `git status --porcelain -- gates/gate-<n>.md …`（挙げた段階のすべてのパス）が何か出せば、それらのファイルだけを `git add` し、`docs: 省略する段階の判定記録` でコミットする。何も出なければ（同じ内容で起動し直した）コミットしない
 8. `git push -u origin gate-omitted`
-9. PR を作る。`gh pr view gate-omitted --json state --jq .state` が `OPEN` なら作らずに 10 へ進む（本文は書き換えない）。そうでなければ本文を `.ccsdd/runs/pr-body-gate-omitted.md` に書き（コミットしない。構成は下の「省略の判定記録の PR の本文」）、`gh pr create --base main --head gate-omitted --title "docs: 省略する段階の判定記録" --body-file .ccsdd/runs/pr-body-gate-omitted.md` を実行する
+9. PR を作る。本文を `.ccsdd/runs/pr-body-gate-omitted.md` に書き（コミットしない。構成は下の「省略の判定記録の PR の本文」）、`gh pr create --base main --head gate-omitted --title "docs: 省略する段階の判定記録" --body-file .ccsdd/runs/pr-body-gate-omitted.md` を実行する
 10. CI の状況を `gh pr checks gate-omitted` で 1 回だけ確かめる。結果がまだ無いか実行中なら、待たずに「CI の結果は未確認。判定者が PR で確かめる」と報告に書く
-11. 報告する: 9 で作った PR の URL（作らなかったときは、開いている PR があったこと。7 でコミットしたなら、その PR の本文の `Refs:` に無い段階を足したこと）、書いた段階、判定記録の検査の結果、CI の状況、判定者に頼むこと（CI の合格を確かめてから、マージコミットでマージする）
+11. 報告する: 9 で作った PR の URL、書いた段階、判定記録の検査の結果、CI の状況、判定者に頼むこと（CI の合格を確かめてから、マージコミットでマージする）
 
 ## 判定の PR の本文
 
@@ -191,6 +193,6 @@ metadata:
 - AI レビューの所見の引用はインラインコードに入っていて、判定記録の検査で「人の判定」の節の外に記入欄の残りが無い（L211、L212）
 - 人の判定を AI が決めていない。転記した内容が判定者の伝えた内容と一致している。判定者が GitHub アカウントの形
 - 再判定の PR の本文に、契機と前回の判定記録のコミットがある
-- PR の本文に、判定の値ごとの次の操作（4 つの値すべて）があり、判定の値によらずマージすると書いてある（L271）
-- 判定記録の状態を `--record-state` の出力の語で決め、報告に語と選んだ動きがある（L220）
-- PR の本文に、機械チェックの合否、AI レビューの所見、開いている Issue が無く、`Refs:` は `GATE-<n>` だけ（L218、L219）
+- 判定の PR（A〜E）の本文に、判定の値ごとの次の操作（4 つの値すべて）があり、判定の値によらずマージすると書いてある（L271）
+- A〜E で、判定記録の状態を `--record-state` の出力の語で決め、報告に語と選んだ動きがある（L220）
+- 判定の PR（A〜E）の本文に、機械チェックの合否、AI レビューの所見、開いている Issue が無く、`Refs:` は `GATE-<n>` だけ（L218、L219）
