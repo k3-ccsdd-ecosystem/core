@@ -1,0 +1,156 @@
+name: watch-upstream
+
+# 外の版と脆弱性の見張り（docs/reference/ecosystem/functions.md の F5-8。L446）。
+# 調べる job が 7 つのリポジトリの main の版を読んで上流と比べ、結果の JSON を artifact で渡し、
+# 知らせる job が結果の JSON だけを読んで、ラベル「検知」の core の Issue を作る。手順は docs/how-to/maintain.md の「外の版と脆弱性の見張り」。
+# 見張れなかったものがあっても、結果の JSON ができれば調べる job は成功し、知らせる job が Issue を作った後に失敗する（実行は失敗で終わる）。
+# 結果の JSON ができなければ調べる job が失敗し、知らせる job は動かない
+on:
+  schedule:
+    # 週に 1 回（月曜 00:17 UTC）。毎時 0 分は GitHub Actions の混む時間のため避ける
+    - cron: "17 0 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: watch-upstream
+  # 動いている実行は取り消さず、後から起動した実行を待たせる。待つ実行は 1 つまでで、さらに後から起動した実行が、待っていた実行に置き換わる
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    name: 版を読んで上流と比べる
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        # ほかの 6 つのリポジトリを core の作業ツリーの外（隣）に取得するため、core は core/ に取得する
+        working-directory: core
+    steps:
+      # 7 つのリポジトリは公開のため、認証情報を残さない（L446）
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: core
+          persist-credentials: false
+      - name: skills-vendored の main を取得する
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: k3-ccsdd-ecosystem/skills-vendored
+          ref: main
+          path: skills-vendored
+          persist-credentials: false
+      - name: actions の main を取得する
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: k3-ccsdd-ecosystem/actions
+          ref: main
+          path: actions
+          persist-credentials: false
+      - name: template-spec の main を取得する
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: k3-ccsdd-ecosystem/template-spec
+          ref: main
+          path: template-spec
+          persist-credentials: false
+      - name: template-fe の main を取得する
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: k3-ccsdd-ecosystem/template-fe
+          ref: main
+          path: template-fe
+          persist-credentials: false
+      - name: template-be の main を取得する
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: k3-ccsdd-ecosystem/template-be
+          ref: main
+          path: template-be
+          persist-credentials: false
+      - name: template-infra の main を取得する
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: k3-ccsdd-ecosystem/template-infra
+          ref: main
+          path: template-infra
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: core/package-lock.json
+      - run: npm ci
+      - name: 見張りのスクリプトを実行し、結果の JSON を書く
+        # GITHUB_TOKEN は、この step にだけ渡す（GitHub の REST API の上限のため。L444）。
+        # 終了コードが 0 か 1（1 = 見張れなかったものがある）で、標準出力に結果の JSON があれば、この step は成功する。
+        # 見張れなかったものは、知らせる job の検知の Issue を作るスクリプトが、Issue を作った後に失敗にする。
+        # 終了コードがほか（2 = 引数か表の誤り、クローンを読めない）か、標準出力が空なら、結果の JSON ができなかったとして失敗にする
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/watch-upstream"
+          set +e
+          npm run --silent watch-upstream -- \
+            --repo skills-vendored=../skills-vendored \
+            --repo actions=../actions \
+            --repo template-spec=../template-spec \
+            --repo template-fe=../template-fe \
+            --repo template-be=../template-be \
+            --repo template-infra=../template-infra \
+            > "$RUNNER_TEMP/watch-upstream/stdout.json"
+          code=$?
+          set -e
+          if [ "$code" != "0" ] && [ "$code" != "1" ]; then
+            echo "::error::見張りのスクリプトの終了コードが $code（2 = 引数か表の誤り、クローンを読めない）。結果の JSON ができなかった"
+            exit 1
+          fi
+          if [ ! -s "$RUNNER_TEMP/watch-upstream/stdout.json" ]; then
+            echo "::error::見張りのスクリプトの標準出力が空（終了コード $code）。結果の JSON ができなかった"
+            exit 1
+          fi
+          mv "$RUNNER_TEMP/watch-upstream/stdout.json" "$RUNNER_TEMP/watch-upstream/result.json"
+      - name: 結果の JSON を artifact にする
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: watch-upstream-result
+          path: ${{ runner.temp }}/watch-upstream/result.json
+          if-no-files-found: error
+          # 実行の再実行で、前の試行の同じ名前の artifact があれば、消してから上げる
+          overwrite: true
+
+  notify:
+    name: 検知の Issue を作る
+    # 調べる job が成功した（結果の JSON の artifact ができた）ときだけ動く。結果の JSON の形は、検知の Issue を作るスクリプトが確かめる
+    needs: scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # npm の依存を入れない（npm ci を実行しない）。スクリプトは Node.js の標準の機能だけで動く（L446）
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: 結果の JSON を受け取る
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: watch-upstream-result
+          path: ${{ runner.temp }}/watch-upstream
+      - name: 結果の JSON から検知の Issue を作る
+        # 見張れなかったものがあれば、Issue の書き込みをすべて行ってから終了コード 1 で終わり、実行は失敗で終わる。
+        # GitHub の API の失敗と、本文が長さの上限を超えるときも、終了コード 1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          node scripts/watch-upstream-issues.ts
+          --result "$RUNNER_TEMP/watch-upstream/result.json"
+          --repo "$REPOSITORY"
+          --run-url "$RUN_URL"
+          --date "$(date -u +%F)"

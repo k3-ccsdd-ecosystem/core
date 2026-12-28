@@ -20,7 +20,8 @@
     "gate-check": "node gate-checker/dist/gate-check.mjs",
     "check-spec-assets": "node scripts/check-spec-assets.ts",
     "check-vendored": "node scripts/import-vendored.ts --check",
-    "watch-upstream": "node scripts/watch-upstream.ts"
+    "watch-upstream": "node scripts/watch-upstream.ts",
+    "watch-upstream-issues": "node scripts/watch-upstream-issues.ts"
   },
   "dependencies": {
     "@cucumber/gherkin": "42.0.1",
