@@ -30,7 +30,7 @@ npm run watch-upstream -- --check --repo <リポジトリ名>=<クローン> ...
 | `--check` | 上流へ取りに行かずに、表とクローンを照らすだけを行う |
 
 - 結果の JSON をファイルに書くときは、`npm run` に `--silent` を付ける。付けないと、標準出力の先頭に npm の見出しの行（`> ccsdd-core@… watch-upstream`）が入り、JSON として読めない
-- 要約と、取れなかったものと不一致の 1 件 1 行は、標準エラーに書く（3 章）
+- 要約と、認証なしのやり直しと取れなかったものと不一致の 1 件 1 行は、標準エラーに書く（3 章）
 
 ## 2. 入力
 
@@ -39,8 +39,9 @@ npm run watch-upstream -- --check --repo <リポジトリ名>=<クローン> ...
 - 部品の入力の既定は、YAML の値にせず、書いてある文字のまま読む（引用符の無い `1.10` は `1.10`。引用符で囲んだ値は、引用符を除く）
 - tflint の規則のプラグインは、`source` の無いブロック（tflint に同梱のプラグインか、手で入れたプラグイン）を読まない
 - 環境変数 `GITHUB_TOKEN` があれば、GitHub の REST API（`https://api.github.com/`）の要求にだけ付ける。ほかの入口には付けない
-- トークンを付けた要求が 403 で終わり、上限（`x-ratelimit-remaining` が `0`）でないときは、同じ URL を、トークンを付けずに 1 回だけやり直す。やり直しが 200 なら、その応答を使う。やり直しが上限（429 か、`x-ratelimit-remaining` が `0` の 403）に当たったら、その実行の残りのやり直しを送らない（トークンを付けた要求は送る）
-- 初めの要求が上限（429 か、`x-ratelimit-remaining` が `0` の 403）に当たったら、残りの GitHub の REST API の要求を送らない
+- GitHub の REST API の上限は、429 か、次のどれかに当たる 403: `x-ratelimit-remaining` が `0`、`retry-after` のヘッダがある、応答の本文が JSON で `message` に `rate limit` がある（大文字と小文字を区別しない）
+- トークンを付けた要求が、上限でない 403 で終わったときは、同じ URL を、トークンを付けずに 1 回だけやり直す。やり直しが 200 なら、その応答を使う。やり直しが上限に当たったら、その実行の残りのやり直しを送らない（トークンを付けた要求は送る）
+- 初めの要求が上限に当たったら、やり直さずに、残りの GitHub の REST API の要求を送らない
 - 上流の入口は、npm のレジストリ、GitHub の REST API、Terraform のレジストリ、HashiCorp の releases、Node.js の配布の一覧。どの種類がどの入口を使うかは、読む場所の表の `latest` にある
 - 脆弱性の公表は、GitHub の REST API の `/advisories` を、区分（`npm`、`actions`、`go`）ごとに、`affects` に名前と版を並べて引く。取り下げられた公表と、`vulnerable_version_range` に当たらない版は除く
 - 公表の名前は、`go` と `actions` の区分では大文字と小文字を区別せずに照らし、`npm` の区分では区別して照らす。1 回の要求に同じ名前を 2 つ並べない決まりも、同じ照らし方で数える
@@ -64,7 +65,7 @@ npm run watch-upstream -- --check --repo <リポジトリ名>=<クローン> ...
 - `advisories` の `name` は、引いた名前（版を書いた場所から読んだ名前）のまま書く
 - `id` は `GHSA-xxxx-xxxx-xxxx` の形、`url` は `https://github.com/advisories/<id>`。`latest` と `url` は、上流から取った値を形で確かめてから書く。形に合わない値は `errors` に出す
 - 上流の文（リリースノート、公表の説明）は書かない
-- `errors` の `reason` は、GitHub の REST API の要求が、200 でも上限でもない状態で終わったとき、応答の本文が JSON で `message` が空白だけでない文字列なら `HTTP <状態>（<message>）`、そうでなければ `HTTP <状態>`。`<message>` は、改行と制御文字を空白 1 つにし、200 字で切る。ほかの入口は `HTTP <状態>`
+- `errors` の `reason` は、GitHub の REST API の要求が、200 でも上限でもない状態で終わったとき、応答の本文が JSON で `message` が空白だけでない文字列なら `HTTP <状態>（<message>）`、そうでなければ `HTTP <状態>`。`<message>` は、改行と制御文字を空白 1 つにし、`##[` を `## [` にしてから、200 字で切る（行の途中の `##[` も、runner が workflow のコマンドの古い形として読むため）。ほかの入口は `HTTP <状態>`
 - 認証なしのやり直しで取れなかったとき（上限に当たって送らなかったときを含む）は、`reason` を `<初めの要求の理由>。認証なしのやり直し: <やり直しの理由>` にする
 
 標準エラーには、次を書く。
