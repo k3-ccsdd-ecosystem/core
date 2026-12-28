@@ -12,6 +12,7 @@ import {
   edit,
   errorCodes,
   gate,
+  omittedRecord,
   RULES_DIR,
   read,
   tempDir,
@@ -206,6 +207,35 @@ describe("PR ごとの成果物と判定記録の検査（--pr-check。L188）",
     const { root, docs, main } = judgedRepo();
     expect(check(root, docs).changedStages).toEqual([1, 2]);
     expect(check(root, main).changedStages).toEqual([]);
+  });
+
+  it("省略の判定記録を複数足す PR（作業ブランチ gate-omitted）は合格し、後の PR でも、その段階を失敗にも再判定の警告にもしない（L469）", () => {
+    const { root, main } = judgedRepo();
+    const omitted = [4, 5, 8, 9, 10, 11];
+    sh(root, ["switch", "-q", "-c", "gate-omitted"]);
+    for (const stage of omitted) write(root, `gates/gate-${stage}.md`, omittedRecord(stage));
+    commitAll(root, "docs: 省略する段階の判定記録");
+    const r = check(root, main, { branch: "gate-omitted", toMain: true });
+    expect(r.changedStages).toEqual(omitted);
+    expect(r.stages.map((s) => [s.stage, s.level])).toEqual(
+      [1, 2, ...omitted].map((stage) => [stage, "pass"]),
+    );
+    expect(r.postGate).toEqual([]);
+    expect(r.passed).toBe(true);
+    // マージコミットで main に入れた後の、ほかの段階の成果物を変える PR
+    sh(root, ["switch", "-q", "main"]);
+    sh(root, ["merge", "-q", "--no-ff", "--no-edit", "gate-omitted"]);
+    const merged = sh(root, ["rev-parse", "HEAD"]);
+    sh(root, ["switch", "-q", "-c", "stage-3"]);
+    write(root, "docs/03-ui/design-brief.md", "# x\n");
+    commitAll(root, "s3");
+    const later = check(root, merged, { branch: "chore/x", toMain: true });
+    expect(later.changedStages).toEqual([3]);
+    expect(later.stages.map((s) => [s.stage, s.level])).toEqual(
+      [1, 2, ...omitted].map((stage) => [stage, "pass"]),
+    );
+    expect(later.postGate).toEqual([]);
+    expect(later.passed).toBe(true);
   });
 
   it("差分の起点が無ければ誤り（終了コード 2）", () => {

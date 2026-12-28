@@ -507,6 +507,19 @@ export function loadRules(
     rules.record.handoff.some((p) => typeof p !== "string" || normalizePath(p) === null)
   )
     problems.push(`${rulesFile} に record.handoff（引き渡し物のパスの配列）が必要です`);
+  const omitted = rules.record?.decisionsOmitted;
+  if (!Array.isArray(omitted) || omitted.some((d) => typeof d !== "string" || d === "")) {
+    problems.push(
+      `${rulesFile} に record.decisionsOmitted（段階を行わない判定の値の配列）が必要です`,
+    );
+  } else {
+    const both = omitted.filter((d) => rules.record.decisionsRequiringPass?.includes(d));
+    if (both.length > 0) {
+      problems.push(
+        `${rulesFile} の record.decisionsOmitted の値 ${both.join("、")} が decisionsRequiringPass にもあります`,
+      );
+    }
+  }
   const kinds = new Set(Object.keys(ids.kinds ?? {}));
   const usedKinds = [
     ...(rules.definitions ?? []).map((d) => d.kind),
@@ -898,16 +911,7 @@ function checkRecord(
   const result = checkArtifact(root, { ...rule, required: true }, "record");
   if (!existsSync(join(root, rule.path))) return { check: result, decision: null };
   const doc = parseMarkdown(readText(root, rule.path));
-  const title = doc.headings.find((h) => h.level === 1);
-  if (!title || !new RegExp(`^${rules.gate}(?:[:：\\s]|$)`).test(title.text)) {
-    result.findings.push({
-      code: "record.gate.id",
-      severity: "error",
-      message: `判定記録の題（# 見出し）が ${rules.gate} で始まっていません`,
-      file: rule.path,
-      line: title?.line,
-    });
-  }
+  result.findings.push(...checkRecordTitle(doc, rules));
   const decision = findFields(doc, rule.decisionKey)[0];
   if (decision && rule.decisionsRequiringPass.includes(decision.value) && !artifactsPassed) {
     result.findings.push({
@@ -920,6 +924,52 @@ function checkRecord(
   }
   result.findings.push(...checkHandoff(doc, rule), ...checkTarget(root, doc, rules));
   return { check: finalize(result), decision: decision?.value || null };
+}
+
+/** 判定記録の題（# 見出し）が GATE-<n> で始まる */
+function checkRecordTitle(doc: MarkdownDoc, rules: StageRules): Finding[] {
+  const title = doc.headings.find((h) => h.level === 1);
+  if (title && new RegExp(`^${rules.gate}(?:[:：\\s]|$)`).test(title.text)) return [];
+  return [
+    {
+      code: "record.gate.id",
+      severity: "error",
+      message: `判定記録の題（# 見出し）が ${rules.gate} で始まっていません`,
+      file: rules.record.path,
+      line: title?.line,
+    },
+  ];
+}
+
+/** 判定記録があり、判定が段階を行わない値（record.decisionsOmitted。L469）ならその値。それ以外は null */
+function omittedDecision(root: string, rules: StageRules): string | null {
+  const rule = rules.record;
+  if (!exists(root, rule.path)) return null;
+  const value = findFields(parseMarkdown(readText(root, rule.path)), rule.decisionKey)[0]?.value;
+  return value !== undefined && rule.decisionsOmitted.includes(value) ? value : null;
+}
+
+/**
+ * 省略の判定記録の検査（docs/reference/process/gates.md の「判定記録」の「省略の判定記録」。L469）:
+ * 記入欄の残り、ツール呼び出しの記法のタグだけの行、題、fields だけ。節・表・引き渡し物・対象のコミットは求めない
+ */
+function checkOmittedRecord(root: string, rules: StageRules): CheckResult {
+  const rule = rules.record;
+  const result = checkArtifact(
+    root,
+    {
+      id: rule.id,
+      title: rule.title,
+      subitem: rule.subitem,
+      path: rule.path,
+      required: true,
+      fields: rule.fields,
+    },
+    "record",
+  );
+  if (!exists(root, rule.path)) return result;
+  result.findings.push(...checkRecordTitle(parseMarkdown(readText(root, rule.path)), rules));
+  return finalize(result);
 }
 
 /** 表の列の値（前後の ` を外す）と行番号。節か列が無ければ空 */
@@ -1182,6 +1232,20 @@ export function runGate(options: RunOptions): RunOutput {
       );
     }
   }
+  if (options.record) {
+    // 省略の判定記録の段階は、成果物・入力記録・ID と前の段階を検査しない（L469）
+    const omitted = omittedDecision(root, loaded.rules);
+    if (omitted !== null) {
+      const record = checkOmittedRecord(root, loaded.rules);
+      return finishGate(options, loaded, {
+        checks: [record],
+        passed: record.status !== "fail",
+        artifactsPassed: true,
+        decision: omitted,
+        ids: {},
+      });
+    }
+  }
   const p = prepare(options.rulesDir, stage, root);
   const { rules, classifier, resolver, inputs } = p;
   const gate = subitem === undefined;
@@ -1272,9 +1336,6 @@ export function runGate(options: RunOptions): RunOutput {
     passed = record.check.status !== "fail" && (artifactsPassed || !requiresPass);
   }
 
-  const out = resultPath(stage);
-  const commit = git(root, ["rev-parse", "HEAD"]);
-  const status = git(root, ["status", "--porcelain", "--", ".", `:(exclude)${out}`]);
   const defined: Record<string, string[]> = {};
   for (const id of new Set(p.scan.definitions.map((d) => d.id))) {
     const kind = classifier.classify(id) ?? "unknown";
@@ -1282,24 +1343,37 @@ export function runGate(options: RunOptions): RunOutput {
   }
   for (const k of Object.keys(defined)) defined[k]?.sort(compareIds);
 
+  return finishGate(options, p, { checks, passed, artifactsPassed, decision, ids: defined });
+}
+
+/** 検査の結果を GateResult にまとめ、指定があれば gates/gate-<n>.result.json に書く */
+function finishGate(
+  options: RunOptions,
+  loaded: { rules: StageRules; rulesFile: string },
+  outcome: Pick<GateResult, "checks" | "passed" | "artifactsPassed" | "decision" | "ids">,
+): RunOutput {
+  const { stage, root, subitem } = options;
+  const out = resultPath(stage);
+  const commit = git(root, ["rev-parse", "HEAD"]);
+  const status = git(root, ["status", "--porcelain", "--", ".", `:(exclude)${out}`]);
   const result: GateResult = {
     schemaVersion: 1,
     tool: { name: TOOL_NAME, version: TOOL_VERSION },
     stage,
-    gate: rules.gate,
-    title: rules.title,
+    gate: loaded.rules.gate,
+    title: loaded.rules.title,
     mode: options.record ? "record" : "artifacts",
     checkedAt: (options.now ?? new Date()).toISOString(),
     commit,
     dirty: status === null ? null : status !== "",
-    rules: p.rulesFile,
+    rules: loaded.rulesFile,
     ...(subitem === undefined ? {} : { subitem }),
-    passed,
-    artifactsPassed,
-    decision,
-    summary: summarize(checks),
-    checks,
-    ids: defined,
+    passed: outcome.passed,
+    artifactsPassed: outcome.artifactsPassed,
+    decision: outcome.decision,
+    summary: summarize(outcome.checks),
+    checks: outcome.checks,
+    ids: outcome.ids,
   };
 
   if (options.write === false || subitem !== undefined) return { result };

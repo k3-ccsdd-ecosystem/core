@@ -381,6 +381,12 @@ functions:
       - gate-checker/src/run.ts # decisionsRequiringPass
       - gate-checker/rules/stage-*.json
       - claude/skills/ccsdd-gate/SKILL.md # 条件・不足の Issue
+  F3-7:
+    core:
+      - claude/skills/ccsdd-gate/SKILL.md # 省略の入口（L470）
+      - gate-checker/src/run.ts # decisionsOmitted（省略の判定記録の検査。L469）
+      - gate-checker/rules/stage-*.json # record.decisionsOmitted
+      - templates/common/gate.md # 省略の判定記録の書き方
 
   # F4 権限の統制
   F4-1:

@@ -661,6 +661,36 @@ describe("雛形の種類ごとの settings（L95）", () => {
     },
   );
 
+  it.each(["spec", "fe", "be", "infra"] as const)(
+    "%s: 判定の skill の省略の入口のコマンドは allow かつ deny でない（L470）",
+    (type) => {
+      const s = SETTINGS[type];
+      for (const cmd of [
+        "git fetch --prune origin",
+        "git ls-tree --name-only origin/main -- gates/gate-4.md gates/gate-5.md gates/gate-8.md",
+        "git branch --show-current",
+        "git switch gate-omitted",
+        "git switch --no-track -c gate-omitted origin/main",
+        "git rev-parse --verify --quiet origin/gate-omitted",
+        "git pull --ff-only origin gate-omitted",
+        "git log --format=%H origin/main..HEAD",
+        "git pull --ff-only origin main",
+        "git status --porcelain --untracked-files=all",
+        "node .ccsdd/gate-checker/dist/gate-check.mjs --stage 4 --record --no-write",
+        "git status --porcelain -- gates/gate-4.md gates/gate-5.md gates/gate-8.md",
+        "git add gates/gate-4.md gates/gate-5.md gates/gate-8.md",
+        'git commit -m "docs: 省略する段階の判定記録"',
+        "git push -u origin gate-omitted",
+        "gh pr view gate-omitted --json state --jq .state",
+        'gh pr create --base main --head gate-omitted --title "docs: 省略する段階の判定記録" --body-file .ccsdd/runs/pr-body-gate-omitted.md',
+        "gh pr checks gate-omitted",
+      ]) {
+        expect(deniedIn(s, cmd), cmd).toBe(false);
+        expect(allowedIn(s, cmd), cmd).toBe(true);
+      }
+    },
+  );
+
   it.each(["fe", "be", "infra"] as const)(
     "%s: Edit の deny に、構成規約・入力の取り出し先（fe・be は依存とビルド・試験の設定も）と、共通の配布物の保護がある",
     (type) => {

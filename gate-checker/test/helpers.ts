@@ -57,6 +57,30 @@ export function gate(root: string, stage: number, record = false): RunOutput {
   return runGate({ stage, root, rulesDir: RULES_DIR, record, write: false });
 }
 
+/**
+ * 省略の判定記録（題と「人の判定」だけ。L469）。lines で項目の値を変え、空文字の項目は書かない
+ */
+export function omittedRecord(stage: number, lines: Partial<Record<string, string>> = {}): string {
+  const fields: Record<string, string | undefined> = {
+    判定: "省略",
+    判定者: "example-judge",
+    日付: "2026-12-28",
+    条件: "なし",
+    理由: `計画パスで段階 ${stage} の適用を「省略」にした`,
+    ...lines,
+  };
+  return [
+    `# GATE-${stage}: 判定`,
+    "",
+    "## 人の判定",
+    "",
+    ...Object.entries(fields)
+      .filter(([, v]) => v !== undefined && v !== "")
+      .map(([k, v]) => `- ${k}: ${v}`),
+    "",
+  ].join("\n");
+}
+
 /** 判定結果の指摘コード（エラーのみ） */
 export function errorCodes(result: GateResult): string[] {
   return result.checks.flatMap((c) =>

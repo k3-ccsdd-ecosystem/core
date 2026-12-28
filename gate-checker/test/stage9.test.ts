@@ -139,6 +139,11 @@ describe("段階 9 の不合格例", () => {
       ["previous.record.decision"],
     ],
     [
+      "前の段階: 段階 8 の判定が省略（L468）",
+      (r) => edit(r, "gates/gate-8.md", "- 判定: Go", "- 判定: 省略"),
+      ["previous.record.decision"],
+    ],
+    [
       "前の段階: 段階 8 の完了条件が不合格（再判定が要る）",
       (r) => edit(r, "docs/08-infra/requests.md", "| 取り込み済み |", "| 依頼中 |"),
       ["previous.failed"],
