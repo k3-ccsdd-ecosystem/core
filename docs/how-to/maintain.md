@@ -497,7 +497,7 @@ gh issue list --repo k3-ccsdd-ecosystem/core --label 検知 --state open --limit
 
 | 起きたこと | 行うこと |
 |---|---|
-| まとめの「取れなかったもの」が 0 件でない | 実行のログの `取れなかったもの` の行（種類、名前、理由、版を書いた場所）を読む。次の週の実行も同じ行を出したら、Claude のセッションが、その行と 2 つの実行の URL を書いた改善提案を作る（「core の変更」） |
+| まとめの「取れなかったもの」が 0 件でない | 実行のログの `取れなかったもの` の行（種類、名前、理由、版を書いた場所）と、`認証なしでやり直した` の行（URL、初めの要求の理由）を読む。GitHub の REST API の理由には、応答の `message` が括弧で付く。次の週の実行も同じ行を出したら、Claude のセッションが、その行と 2 つの実行の URL を書いた改善提案を作る（「core の変更」） |
 | まとめの「表と実物の不一致」が 0 件でない | 実行のログの `不一致` の行を読む。Claude のセッションが、下の「読む場所の表の直し方」で、表を直す PR を作る |
 | まとめの「workflow が渡さなかったリポジトリ」が 0 件でない | 実行のログの `読まなかったリポジトリ` の行を読む。Claude のセッションが、その名前を、workflow の取得の step と、見張りのスクリプトの `--repo` に足す PR を作る（「core の変更」） |
 | workflow の実行が失敗した（失敗の通知か、手順 2 の `gh run watch` の 0 でない終了コード）。手順 3 のコマンドが、その実行の日付のまとめを出す | まとめの見張れなかったものの件数を、上の 3 行で読む。件数が 0 なら、Issue の書き込みの一部が失敗した。下の行と同じく、失敗した step のログを読む |
@@ -506,7 +506,7 @@ gh issue list --repo k3-ccsdd-ecosystem/core --label 検知 --state open --limit
 | ほかの所で、コマンドの出力が行末の注釈と違う。手順を進められない | 進めずに、所有者に報告する |
 
 ```bash
-gh run view <番号> --repo k3-ccsdd-ecosystem/core --log | grep -E '取れなかったもの|不一致|読まなかったリポジトリ'   # 取れなかったもの・不一致・渡さなかったリポジトリ: 調べる job の、見張りのスクリプトの要約の行と 1 件 1 行の行。知らせる job の、見張れなかったものの件数の行
+gh run view <番号> --repo k3-ccsdd-ecosystem/core --log | grep -E '取れなかったもの|認証なしでやり直した|不一致|読まなかったリポジトリ'   # 取れなかったもの・不一致・渡さなかったリポジトリ: 調べる job の、見張りのスクリプトの要約の行と 1 件 1 行の行。知らせる job の、見張れなかったものの件数の行
 gh run view <番号> --repo k3-ccsdd-ecosystem/core --log-failed   # 実行の失敗: 失敗した step のログ
 gh run rerun <番号> --repo k3-ccsdd-ecosystem/core   # 実行の失敗: 実行の全体を再実行する
 gh workflow list --repo k3-ccsdd-ecosystem/core --all --json path,state --jq '.[] | select(.path == ".github/workflows/watch-upstream.yml") | .state'   # 定期の起動の停止: active か、止められていれば disabled_inactivity

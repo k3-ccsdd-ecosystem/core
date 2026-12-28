@@ -1,9 +1,10 @@
-// 外の版と脆弱性の見張り（F5-8。L442〜L445）: 読む場所の表（docs/reference/ecosystem/watch-upstream.yaml）のとおりに、
+// 外の版と脆弱性の見張り（F5-8。L442〜L445、L457）: 読む場所の表（docs/reference/ecosystem/watch-upstream.yaml）のとおりに、
 // core と --repo で渡したリポジトリのクローンから外のものの版を読み、上流の最新の版と、GitHub Advisory Database の
 // 脆弱性の公表と比べ、表と渡したクローンを照らして、結果の JSON を標準出力に書く。
 // --check は上流へ取りに行かずに、表と渡したクローンを照らすだけを行う。
 // 実行: npm run watch-upstream -- [--root <core のパス>] [--repo <リポジトリ名>=<クローンのパス> ...] [--kind <種類> ...] [--check]
 // GitHub の REST API には、環境変数 GITHUB_TOKEN があれば付ける（ほかの入口には付けない）。
+// トークンを付けた要求が上限でない 403 で終わったら、認証なしで 1 回やり直す。
 // 終了コード: 0 = すべて取れて不一致が無い、1 = 取れなかったものか不一致がある、2 = 引数か表の誤り、クローンを読めない。
 
 import { execFileSync } from "node:child_process";
@@ -344,14 +345,51 @@ type Fetched =
   | { ok: true; data: unknown; link: string | undefined }
   | { ok: false; reason: string };
 
-/** 上流への要求。同じ URL は 1 回だけ送る。GitHub の REST API で上限に当たったら、残りの GitHub の要求を送らない */
+/** 取れなかったものの理由に足す、GitHub の REST API の応答の message の長さ（字） */
+export const GITHUB_MESSAGE_MAX = 200;
+const GITHUB_LIMITED = "GitHub の REST API の上限に当たった";
+const GITHUB_LIMITED_SKIPPED = "GitHub の REST API の上限に当たったため、要求を送らなかった";
+
+/** GitHub の REST API の上限（429 か、x-ratelimit-remaining が 0 の 403） */
+const isGithubLimit = (res: HttpResponse) =>
+  res.status === 429 || (res.status === 403 && res.headers["x-ratelimit-remaining"] === "0");
+
+/**
+ * 200 でない応答の理由。GitHub の REST API で、本文が JSON で message が文字列なら、
+ * 改行と制御文字を空白 1 つにし、200 字で切って足す（L457）
+ */
+export function httpReason(res: HttpResponse, github: boolean): string {
+  const reason = `HTTP ${res.status}`;
+  if (!github) return reason;
+  let body: unknown;
+  try {
+    body = JSON.parse(res.body);
+  } catch {
+    return reason;
+  }
+  const message = isObject(body) ? body.message : undefined;
+  if (typeof message !== "string") return reason;
+  // 制御文字（\p{Cc}。改行とタブを含む）と、行と段落の区切り
+  const flat = message.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").trim();
+  if (flat === "") return reason;
+  return `${reason}（${Array.from(flat).slice(0, GITHUB_MESSAGE_MAX).join("")}）`;
+}
+
+/**
+ * 上流への要求。同じ URL は 1 回だけ送る（トークンを付けた GitHub の REST API の要求が、上限でない 403 で
+ * 終わったときだけ、認証なしで 1 回やり直す）。初めの GitHub の要求で上限に当たったら、残りの GitHub の要求を送らない。
+ * 認証なしのやり直しで上限に当たったら、残りのやり直しだけを送らない（L457）
+ */
 export class Upstream {
   readonly #get: HttpGet;
   readonly #token: string | undefined;
   readonly #cache = new Map<string, Promise<Fetched>>();
   #githubLimited = false;
-  /** 送った要求の URL（試験と件数の報告に使う） */
+  #anonymousLimited = false;
+  /** 送った要求の URL（認証なしのやり直しを含む。試験と件数の報告に使う） */
   readonly requested: string[] = [];
+  /** 認証なしでやり直した要求の URL と、初めの要求の理由（実行のログに出す） */
+  readonly retried: { url: string; reason: string }[] = [];
 
   constructor(get: HttpGet, token?: string) {
     this.#get = get;
@@ -370,7 +408,7 @@ export class Upstream {
   async #send(url: string): Promise<Fetched> {
     const github = url.startsWith(GITHUB_API);
     if (github && this.#githubLimited) {
-      return { ok: false, reason: "GitHub の REST API の上限に当たったため、要求を送らなかった" };
+      return { ok: false, reason: GITHUB_LIMITED_SKIPPED };
     }
     const headers: Record<string, string> = { "User-Agent": "ccsdd-watch-upstream" };
     if (github) {
@@ -378,26 +416,60 @@ export class Upstream {
       headers["X-GitHub-Api-Version"] = "2022-11-28";
       if (this.#token) headers.Authorization = `Bearer ${this.#token}`;
     }
-    this.requested.push(url);
-    let res: HttpResponse;
-    try {
-      res = await this.#get(url, headers);
-    } catch (e) {
-      return { ok: false, reason: `要求が失敗した（${(e as Error).name}）` };
-    }
-    if (
-      github &&
-      (res.status === 429 || (res.status === 403 && res.headers["x-ratelimit-remaining"] === "0"))
-    ) {
+    const res = await this.#request(url, headers);
+    if (typeof res === "string") return { ok: false, reason: res };
+    if (github && isGithubLimit(res)) {
       this.#githubLimited = true;
-      return { ok: false, reason: "GitHub の REST API の上限に当たった" };
+      return { ok: false, reason: GITHUB_LIMITED };
     }
-    if (res.status !== 200) return { ok: false, reason: `HTTP ${res.status}` };
+    if (github && res.status === 403 && headers.Authorization !== undefined) {
+      return this.#retryAnonymous(url, headers, httpReason(res, github));
+    }
+    return parse(res, github);
+  }
+
+  /** トークンを付けた要求が上限でない 403 で終わったときの、認証なしのやり直し（1 回だけ） */
+  async #retryAnonymous(
+    url: string,
+    headers: Record<string, string>,
+    reason: string,
+  ): Promise<Fetched> {
+    const failed = (r: string): Fetched => ({
+      ok: false,
+      reason: `${reason}。認証なしのやり直し: ${r}`,
+    });
+    if (this.#anonymousLimited) return failed(GITHUB_LIMITED_SKIPPED);
+    const anonymous = Object.fromEntries(
+      Object.entries(headers).filter(([name]) => name !== "Authorization"),
+    );
+    this.retried.push({ url, reason });
+    const res = await this.#request(url, anonymous);
+    if (typeof res === "string") return failed(res);
+    if (isGithubLimit(res)) {
+      this.#anonymousLimited = true;
+      return failed(GITHUB_LIMITED);
+    }
+    if (res.status !== 200) return failed(httpReason(res, true));
+    return parse(res, true);
+  }
+
+  /** 要求を 1 回送る（送った URL を数える）。送れなければ理由を返す */
+  async #request(url: string, headers: Record<string, string>): Promise<HttpResponse | string> {
+    this.requested.push(url);
     try {
-      return { ok: true, data: JSON.parse(res.body), link: res.headers.link };
-    } catch {
-      return { ok: false, reason: "応答が JSON でない" };
+      return await this.#get(url, headers);
+    } catch (e) {
+      return `要求が失敗した（${(e as Error).name}）`;
     }
+  }
+}
+
+function parse(res: HttpResponse, github: boolean): Fetched {
+  if (res.status !== 200) return { ok: false, reason: httpReason(res, github) };
+  try {
+    return { ok: true, data: JSON.parse(res.body), link: res.headers.link };
+  } catch {
+    return { ok: false, reason: "応答が JSON でない" };
   }
 }
 
@@ -1466,7 +1538,10 @@ export async function main(argv: string[], deps: MainDeps = {}): Promise<number>
   if (result.skippedRepos.length > 0) {
     err(`読まなかったリポジトリ（--repo で渡していない）: ${result.skippedRepos.join("、")}\n`);
   }
-  // workflow のログで読めるように、1 件を 1 行で出す
+  // workflow のログで読めるように、1 件を 1 行で出す（理由は行の途中に置き、行頭を workflow のコマンドにしない）
+  for (const r of up.retried) {
+    err(`認証なしでやり直した\t${r.url}\t${r.reason}\n`);
+  }
   for (const e of result.errors) {
     err(
       `取れなかったもの\t${e.kind}\t${e.name}\t${e.reason}\t${e.locations.map(locationLabel).join(" ")}\n`,

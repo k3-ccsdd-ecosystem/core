@@ -11,8 +11,10 @@ import {
   checkTable,
   cloneSource,
   compareVersions,
+  GITHUB_MESSAGE_MAX,
   type HttpGet,
   type HttpResponse,
+  httpReason,
   inRange,
   KIND_IDS,
   locationLabel,
@@ -857,6 +859,184 @@ describe("取得の層", () => {
     await up.json("https://registry.npmjs.org/yaml/latest");
     await up.json("https://registry.npmjs.org/yaml/latest");
     expect(calls).toHaveLength(1);
+  });
+});
+
+/**
+ * GitHub の REST API のエラーの応答の見本。形（message、documentation_url、status）は 404 の実物の応答から取った。
+ * 403 の実物は、手元では返らず読めないため、同じ形で作った
+ */
+const githubError = (
+  status: number,
+  message: unknown,
+  headers: Record<string, string> = {},
+): HttpResponse => ({
+  status,
+  body: JSON.stringify({
+    message,
+    documentation_url: "https://docs.github.com/rest/releases/releases#get-the-latest-release",
+    status: String(status),
+  }),
+  headers,
+});
+
+const TRIVY_LATEST = "https://api.github.com/repos/aquasecurity/trivy/releases/latest";
+
+describe("GitHub の REST API の 403 と、認証なしのやり直し", () => {
+  /** トークンを付けた要求だけを、上限でない 403 にする（付けない要求は見本の上流） */
+  const forbiddenWithToken = (anonymous?: (url: string) => HttpResponse | undefined) => {
+    const { get, calls } = upstreamSample(true);
+    const wrapped: HttpGet = async (url, headers) => {
+      if (headers.Authorization !== undefined) {
+        calls.push({ url, headers });
+        return githubError(403, "Forbidden", { "x-ratelimit-remaining": "999" });
+      }
+      const r = anonymous?.(url);
+      if (r) {
+        calls.push({ url, headers });
+        return r;
+      }
+      return get(url, headers);
+    };
+    return { get: wrapped, calls };
+  };
+
+  it("トークンを付けた要求が上限でない 403 で、付けない要求が 200 なら、版を取れる", async () => {
+    const { get, calls } = forbiddenWithToken();
+    const up = new Upstream(get, "t0");
+    const repos = new Map([["actions", repo(ACTIONS_FILES)]]);
+    const result = await watch(TABLE, repos, up, { kinds: ["tool-defaults"] });
+    expect(result.errors).toEqual([]);
+    expect(result.updates.find((u) => u.name === "Trivy")?.latest).toBe("0.77.0");
+    const trivy = calls.filter((c) => c.url === TRIVY_LATEST);
+    expect(trivy.map((c) => c.headers.Authorization)).toEqual(["Bearer t0", undefined]);
+    // やり直しの要求も、トークンのほかのヘッダは同じ
+    expect(trivy[1]?.headers["X-GitHub-Api-Version"]).toBe("2022-11-28");
+    expect(up.retried).toContainEqual({ url: TRIVY_LATEST, reason: "HTTP 403（Forbidden）" });
+    // 送った要求の数に、やり直しも数える
+    expect(up.requested.filter((u) => u === TRIVY_LATEST)).toHaveLength(2);
+    // 同じ URL の 2 回目の呼び出しは、やり直しを含めて送らない
+    await up.json(TRIVY_LATEST);
+    expect(calls.filter((c) => c.url === TRIVY_LATEST)).toHaveLength(2);
+  });
+
+  it("やり直しも 200 でなければ、取れなかったものにし、理由に 2 つの要求の理由を書く", async () => {
+    const { get } = forbiddenWithToken((url) =>
+      url === TRIVY_LATEST ? githubError(403, "Forbidden again") : undefined,
+    );
+    const up = new Upstream(get, "t0");
+    expect(await up.json(TRIVY_LATEST)).toEqual({
+      ok: false,
+      reason: "HTTP 403（Forbidden）。認証なしのやり直し: HTTP 403（Forbidden again）",
+    });
+    expect(up.retried).toEqual([{ url: TRIVY_LATEST, reason: "HTTP 403（Forbidden）" }]);
+  });
+
+  it("やり直しが上限に当たったら、トークンを付けた残りの要求は送り、残りのやり直しは送らない", async () => {
+    const calls: { url: string; auth: boolean }[] = [];
+    const get: HttpGet = async (url, headers) => {
+      const auth = headers.Authorization !== undefined;
+      calls.push({ url, auth });
+      if (url.endsWith("/ok")) return json({ tag_name: "v1.0.0" });
+      return auth
+        ? githubError(403, "Forbidden")
+        : githubError(403, "API rate limit exceeded", { "x-ratelimit-remaining": "0" });
+    };
+    const up = new Upstream(get, "t0");
+    expect(await up.json("https://api.github.com/a")).toEqual({
+      ok: false,
+      reason: "HTTP 403（Forbidden）。認証なしのやり直し: GitHub の REST API の上限に当たった",
+    });
+    expect(await up.json("https://api.github.com/b")).toEqual({
+      ok: false,
+      reason:
+        "HTTP 403（Forbidden）。認証なしのやり直し: GitHub の REST API の上限に当たったため、要求を送らなかった",
+    });
+    expect((await up.json("https://api.github.com/ok")).ok).toBe(true);
+    expect(calls).toEqual([
+      { url: "https://api.github.com/a", auth: true },
+      { url: "https://api.github.com/a", auth: false },
+      { url: "https://api.github.com/b", auth: true },
+      { url: "https://api.github.com/ok", auth: true },
+    ]);
+    expect(up.retried.map((r) => r.url)).toEqual(["https://api.github.com/a"]);
+  });
+
+  it.each([
+    [
+      "トークンが無い実行の 403",
+      undefined,
+      "https://api.github.com/a",
+      403,
+      "HTTP 403（Forbidden）",
+    ],
+    ["トークンを付けた要求の 404", "t0", "https://api.github.com/a", 404, "HTTP 404（Forbidden）"],
+    ["トークンを付けた要求の 401", "t0", "https://api.github.com/a", 401, "HTTP 401（Forbidden）"],
+    ["GitHub でない入口の 403", "t0", "https://registry.npmjs.org/x/latest", 403, "HTTP 403"],
+  ])("%sは、やり直さない", async (_title, token, url, status, reason) => {
+    const calls: string[] = [];
+    const get: HttpGet = async (u) => {
+      calls.push(u);
+      return githubError(status, "Forbidden");
+    };
+    const up = new Upstream(get, token);
+    expect(await up.json(url)).toEqual({ ok: false, reason });
+    expect(calls).toEqual([url]);
+    expect(up.retried).toEqual([]);
+  });
+
+  it("トークンを付けた要求が上限の 403 なら、やり直さずに、残りの GitHub の要求を送らない", async () => {
+    const calls: string[] = [];
+    const get: HttpGet = async (url) => {
+      calls.push(url);
+      return githubError(403, "API rate limit exceeded", { "x-ratelimit-remaining": "0" });
+    };
+    const up = new Upstream(get, "t0");
+    expect((await up.json("https://api.github.com/a")).ok).toBe(false);
+    expect((await up.json("https://api.github.com/b")).ok).toBe(false);
+    expect(calls).toEqual(["https://api.github.com/a"]);
+    expect(up.retried).toEqual([]);
+  });
+
+  it.each([
+    [
+      "改行と制御文字は空白 1 つになる",
+      JSON.stringify({ message: "a\r\nb\tc\u0007d" }),
+      "HTTP 403（a b c d）",
+    ],
+    ["本文が JSON でなければ足さない", "<html>Forbidden</html>", "HTTP 403"],
+    ["message が文字列でなければ足さない", JSON.stringify({ message: 1 }), "HTTP 403"],
+    ["message が空白だけなら足さない", JSON.stringify({ message: " \n " }), "HTTP 403"],
+  ])("失敗の理由の message: %s", (_title, body, reason) => {
+    expect(httpReason({ status: 403, body, headers: {} }, true)).toBe(reason);
+  });
+
+  it(`失敗の理由の message は ${GITHUB_MESSAGE_MAX} 字で切れる`, () => {
+    const message = `${"あ".repeat(GITHUB_MESSAGE_MAX)}い`;
+    const reason = httpReason(githubError(403, message), true);
+    expect(reason).toBe(`HTTP 403（${"あ".repeat(GITHUB_MESSAGE_MAX)}）`);
+  });
+
+  it("やり直したことを、成功したときも、URL と初めの要求の理由で標準エラーに 1 行出す", async () => {
+    const err: string[] = [];
+    const { get } = forbiddenWithToken();
+    const code = await main(
+      ["--root", CORE_ROOT, "--kind", "tool-defaults", "--repo", "actions=x"],
+      {
+        get,
+        env: { GITHUB_TOKEN: "t0" },
+        stdout: () => {},
+        stderr: (s) => err.push(s),
+        source: (name, root) =>
+          name === "actions" ? repo(ACTIONS_FILES) : cloneSource(name, root),
+      },
+    );
+    const lines = err.join("").split("\n");
+    expect(lines.filter((l) => l.startsWith("認証なしでやり直した\t"))).toContain(
+      `認証なしでやり直した\t${TRIVY_LATEST}\tHTTP 403（Forbidden）`,
+    );
+    expect(lines.filter((l) => l.startsWith("取れなかったもの\t"))).toEqual([]);
+    expect(code).toBe(0);
   });
 });
 
