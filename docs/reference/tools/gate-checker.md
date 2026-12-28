@@ -118,6 +118,7 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
 
 - `pr-body` の結果は、標準出力にだけ出し、ファイルに書かない
 - `passed` は、`artifacts` では不合格の検査が 1 つも無ければ `true`。`record` では、判定記録が合格で、判定が Go・条件付き Go なら成果物も合格のとき `true`
+- 判定が「省略」（規則の `record.decisionsOmitted`）の `record` では、`checks` は判定記録の検査だけで、`artifactsPassed` は `true`、`passed` は判定記録の検査の合否、`ids` は空
 - `checks` の各要素は、`id`、`title`、`subitem`（成果物と判定記録の検査だけ）、`target`、`status`（`pass` / `fail` / `skip`）、`reason`、`findings`（`code`、`severity`、`message`、`file`、`line`）を持つ
 
 ## 3. 規則の書き方
@@ -147,7 +148,8 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
 - `gherkin[]` の項目: `files`、Feature と Scenario で定義する ID の種類、ファイル名との一致、最小の Scenario 数、必要なステップの種類
 - `consistency[]` の項目: `file` の節 `section` の表の各行で、`keyColumn` の ID の定義範囲に、`valueColumn` の `valueKind` の ID が書かれていること。`subitem` は、`--subitem` で絞るときの小項目
 - `coverage[]` の項目: `each`（対象の種類）に対し、`referencedIn` と `inSection`（どこかで参照されている）か、`contextReferences`（定義の範囲に別の種類の参照がある）。`severity` で警告にできる
-- `record` の項目: `artifacts[]` と同じ項目と、`decisionKey`、機械チェックの合格を前提とする判定の値、`handoff`（「引き渡し物」に要るパス。段階の文書の「判定と引き渡し物」の表と同じ並び。試験が表との一致を確かめる）
+- `record` の項目: `artifacts[]` と同じ項目と、`decisionKey`、機械チェックの合格を前提とする判定の値、`decisionsOmitted`（段階を行わない判定の値の配列。例: `["省略"]`）、`handoff`（「引き渡し物」に要るパス。段階の文書の「判定と引き渡し物」の表と同じ並び。試験が表との一致を確かめる）
+- `record` の判定記録の判定が `decisionsOmitted` の値のとき（[gates.md](../process/gates.md) の「判定記録」の「省略の判定記録」）、`--record` と `--pr-check` は、判定記録の記入欄の残り、ツール呼び出しの記法のタグだけの行、題、`fields` だけを検査し、`sections`、`tables`、引き渡し物の網羅と「対象」のコミット（下の項目）、段階の成果物・入力記録・ID の検査、`previous` を行わない。判定記録の検査の ID とタイトルは、ほかの値のときと同じ
 - `record` の検査は、規則の項目のほかに次を確かめる（[gates.md](../process/gates.md) の「判定記録」）
   - 「引き渡し物」の「パス」の列に `handoff` のパスがすべてある（`record.handoff.missing`。末尾の `/` と `` ` `` の有無は問わない）
   - 「対象」の「コミット」の列のコミットが HEAD の履歴にあり（`record.target.commit`）、そのコミットと作業ツリー（未追跡のファイルを含む）の間で `docs/<段階番号 2 桁>-<英名>/` に差が無い（`record.target.changed`）。`--root` が git の作業ツリーのトップでないとき（git の管理外、別のリポジトリの中のディレクトリ）と、コミットが 1 つも無いリポジトリでは確かめない
