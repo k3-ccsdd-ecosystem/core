@@ -543,6 +543,33 @@ describe("判定記録（--record）", () => {
     const { result } = gate(copyFixture("todo-pass"), 1);
     expect(result).toMatchObject({ passed: true, artifactsPassed: true, decision: null });
   });
+
+  it.each(["省略", "保留", "Go"])(
+    "「判定」の箇条が 2 つ（「人の判定」の節の外に「判定: %s」）は不合格で、判定は最初の箇条で読む（L476）",
+    (value) => {
+      const root = copyFixture("todo-pass");
+      edit(root, "gates/gate-1.md", "## 人の判定", `- 判定: ${value}\n\n## 人の判定`);
+      const { result } = gate(root, 1, true);
+      expect(errorCodes(result)).toEqual(["record.decision.multiple"]);
+      expect(result).toMatchObject({ passed: false, decision: value });
+      const found = result.checks
+        .flatMap((c) => c.findings)
+        .find((f) => f.code === "record.decision.multiple");
+      const line = read(root, "gates/gate-1.md").split("\n").lastIndexOf("- 判定: Go") + 1;
+      expect(found).toMatchObject({ file: "gates/gate-1.md", line });
+    },
+  );
+
+  it("コードブロックと HTML コメントの中の「判定」の箇条は数えない（L476）", () => {
+    const root = copyFixture("todo-pass");
+    edit(
+      root,
+      "gates/gate-1.md",
+      "### AI レビューの所見\n\nなし",
+      "### AI レビューの所見\n\nなし\n\n```text\n- 判定: 省略\n```\n\n<!--\n- 判定: 省略\n-->",
+    );
+    expect(errorCodes(gate(root, 1, true).result)).toEqual([]);
+  });
 });
 
 describe("省略の判定記録（--record。L468、L469）", () => {
@@ -585,6 +612,14 @@ describe("省略の判定記録（--record。L468、L469）", () => {
     const root = tempDir();
     write(root, "gates/gate-9.md", omittedRecord(9).replace("# GATE-9:", "# GATE-8:"));
     expect(errorCodes(gate(root, 9, true).result)).toEqual(["record.gate.id"]);
+  });
+
+  it.each(["省略", "Go"])("「判定」の箇条が 2 つ（2 つ目が「%s」）は不合格（L476）", (second) => {
+    const root = tempDir();
+    write(root, "gates/gate-9.md", `${omittedRecord(9)}\n- 判定: ${second}\n`);
+    const { result } = gate(root, 9, true);
+    expect(errorCodes(result)).toEqual(["record.decision.multiple"]);
+    expect(result).toMatchObject({ passed: false, decision: "省略" });
   });
 
   it.each(["Go", "条件付き Go", "保留", "No-Go"])(

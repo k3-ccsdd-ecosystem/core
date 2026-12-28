@@ -72,6 +72,7 @@ npm run check-spec-assets -- --repo skills-vendored=../skills-vendored --repo ac
 
 - `gate-checker/src/` を変えたら `npm run build` を実行し、`dist/` も一緒にコミットする（CI が src から作り直したものとの一致を検査する）
 - 完了条件を変えるときは、先に設計 PR で [docs/reference/process/gates.md](../reference/process/gates.md) を直し、実装 PR で規則（`gate-checker/rules/`）、テンプレート（`templates/`）、フィクスチャ（`gate-checker/test/fixtures/`）を合わせて直す。規則のキーを足したら [docs/reference/tools/gate-checker.md](../reference/tools/gate-checker.md) も直す。テンプレートと完了条件のずれは `gate-checker/test/templates.test.ts` が検出する
+- 全種類の規則（`gate-checker/rules/stage-<n>.json`）を変えるときは、同じ名前の app 用の規則（`gate-checker/rules-app/stage-<n>.json`）があれば、同じ変更を app 用の規則にも入れる（app 用の規則が持たない検査への変更を除く）。2 つのずれは `gate-checker/test/rules-app.test.ts` が検出する（app 用の規則で外す検査を変えるときは、先に設計 PR で gates.md の「種類 app の段階 6・7 の規則」を直し、この試験の外す検査も直す）
 - 段階を足すときは、`gate-checker/rules/stage-<n>.json`、`templates/<リポジトリ>/`、`docs/reference/process/stages/stage-<n を 2 桁>.md`、`claude/skills/` をそろえる。skill の `metadata.ccsdd-stage` と、`scripts/sync-core.ts` の `STAGE_TYPES`（段階と雛形の種類の対応）で、配る種類が決まる
 - skill（`claude/skills/`）が実行するコマンドを足すか変えたら、配る settings の allow に当たることを、settings の試験で照らす
   1. その skill を配る種類を、[sync-core リファレンス](../reference/ecosystem/sync-core.md) の「配布物」の「種類の決め方」で決める
@@ -443,14 +444,15 @@ git -C ../actions diff <前> <今> -- '*/action.yml'   # 取り込んだ外の�
 
 完了条件が変わった段階の決め方:
 
-1. core で `git diff --name-only <前> <今> -- gate-checker/rules/ gate-checker/dist/` を実行し、出たパスを下の表で段階にする
+1. core で `git diff --name-only <前> <今> -- gate-checker/rules/ gate-checker/rules-app/ gate-checker/dist/` を実行し、出たパスを下の表で段階にする
 2. actions で `git -C ../actions diff --name-only <前> <今> -- gate-check/` が 1 行でも出したら、段階 1〜12 を足す。雛形ごとの `git -C ../<雛形> diff <前> <今> -- .github/workflows/ci.yml` に、`gate-check` の job の差分（`uses:` の部品の SHA のほか）があるときも、段階 1〜12 を足す
-3. core で `git grep -n '"passing"' <今> -- gate-checker/rules/` を実行する。出た `stage-<m>.json` の `"passing"` の段階に、1・2 の段階が 1 つでもあれば、段階 m を足す
+3. core で `git grep -n '"passing"' <今> -- gate-checker/rules/ gate-checker/rules-app/` を実行する。出た `stage-<m>.json` の `"passing"` の段階に、1・2 の段階が 1 つでもあれば、段階 m を足す
 4. 1〜3 の段階を小さい順に並べる。どれも無ければ「なし」
 
 | 1 で出たパス | 段階 |
 |---|---|
 | `gate-checker/rules/stage-<n>.json` | 段階 n |
+| `gate-checker/rules-app/stage-<n>.json` | 段階 n |
 | `gate-checker/rules/ids.json` | 段階 1〜12 |
 | `gate-checker/dist/` の下 | `git diff -U0 <前> <今> -- docs/reference/process/gates.md` の `@@` の行の `+<行番号>` を、`git grep -n '^## ' <今> -- docs/reference/process/gates.md` の章の行番号に当てて決める。「段階 <n> の完了条件」の章は段階 n、「段階 3〜7 に共通の検査」の章は段階 3〜7、ほかの章は段階 1〜12。gates.md に差分が無ければ段階 1〜12 |
 

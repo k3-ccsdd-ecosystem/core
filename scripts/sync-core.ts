@@ -24,6 +24,8 @@ export const MAPPINGS: { from: string; to: string }[] = [
   { from: "templates/", to: ".ccsdd/templates/" },
   { from: "gate-checker/dist/", to: ".ccsdd/gate-checker/dist/" },
   { from: "gate-checker/rules/", to: ".ccsdd/gate-checker/rules/" },
+  // app 用の規則（L474）。種類 app にだけ、同じ名前の全種類の規則の代わりに、同じ配布先へ配る（classifySources）
+  { from: "gate-checker/rules-app/", to: ".ccsdd/gate-checker/rules/" },
   // 文書は core の docs/ と同じ相対パスで配る（L252）。how-to は無ければ配る物が無いだけ
   { from: "docs/how-to/stages/", to: ".ccsdd/docs/how-to/stages/" },
   { from: "docs/how-to/common.md", to: ".ccsdd/docs/how-to/common.md" },
@@ -83,6 +85,9 @@ const SETTINGS_SOURCE = /^claude\/settings(?:\.([^./]+))?\.json$/;
 const SKILL_SOURCE = /^claude\/skills\/([^/]+)\//;
 const AGENT_SOURCE = /^claude\/agents\/([^/]+)\.md$/;
 const TEMPLATE_SOURCE = /^templates\/([^/]+)\//;
+/** 全種類の完了条件の規則と、種類 app にだけ配る規則（app 用の規則。L474）の置き場 */
+export const RULES_DIR = "gate-checker/rules/";
+export const APP_RULES_DIR = "gate-checker/rules-app/";
 /** 輸入物のファイル: vendored/<種類>/skills/<skill 名>/<フォルダの中のパス>（L175） */
 export const VENDORED_SOURCE = /^vendored\/([^/]+)\/skills\/([^/]+)\/(.+)$/;
 
@@ -94,6 +99,8 @@ export function vendoredDest(source: string): string | undefined {
 
 const ALL_TYPES: ReadonlySet<RepoType> = new Set(TYPES);
 const NO_TYPES: ReadonlySet<RepoType> = new Set();
+const APP_ONLY: ReadonlySet<RepoType> = new Set(["app"]);
+const WITHOUT_APP: ReadonlySet<RepoType> = new Set(BASE_TYPES);
 
 /** 4 種類で決めた配る種類に APP_FROM_TYPES のどれかがあれば、app を足す（L472） */
 function withApp(types: ReadonlySet<RepoType>): ReadonlySet<RepoType> {
@@ -158,6 +165,8 @@ export function agentSkills(text: string): string[] {
  * - それ以外（rule、gate-checker、工程定義書、run-stage.sh）は全種類
  * - app（L472）: settings のほかは、上の決め方を app のほかの 4 種類で当てた結果に fe か infra があれば、app にも配る
  *   （subagent も、4 種類の skill の種類の共通部分に当てる）。templates/app/ と vendored/app/skills/ は app だけ
+ * - app 用の規則（L474）: gate-checker/rules-app/<名前> は app だけ。同じ名前の gate-checker/rules/<名前> は app に配らない
+ *   （spec・fe・be・infra には今のとおり配る）
  * 輸入物の skill 名が claude/skills/ の skill 名と重なれば誤り（L175）。
  * read は ref の時点のファイルの内容を返す（無ければ undefined）。
  */
@@ -207,8 +216,21 @@ export function classifySources(
     );
   }
 
+  const appRules = new Set(
+    sources.filter((s) => s.startsWith(APP_RULES_DIR)).map((s) => s.slice(APP_RULES_DIR.length)),
+  );
+
   const result = new Map<string, ReadonlySet<RepoType>>();
   for (const source of sources) {
+    // app 用の規則と、それと同じ名前の全種類の規則は、withApp を当てずに決める（L474）
+    if (source.startsWith(APP_RULES_DIR)) {
+      result.set(source, APP_ONLY);
+      continue;
+    }
+    if (source.startsWith(RULES_DIR) && appRules.has(source.slice(RULES_DIR.length))) {
+      result.set(source, WITHOUT_APP);
+      continue;
+    }
     const settings = SETTINGS_SOURCE.exec(source);
     const skill = SKILL_SOURCE.exec(source);
     const agent = AGENT_SOURCE.exec(source);
@@ -640,7 +662,8 @@ core の配布物を、雛形の種類（--type）に応じて対象リポジト
   全種類: claude/rules/、reviewer、ccsdd-gate、templates/common/、gate-checker の dist/ と rules/、docs の工程定義書と gate-checker リファレンス、run-stage.sh
   種類ごと: その種類の段階の skill（SKILL.md の metadata.ccsdd-stage）と subagent、templates/<種類>/、
             settings（spec は claude/settings.json、fe・be・infra・app は claude/settings.<種類>.json を .claude/settings.json に）
-  app: fe か infra に配るもの（settings を除く）と、claude/settings.app.json
+  app: fe か infra に配るもの（settings を除く）と、claude/settings.app.json。
+       gate-checker/rules-app/ の規則は app だけに、同じ名前の gate-checker/rules/ の規則の代わりに .ccsdd/gate-checker/rules/ へ
   輸入物: vendored/<種類>/skills/<skill 名>/ を .claude/skills/<skill 名>/ に（vendored/common/ は全種類）。
           skill 名が claude/skills/ の skill 名と重なれば誤り（終了コード 2）
 --type は初回（core.lock が無いとき）に必須。2 回目からは省略でき、core.lock の type を使う（type の無い core.lock は spec）。

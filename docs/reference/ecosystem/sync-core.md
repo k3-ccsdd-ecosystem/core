@@ -52,7 +52,8 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
 | `templates/be/` | be リポジトリの成果物テンプレート（段階 4・5） | `.ccsdd/templates/be/` | — | — | ○ | — | — |
 | `templates/infra/` | infra リポジトリの成果物テンプレート（段階 7） | `.ccsdd/templates/infra/` | — | — | — | ○ | ○ |
 | `templates/common/` | 全リポジトリ共通のテンプレート（判定記録、入力記録、実装の Issue と PR の本文） | `.ccsdd/templates/common/` | ○ | ○ | ○ | ○ | ○ |
-| `gate-checker/` | 完了条件の機械チェック CLI（TypeScript）。`rules/` に完了条件を宣言的に置く | `.ccsdd/gate-checker/`（`dist/` と `rules/`） | ○ | ○ | ○ | ○ | ○ |
+| `gate-checker/` | 完了条件の機械チェック CLI（TypeScript）。`rules/` に完了条件を宣言的に置く | `.ccsdd/gate-checker/`（`dist/` と `rules/`） | ○ | ○ | ○ | ○ | ○（`rules/` は、同じ名前の app 用の規則の無いものだけ） |
+| `gate-checker/rules-app/` | 種類 app にだけ配る完了条件の規則（app 用の規則。L474）。全種類の規則と同じ名前で置く | `.ccsdd/gate-checker/rules/`（同じ名前の全種類の規則の代わり） | — | — | — | — | ○ |
 | `claude/` | 製品リポジトリの AI 設定（rules / agents / skills） | `.claude/` | 下の 3 行 | 下の 3 行 | 下の 3 行 | 下の 3 行 | 下の 3 行 |
 | `claude/rules/`、`claude/agents/reviewer.md`、`claude/skills/ccsdd-gate/` | rule、品質担当の subagent、判定の skill | `.claude/` | ○ | ○ | ○ | ○ | ○ |
 | `claude/skills/` の段階の skill | 段階の skill | `.claude/skills/` | 段階 1・2 | 段階 3・6 | 段階 4・5 | 段階 7〜12 | 段階 3・6・7〜12 |
@@ -78,6 +79,7 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
   - スクリプト: `sync-core.ts` の `SCRIPT_TYPES` にあるスクリプトはその種類だけに配る（`aws-price.mjs` は infra と app だけ）。無いスクリプトは全種類に配る
   - 輸入物: 置き場のディレクトリ名（`vendored/common/` は全種類）。SKILL.md の `metadata.ccsdd-stage` は読まない。skill 名が `claude/skills/` の skill 名と重なると配布は終了コード 2。輸入の記録（`vendored/vendored.lock`）は配らない
   - app（L472）: settings のほかは、上の決め方を spec / fe / be / infra の 4 種類で当てた結果に fe か infra があるファイルを、app にも配る。subagent も、4 種類の skill の種類の共通部分に当てる（fe の skill と infra の skill を両方使う subagent は、どの種類にも配らない）。`templates/app/` と `vendored/app/skills/` は、置き場のディレクトリ名のとおり app だけに配る。settings は `claude/settings.app.json` だけを配り、fe と infra の settings は配らない
+  - 完了条件の規則（L474）: `gate-checker/rules-app/<名前>` は app だけに、`.ccsdd/gate-checker/rules/<名前>` へ配る。同じ名前の `gate-checker/rules/<名前>` は app に配らず、spec / fe / be / infra に配る。同じ名前の app 用の規則の無い規則は、全種類に配る。`core.lock` の `source` は、配った規則の core のパス
 - settings の中身
   - fe・be の settings は、spec の allow と deny に次を足したもの。依存の導入（`npm ci`、`npm install`）は許可しない
     - allow: `gh label list`、`gh label create`、`gh issue reopen`、本文を `.ccsdd/runs/pr-body-issue-` のファイルから渡す `gh pr edit`（実装ループの PR の本文の差し替え。L398）、`npm run build`。fe は `npm run e2e`、`npm run generate:api`、be は `npm run contract`

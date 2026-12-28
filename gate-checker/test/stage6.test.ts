@@ -4,7 +4,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { runGate } from "../src/run.ts";
-import { cleanup, edit, errorCodes, gate, RULES_DIR } from "./helpers.ts";
+import { cleanup, edit, errorCodes, gate, omittedRecord, RULES_DIR } from "./helpers.ts";
 import {
   createRemotes,
   productRoot,
@@ -207,6 +207,29 @@ describe("段階 6 の不合格例", () => {
       const c = result.checks.find((x) => x.id === "generated:api-schema");
       expect(c).toMatchObject({ status: "pass", findings: [] });
     });
+  });
+
+  it("全種類の規則では、6-1 の固定先の GATE-4・GATE-5 が省略の判定記録なら不合格（省略を Go と読まない。L475）", () => {
+    const commit = variantCommit(remotes, REPOS.be, {
+      "gates/gate-4.md": () => omittedRecord(4),
+      "gates/gate-5.md": () => omittedRecord(5),
+    });
+    const root = fe();
+    edit(root, INPUTS6, new RegExp(remotes.be, "g"), commit);
+    edit(root, SCHEMA, remotes.be, commit);
+    edit(root, E2E, /- be の対象コミット: .*/, `- be の対象コミット: ${commit}`);
+    const { result } = gate(root, 6);
+    expect(result.passed).toBe(false);
+    const c = result.checks.find((x) => x.id === "inputs:6-1");
+    // 4-5・5-4・5-6 の行ごとに、判定記録の判定が Go でも条件付き Go でもなく、引き渡し物にパスが無い
+    expect(c?.findings.map((f) => f.code)).toEqual([
+      "inputs.record.decision",
+      "inputs.record.handoff",
+      "inputs.record.decision",
+      "inputs.record.handoff",
+      "inputs.record.decision",
+      "inputs.record.handoff",
+    ]);
   });
 
   it("段階 3 の入力記録が無ければ、受け入れ条件を解決できない", () => {

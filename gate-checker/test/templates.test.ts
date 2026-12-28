@@ -1,8 +1,8 @@
-// テンプレート（templates/）と完了条件（rules/）のずれを検出する。
+// テンプレート（templates/）と完了条件（rules/ と、種類 app にだけ配る rules-app/）のずれを検出する。
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { collectTokens } from "../src/dtcg.ts";
 import { globFiles } from "../src/files.ts";
@@ -20,8 +20,10 @@ import {
   unquoteCell,
 } from "../src/markdown.ts";
 import { inputsArtifacts, loadRules } from "../src/run.ts";
-import type { ArtifactRule, TableRule } from "../src/types.ts";
+import type { ArtifactRule, StageRules, TableRule } from "../src/types.ts";
 import {
+  APP_RULE_STAGES,
+  appRulesDir,
   CORE_ROOT,
   cleanup,
   errorCodes,
@@ -36,12 +38,29 @@ import { commitAll, gitIn, gitInit } from "./remotes.ts";
 afterEach(cleanup);
 
 const stages = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-const rulesOf = (stage: number) => loadRules(RULES_DIR, stage).rules;
+type RulesOf = (stage: number) => StageRules;
+const rulesIn =
+  (dir: string): RulesOf =>
+  (stage) =>
+    loadRules(dir, stage).rules;
+const rulesOf = rulesIn(RULES_DIR);
+// 種類 app のリポジトリに配られる規則の並び（L474）。試験の収集の時に読むので、ここで作って afterAll で消す
+const appRules = appRulesDir();
+afterAll(() => rmSync(appRules, { recursive: true, force: true }));
 /** Markdown の成果物、入力記録、判定記録 */
-const artifactRules = (stage: number): ArtifactRule[] => {
-  const r = rulesOf(stage);
+const artifactRules = (stage: number, of: RulesOf = rulesOf): ArtifactRule[] => {
+  const r = of(stage);
   return [...inputsArtifacts(r), ...r.artifacts, r.record];
 };
+/** テンプレートと照らす規則: 全種類の規則の全段階と、app 用の規則の段階（名前の頭、段階、規則） */
+const ruleSets: [string, number, RulesOf][] = [
+  ...stages.map((stage): [string, number, RulesOf] => ["", stage, rulesOf]),
+  ...APP_RULE_STAGES.map((stage): [string, number, RulesOf] => [
+    "app 用の規則の",
+    stage,
+    rulesIn(appRules),
+  ]),
+];
 const text = (template: string) => readFileSync(join(TEMPLATES_DIR, template), "utf8");
 
 /** 表を探す節（perSubsection なら直下の節のどれか） */
@@ -54,8 +73,8 @@ function tableIn(doc: MarkdownDoc, t: TableRule): boolean {
   );
 }
 
-describe.each(stages)("段階 %i のテンプレート", (stage) => {
-  it.each(artifactRules(stage).map((a) => [a.id, a] as const))(
+describe.each(ruleSets)("%s段階 %i のテンプレート", (_set, stage, rulesOf) => {
+  it.each(artifactRules(stage, rulesOf).map((a) => [a.id, a] as const))(
     "%s: 必須節と表の列とフィールドがテンプレートにある",
     (_id, a) => {
       expect(a.template, `${a.id} に template がありません`).toBeDefined();
@@ -136,7 +155,7 @@ describe.each(stages)("段階 %i のテンプレート", (stage) => {
   });
 
   it("表の行の網羅（coverage）の値が、テンプレートの表の行にある", () => {
-    for (const a of artifactRules(stage)) {
+    for (const a of artifactRules(stage, rulesOf)) {
       for (const t of a.tables ?? []) {
         if (!t.coverage || t.perSubsection) continue;
         const doc = parseMarkdown(text(a.template ?? ""));

@@ -309,6 +309,9 @@ function fakeCore(): string {
     "templates/infra/07-nfr/requirements.md": "requirements\n",
     "gate-checker/dist/gate-check.mjs": "// dist\n",
     "gate-checker/rules/stage-3.json": "{}\n",
+    "gate-checker/rules/stage-4.json": "{}\n",
+    // app 用の規則（L474）: app にだけ、同じ名前の全種類の規則の代わりに配る
+    "gate-checker/rules-app/stage-3.json": '{"app":true}\n',
     "gate-checker/src/run.ts": "// src\n",
     "docs/reference/process/ids.md": "ids\n",
     "docs/reference/process/gates.md": "gates\n",
@@ -374,7 +377,9 @@ const COMMON = [
   ".ccsdd/docs/how-to/common.md",
   ".ccsdd/docs/how-to/stages/stage-03.md",
   ".ccsdd/gate-checker/dist/gate-check.mjs",
+  // stage-3.json は、app には app 用の規則、ほかの種類には全種類の規則を配る
   ".ccsdd/gate-checker/rules/stage-3.json",
+  ".ccsdd/gate-checker/rules/stage-4.json",
   ".ccsdd/scripts/run-stage.sh",
   ".ccsdd/templates/common/gate.md",
   ".ccsdd/templates/common/issue.md",
@@ -454,11 +459,24 @@ describe("種類ごとの配布物（偽の core）", () => {
       expect(sources.filter((s) => s.executable).map((s) => s.path)).toEqual([
         ".ccsdd/scripts/run-stage.sh",
       ]);
+      // app 用の規則は app にだけ、同じ名前の全種類の規則の代わりに配る。同じ名前の app 用の規則の無い規則は全種類（L474）
+      const ruleSource = (name: string) =>
+        sources.find((s) => s.path === `.ccsdd/gate-checker/rules/${name}`)?.source;
+      expect(ruleSource("stage-3.json")).toBe(
+        type === "app" ? "gate-checker/rules-app/stage-3.json" : "gate-checker/rules/stage-3.json",
+      );
+      expect(ruleSource("stage-4.json")).toBe("gate-checker/rules/stage-4.json");
 
       const dir = target();
       execFileSync("git", ["init", "-q", dir]);
       const { lock } = syncCore({ coreRoot: core, target: dir, type, now });
       expect(lock.type).toBe(type);
+      expect(
+        lock.files.find((f) => f.path === ".ccsdd/gate-checker/rules/stage-3.json")?.source,
+      ).toBe(ruleSource("stage-3.json"));
+      expect(readFileSync(join(dir, ".ccsdd/gate-checker/rules/stage-3.json"), "utf8")).toBe(
+        type === "app" ? '{"app":true}\n' : "{}\n",
+      );
       expect(JSON.parse(readFileSync(join(dir, ".claude/settings.json"), "utf8"))).toEqual({
         type,
       });
@@ -552,6 +570,34 @@ describe("種類ごとの配布物（偽の core）", () => {
     expect(existsSync(join(dir, ".ccsdd/templates/spec/02-ux/mvp.md"))).toBe(false);
     expect(checkTarget(dir, "fe").problems).toEqual([]);
   });
+
+  it("app 用の規則の無い版で配った app を、app 用の規則のある版で配り直すと、同じ配布先の全種類の規則を app 用の規則で置き換える（L474）", () => {
+    const core = fakeCore();
+    const withApp = gitIn(core, ["rev-parse", "HEAD"]).trim();
+    rmSync(join(core, "gate-checker/rules-app"), { recursive: true });
+    gitIn(core, ["add", "-A"]);
+    commitIn(core, "without app rules");
+    const withoutApp = gitIn(core, ["rev-parse", "HEAD"]).trim();
+    const RULE = ".ccsdd/gate-checker/rules/stage-3.json";
+
+    const dir = target();
+    execFileSync("git", ["init", "-q", dir]);
+    const first = syncCore({ coreRoot: core, target: dir, type: "app", ref: withoutApp, now });
+    expect(first.lock.files.find((f) => f.path === RULE)?.source).toBe(
+      "gate-checker/rules/stage-3.json",
+    );
+    expect(readFileSync(join(dir, RULE), "utf8")).toBe("{}\n");
+
+    const second = syncCore({ coreRoot: core, target: dir, ref: withApp, now });
+    expect(second.conflicts).toBe(false);
+    expect(second.actions.filter((a) => a.path === RULE).map((a) => a.action)).toEqual(["updated"]);
+    expect(second.lock.files.find((f) => f.path === RULE)?.source).toBe(
+      "gate-checker/rules-app/stage-3.json",
+    );
+    expect(readFileSync(join(dir, RULE), "utf8")).toBe('{"app":true}\n');
+    stageAll(dir);
+    expect(checkTarget(dir, "app").problems).toEqual([]);
+  });
 });
 
 describe("種類を決める frontmatter の読み方", () => {
@@ -617,9 +663,16 @@ describe("種類を決める frontmatter の読み方", () => {
       "vendored/app/skills/w/SKILL.md": "w\n",
       "scripts/aws-price.mjs": "// price\n",
       "scripts/run-stage.sh": "#!/usr/bin/env bash\n",
+      "gate-checker/rules/stage-6.json": "{}\n",
+      "gate-checker/rules/stage-1.json": "{}\n",
+      "gate-checker/rules-app/stage-6.json": "{}\n",
     };
     const types = classifySources(Object.keys(files), (p) => files[p]);
     const of = (p: string) => [...(types.get(p) ?? [])].sort();
+    // app 用の規則は app だけ、同じ名前の全種類の規則は app のほかの 4 種類（L474）
+    expect(of("gate-checker/rules-app/stage-6.json")).toEqual(["app"]);
+    expect(of("gate-checker/rules/stage-6.json")).toEqual(["be", "fe", "infra", "spec"]);
+    expect(of("gate-checker/rules/stage-1.json")).toEqual(["app", "be", "fe", "infra", "spec"]);
     expect(of("claude/skills/s-fe/SKILL.md")).toEqual(["app", "fe"]);
     expect(of("claude/skills/s-infra/SKILL.md")).toEqual(["app", "infra"]);
     expect(of("claude/skills/s-be/SKILL.md")).toEqual(["be"]);
@@ -670,10 +723,29 @@ describe("core の HEAD の配布物", () => {
   it("app: fe と infra に配るもの（settings を除く）をすべて配り、be だけ・spec だけに配るものと fe と infra の settings を配らない。配った .claude/settings.json は app の settings の写しで、core.lock の type は app（L472、L473）", () => {
     const sources = (t: RepoType) => listSources(CORE_ROOT, "HEAD", t).map((s) => s.source);
     const isSettings = (s: string) => /^claude\/settings(?:\.[^./]+)?\.json$/.test(s);
-    const fromFeInfra = [...new Set([...sources("fe"), ...sources("infra")])].filter(
-      (s) => !isSettings(s),
+    // app 用の規則（L474）は、同じ名前の全種類の規則の代わりに配る。HEAD の app 用の規則から求める
+    const appRules = gitIn(CORE_ROOT, [
+      "ls-tree",
+      "-r",
+      "--name-only",
+      "HEAD",
+      "--",
+      "gate-checker/rules-app/",
+    ])
+      .split("\n")
+      .filter(Boolean);
+    const replaced = appRules.map((s) =>
+      s.replace("gate-checker/rules-app/", "gate-checker/rules/"),
     );
-    expect([...sources("app")].sort()).toEqual([...fromFeInfra, "claude/settings.app.json"].sort());
+    const fromFeInfra = [...new Set([...sources("fe"), ...sources("infra")])].filter(
+      (s) => !isSettings(s) && !replaced.includes(s),
+    );
+    expect([...sources("app")].sort()).toEqual(
+      [...fromFeInfra, ...appRules, "claude/settings.app.json"].sort(),
+    );
+    for (const t of ["spec", "fe", "be", "infra"] as const) {
+      expect(sources(t).filter((s) => s.startsWith("gate-checker/rules-app/"))).toEqual([]);
+    }
     const feInfra = new Set([...sources("fe"), ...sources("infra")]);
     const beOrSpecOnly = [...sources("be"), ...sources("spec")].filter((s) => !feInfra.has(s));
     expect(beOrSpecOnly.length).toBeGreaterThan(0);

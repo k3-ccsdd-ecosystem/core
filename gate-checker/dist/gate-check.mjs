@@ -20369,7 +20369,7 @@ function checkRecord(root, rules, artifactsPassed) {
   const result = checkArtifact(root, { ...rule, required: true }, "record");
   if (!existsSync2(join3(root, rule.path))) return { check: result, decision: null };
   const doc = parseMarkdown(readText(root, rule.path));
-  result.findings.push(...checkRecordTitle(doc, rules));
+  result.findings.push(...checkRecordTitle(doc, rules), ...checkDecisionCount(doc, rule));
   const decision = findFields(doc, rule.decisionKey)[0];
   if (decision && rule.decisionsRequiringPass.includes(decision.value) && !artifactsPassed) {
     result.findings.push({
@@ -20396,6 +20396,16 @@ function checkRecordTitle(doc, rules) {
     }
   ];
 }
+function checkDecisionCount(doc, rule) {
+  const fields = findFields(doc, rule.decisionKey);
+  return fields.slice(1).map((f) => ({
+    code: "record.decision.multiple",
+    severity: "error",
+    message: `「${rule.decisionKey}」の箇条が ${fields.length} 件あります（判定は最初の箇条「${fields[0]?.value ?? ""}」で読みます）。「人の判定」の節の 1 件だけを残してください`,
+    file: rule.path,
+    line: f.line
+  }));
+}
 function omittedDecision(root, rules) {
   const rule = rules.record;
   if (!exists(root, rule.path)) return null;
@@ -20417,7 +20427,8 @@ function checkOmittedRecord(root, rules) {
     "record"
   );
   if (!exists(root, rule.path)) return result;
-  result.findings.push(...checkRecordTitle(parseMarkdown(readText(root, rule.path)), rules));
+  const doc = parseMarkdown(readText(root, rule.path));
+  result.findings.push(...checkRecordTitle(doc, rules), ...checkDecisionCount(doc, rule));
   return finalize(result);
 }
 function columnValues(doc, sectionName, column) {
