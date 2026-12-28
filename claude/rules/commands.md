@@ -33,7 +33,7 @@
 | 制約一覧と入力記録を読む | `git show <コミット>:<パス>` |
 | 影響の一覧を変更の Issue のコメントにする | `gh issue comment <番号> --body-file .ccsdd/runs/impact-<番号>.md`（この形のまま。本文はこのファイルからだけ渡す） |
 
-段階 3〜12 では、加えて次のコマンドを使う（fe・be の settings の allow にある。infra の settings の allow には、段階のラベル、Issue を再び開くコマンド、PR の本文の差し替えがあり、`npm run build`・`npm run contract`・`npm run generate:api`・`npm run e2e` が無い。段階 7〜10 はそれらの npm のコマンドを使わない）:
+段階 3〜12 では、加えて次のコマンドを使う（fe・be の settings の allow にある。アプリのリポジトリの settings の allow は fe と同じで、`npm run generate:api` が無い。infra の settings の allow には、段階のラベル、Issue を再び開くコマンド、PR の本文の差し替えがあり、`npm run build`・`npm run contract`・`npm run generate:api`・`npm run e2e` が無い。段階 7〜10 はそれらの npm のコマンドを使わない）:
 
 | すること | コマンド |
 |---|---|
@@ -58,13 +58,13 @@
 | Issue を再び開く | `gh issue reopen <番号> --comment "<1 行のコメント>"` |
 | 他リポジトリの段階の Issue（6-4 の be） | `gh issue list --repo <組織>/<リポジトリ> --label stage-<n> --state all --limit 500 --json number,title,state` |
 | 他リポジトリの Issue を再び開く（6-4 の be） | `gh issue reopen --repo <組織>/<リポジトリ> <番号> --comment "<1 行のコメント>"` |
-| 評価の対象が最後に変わったコミット（3-8 の対象コミット。fe だけ） | `git log -1 --format=%H -- . <除くパスの指定>`（除くパスの指定は `ccsdd-ui-mock` の 3-8 の並びのまま） |
+| 評価の対象が最後に変わったコミット（3-8 の対象コミット。fe とアプリのリポジトリだけ） | `git log -1 --format=%H -- . <除くパスの指定>`（除くパスの指定は `ccsdd-ui-mock` の 3-8 の並びのまま） |
 | Issue の PR | `gh pr list --head issue-<番号> --state open --json number,url,baseRefName` |
 | 実装の PR の CI | `gh pr checks issue-<番号>` |
 | コードの検査 | `npm run lint`、`npm run typecheck`、`npm test`、`npm run build` |
 | 契約の検証（be） | `npm run contract` |
 | API クライアントの生成（fe） | `npm run generate:api` |
-| E2E（fe） | `npm run e2e` |
+| E2E（fe、アプリのリポジトリ） | `npm run e2e` |
 | 入力記録の固定先の取り出し | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --export-inputs .ccsdd/inputs` |
 | 実装の PR の本文の検査 | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --pr-body .ccsdd/runs/pr-body-issue-<番号>.md --issue .ccsdd/runs/issue-pr-body-<番号>.json --request-issues .ccsdd/runs/request-issues-<番号>.json`（PR の向き先が main で、`origin/stage-<n>` があるときは、末尾に `--defs-ref origin/stage-<n>` を足す。L399） |
 | 既にある実装の PR の本文の差し替え（実装ループの起動し直し） | `gh pr edit <PR の番号> --body-file .ccsdd/runs/pr-body-issue-<番号>.md`（この形のまま。本文はこのファイルからだけ渡す。L398） |

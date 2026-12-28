@@ -664,7 +664,7 @@ git log --oneline -1 <core.lock の commit>..<先頭の版の core のコミッ�
 
 依存を上げる:
 
-- fe・be の依存（雛形が持つ `package.json`、`package-lock.json`）は、製品で上げない。雛形の依存を上げた版の公開を待ち、「core への追従」で上げる
+- fe・be・app の依存（雛形が持つ `package.json`、`package-lock.json`）は、製品で上げない。雛形の依存を上げた版の公開を待ち、「core への追従」で上げる
 - infra の provider の lock（製品が持つ）は、この章の手順で、コードだけの変更として段階 8 の実装ループで上げる
 
 代行:
