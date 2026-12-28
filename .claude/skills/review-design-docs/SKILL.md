@@ -33,7 +33,7 @@ description: エコシステムの設計文書（docs/README.md、docs/explanati
 |---|---|
 | V1 設計の言葉 | 機能仕様書で、資材のパス（`claude/`、`templates/`、`scripts/`、`gate-checker/`、`.github/`）、CLI のオプション（`--`）、コード上の識別子を検索する。gates.md で、規則の JSON のキー名、CLI のオプション、結果 JSON のフィールド名を検索する |
 | V2 1 つの規則が 1 か所 | 規則の文言の特徴的な部分（10〜20 文字）で `docs/` を検索し、2 か所以上にあれば重複の候補にする |
-| V3 範囲の外 | 段階 7 以降の小項目 ID、製品固有の語、管理側の語（PoC、WBS、版の呼び名）、PR 番号、経緯の語（実測、当初）を検索する |
+| V3 範囲の外 | 製品固有の語、管理側の語（PoC、WBS、版の呼び名）、PR 番号、経緯の語（実測、当初）を検索する |
 | V4 構成 | 各文書の冒頭の「結論:」と「この文書の構成:」、各章の先頭の役割の 1 行、手順の行の矢印（→）、表のセルの文の数を見る |
 | V5 食い違い | 用語の定義の重複、節の名前での参照と見出しの一致、リンクの解決、機能一覧の機能 ID と機能の節の見出しの一致を見る |
 | V6 1 つの変更が 1 か所の差分 | 1 行に複数の手順や条件が並ぶ行、200 文字を超える行を探す |
@@ -42,12 +42,12 @@ description: エコシステムの設計文書（docs/README.md、docs/explanati
 
 ### 資材との照合（V8）
 
-1. 雛形（template-spec、template-fe、template-be）の手元のクローンごとに、`git -C <クローン> log -1 --format=%H` が雛形の main の最新（`gh api repos/k3-ccsdd-ecosystem/<雛形>/commits/main --jq .sha`）と同じかを確かめる
-2. core のクローンで、雛形のクローンを渡して対応表を検査する: `npm run check-spec-assets -- --repo template-spec=<パス> --repo template-fe=<パス> --repo template-be=<パス>`
+1. skills-vendored、actions、すべての雛形（template-spec、template-fe、template-be、template-infra、template-app）の手元のクローンごとに、`git -C <クローン> log -1 --format=%H` が、そのリポジトリの main の最新（`gh api repos/k3-ccsdd-ecosystem/<リポジトリ>/commits/main --jq .sha`）と同じかを確かめる
+2. core のクローンで、1 のクローンを渡して対応表を検査する（core の保守の「core の変更」のコマンドと同じリポジトリ）: `npm run check-spec-assets -- --repo skills-vendored=<パス> --repo actions=<パス> --repo template-spec=<パス> --repo template-fe=<パス> --repo template-be=<パス> --repo template-infra=<パス> --repo template-app=<パス>`
 3. 不一致の `asset.orphan` を「対応表に無い資材」、`path.missing` を「対応表のパスが無い」として所見にする
 4. 文書に書いたコマンド、オプション、終了コード、ファイル名を、資材で検索して確かめる。違えば「文書と資材の不一致」として所見にする
 
-- クローンが無い、または main の最新と違う雛形は、`--repo` で渡さずに検査し、その雛形を「未確認」と書く。クローンを pull やブランチの切り替えで変えない
+- クローンが無い、または main の最新と違うリポジトリは、`--repo` で渡さずに検査し、そのリポジトリを「未確認」と書く。クローンを pull やブランチの切り替えで変えない
 
 ## 報告の形
 

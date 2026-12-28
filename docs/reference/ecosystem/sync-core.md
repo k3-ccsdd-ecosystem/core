@@ -69,8 +69,8 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
 | `scripts/check-spec-assets.ts` | 機能と資材の対応表（`docs/reference/ecosystem/assets.yaml`）の検査（core と、`--repo` で渡した雛形） | 配布しない | — | — | — | — | — |
 | `scripts/watch-upstream.ts` | 外の版と脆弱性の見張り（読む場所の表 `docs/reference/ecosystem/watch-upstream.yaml` のとおりに版を読み、上流と比べ、表と実物を照らす。照らすだけのときは `--check`） | 配布しない | — | — | — | — | — |
 | `scripts/watch-upstream-issues.ts` | 見張りの結果の JSON から、ラベル `検知` の core の Issue を作り、前の実行のまとめを閉じる | 配布しない | — | — | — | — | — |
-| `.github/workflows/ci.yml` | lint / typecheck / test / build と、輸入物の照合と、対応表の検査（4 つの雛形の main を取得して渡す） | 配布しない | — | — | — | — | — |
-| `.github/workflows/watch-upstream.yml` | 外の版と脆弱性の見張りの定期の workflow（7 つのリポジトリの main を取得して見張りのスクリプトを実行し、検知の Issue を作る） | 配布しない | — | — | — | — | — |
+| `.github/workflows/ci.yml` | lint / typecheck / test / build と、輸入物の照合と、対応表の検査（すべての雛形の main を取得して渡す） | 配布しない | — | — | — | — | — |
+| `.github/workflows/watch-upstream.yml` | 外の版と脆弱性の見張りの定期の workflow（8 つのリポジトリの main を取得して見張りのスクリプトを実行し、検知の Issue を作る） | 配布しない | — | — | — | — | — |
 | `.claude/skills/review-design-docs/` | core の作業用の skill（設計文書のレビュー。機能仕様書の F8-3） | 配布しない | — | — | — | — | — |
 
 - 種類の決め方

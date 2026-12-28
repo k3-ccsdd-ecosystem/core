@@ -3,7 +3,7 @@
 #
 # パスの書き方: リポジトリのルートからの相対パス。末尾が / ならそのディレクトリの下のすべて。* と ** は glob。
 # 1 つの資材が複数の機能に属してよい。
-# 検査（npm run check-spec-assets。CI は skills-vendored と actions と 4 つの雛形の main を --repo で渡して実行する。L144、L256、L266）:
+# 検査（npm run check-spec-assets。CI は skills-vendored と actions とすべての雛形の main を --repo で渡して実行する。L144、L256、L266、L497）:
 #   - 機能 ID が functions.md の機能一覧と一致する
 #   - 対応表のパスが、そのリポジトリに存在する（skills-vendored、actions、雛形は --repo で渡したものだけ）
 #   - coverage.<リポジトリ>.include の下のファイル（exclude を除く）が、いずれかの機能に属する
@@ -95,6 +95,22 @@ coverage:
         reason: 雛形のライセンス。機能を実現する資材ではない
       - path: docs/decisions-local.md
         reason: 雛形の決定記録（TI）。設計文書で、機能を実現する資材ではない
+  template-app:
+    include:
+      - "**"
+    exclude:
+      - path: .claude/
+        reason: core の配布物の写し。core.lock との照合は雛形の CI の core-lock（F5-3）
+      - path: .ccsdd/
+        reason: core の配布物の写し。core.lock との照合は雛形の CI の core-lock（F5-3）
+      - path: LICENSE
+        reason: 雛形のライセンス。機能を実現する資材ではない
+      - path: docs/decisions-local.md
+        reason: 雛形の決定記録（template-app の暫定決定）。設計文書で、機能を実現する資材ではない
+      - path: "**/*.test.ts"
+        reason: 雛形のスクリプトの試験。機能を確かめる側で、実現する資材ではない
+      - path: "**/*.test.tsx"
+        reason: 雛形のアプリの骨組みと部品の試験。機能を確かめる側で、実現する資材ではない
 
 functions:
   # F1 工程の実行
@@ -209,6 +225,23 @@ functions:
       - .github/workflows/ci.yml # job code-check
       - .github/workflows/pr-body.yml # PR 本文の検査
       - .github/workflows/close-issues.yml # マージの後の Issue のクローズ
+    template-app:
+      - CLAUDE.md # 構成規約（モックと画面の中の保存の切り替え（L160）、保存の失敗（画面仕様の「通信のエラー」の行の表示）を含む）
+      - package.json # 依存と、lint・typecheck・test・build・dev:storage・start・package のコマンド、Electron Forge の設定の場所（config.forge）
+      - package-lock.json
+      - tsconfig.json
+      - biome.json
+      - vite.config.ts # 画面のビルドと単体試験の設定（環境変数の置き換えを試験ごとに戻す）。Electron Forge と共有し、Forge から読まれたときは画面の中の保存で動かす
+      - src/test/setup.ts # 単体試験の設定（画面の中の保存を試験ごとに空にする）
+      - src/mock/data-source.ts # モックと画面の中の保存の切り替え（isMock。L160）
+      - scripts/inputs.ts # 入力記録と取り出し先の読み方
+      - scripts/run-bin.ts # --export-inputs の実行
+      - scripts/electron/forge.config.ts # Electron Forge の設定（実行ファイルを作る。インストーラは作らない）
+      - scripts/electron/vite.main.config.mts # main process の Vite の設定
+      - scripts/electron/vite.preload.config.mts # preload の Vite の設定
+      - .github/workflows/ci.yml # job code-check
+      - .github/workflows/pr-body.yml # PR 本文の検査
+      - .github/workflows/close-issues.yml # マージの後の Issue のクローズ
     actions:
       - pr-body/action.yml # PR 本文の検査の部品
       - close-issues/action.yml # マージの後の Issue のクローズの部品
@@ -298,6 +331,8 @@ functions:
       - .gitignore # .ccsdd/inputs/
     template-infra:
       - .gitignore # .ccsdd/inputs/
+    template-app:
+      - .gitignore # .ccsdd/inputs/
   F2-5:
     core:
       - claude/rules/git-issue-pr.md
@@ -313,6 +348,8 @@ functions:
       - .github/workflows/pr-body.yml
     template-infra:
       - .github/workflows/pr-body.yml # 段階 8 以降の実装の PR のため
+    template-app:
+      - .github/workflows/pr-body.yml
     actions:
       - pr-body/action.yml # 実装の PR の本文の検査の部品。Issue のコメントのうち書き手の条件に合うものの番号の依頼の Issue を集めて渡す（L434）
 
@@ -383,6 +420,9 @@ functions:
     template-infra:
       - .github/workflows/ci.yml # job gate-check、stage-issues
       - .github/rulesets/main.json # required_status_checks
+    template-app:
+      - .github/workflows/ci.yml # job gate-check、stage-issues
+      - .github/rulesets/main.json # required_status_checks
     actions:
       - gate-check/action.yml # PR ごとの成果物と判定記録の検査の部品
       - stage-issues/action.yml # 段階の実装の Issue の完了の検査の部品
@@ -431,6 +471,9 @@ functions:
     template-infra:
       - .github/rulesets/main.json
       - .github/rulesets/stage.json
+    template-app:
+      - .github/rulesets/main.json
+      - .github/rulesets/stage.json
   F4-3:
     core:
       - claude/settings.json # permissions.deny（Read）
@@ -454,6 +497,9 @@ functions:
       - .gitignore # .env 系、.claude/settings.local.json
       - README.md # 「製品リポジトリの作り方」の secret scanning と push protection の有効化（L234）
     template-infra:
+      - .gitignore # .env 系、.claude/settings.local.json
+      - README.md # 「製品リポジトリの作り方」の secret scanning と push protection の有効化（L234）
+    template-app:
       - .gitignore # .env 系、.claude/settings.local.json
       - README.md # 「製品リポジトリの作り方」の secret scanning と push protection の有効化（L234）
   F4-4:
@@ -496,6 +542,9 @@ functions:
     template-infra:
       - core.lock
       - .gitattributes
+    template-app:
+      - core.lock
+      - .gitattributes
   F5-3:
     core:
       - scripts/sync-core.ts # --check
@@ -510,6 +559,9 @@ functions:
       - .github/rulesets/main.json # required_status_checks
     template-infra:
       - .github/workflows/ci.yml # job core-lock（--type infra）
+      - .github/rulesets/main.json # required_status_checks
+    template-app:
+      - .github/workflows/ci.yml # job core-lock（--type app）
       - .github/rulesets/main.json # required_status_checks
     actions:
       - core-lock/action.yml # 配布物と core.lock の照合の部品
@@ -555,6 +607,10 @@ functions:
       - .github/workflows/ci.yml # 部品の呼び出しと版（SHA）
       - .github/workflows/pr-body.yml
       - .github/workflows/close-issues.yml
+    template-app:
+      - .github/workflows/ci.yml # 部品の呼び出しと版（SHA）
+      - .github/workflows/pr-body.yml
+      - .github/workflows/close-issues.yml
   F5-7:
     core:
       - docs/reference/ecosystem/changelog.md # 変更履歴。公開した版、1 件の欄、1 件の形（L418、L419）。配布しない
@@ -565,7 +621,7 @@ functions:
       - docs/reference/ecosystem/watch-upstream.yaml # 読む場所の表（L443）。配布しない
       - docs/reference/ecosystem/watch-upstream.md # 使い方、結果の形、終了コード、検知の Issue の題と本文。配布しない
       - scripts/watch-upstream-issues.ts # 結果の形の確かめ、まとめの Issue と公表・名前・版ごとの Issue の作成、重ねない決まり、前の実行のまとめを閉じること（L446、L484）
-      - .github/workflows/watch-upstream.yml # 週に 1 回と手動の起動、同時に 2 つ動かさないこと、7 つのリポジトリの main の取得、2 つの job の権限、artifact での結果の受け渡し（L446）
+      - .github/workflows/watch-upstream.yml # 週に 1 回と手動の起動、同時に 2 つ動かさないこと、8 つのリポジトリの main の取得、2 つの job の権限、artifact での結果の受け渡し（L446、L498）
       - docs/how-to/maintain.md # 「外の版と脆弱性の見張り」（workflow の手動の起動、検知の Issue の読み方、読む場所の表の直し方）
 
   # F6 リポジトリの生成と保護
@@ -607,6 +663,21 @@ functions:
       - gates/.gitkeep
       - .github/workflows/
       - .github/rulesets/
+    template-app:
+      - README.md # 「製品リポジトリの作り方」
+      - docs/03-ui/screens/.gitkeep
+      - docs/03-ui/mock-data/.gitkeep
+      - docs/06-integration/.gitkeep
+      - gates/.gitkeep
+      - .github/workflows/
+      - .github/rulesets/
+      - index.html # アプリの骨組み（stage-03.md の「入力と成果物」）
+      - src/main.tsx # アプリの骨組み
+      - src/App.tsx # アプリの骨組み
+      - src/config.ts # アプリの骨組み（製品の名前 appName。Electron の設定も読む）
+      - src/env.d.ts # アプリの骨組み（設定値の型）
+      - scripts/electron/main.ts # Electron の main process（画面を 1 つの窓に開き、画面の中の保存の置き場を製品ごとに分ける）
+      - scripts/electron/preload.ts # Electron の preload（画面に何も公開しない）
   F6-2:
     core:
       - .github/rulesets/main.json # core の main（削除と force push の禁止、PR の必須、必須ステータスチェック。L233）
@@ -633,6 +704,10 @@ functions:
       - .github/rulesets/main.json
       - .github/rulesets/stage.json # stage-* と issue-*
       - README.md # 「製品リポジトリの作り方」の ruleset の適用
+    template-app:
+      - .github/rulesets/main.json
+      - .github/rulesets/stage.json # stage-* と issue-*
+      - README.md # 「製品リポジトリの作り方」の ruleset の適用
   F6-3:
     core:
       - claude/rules/git-issue-pr.md
@@ -646,6 +721,9 @@ functions:
       - README.md # 「製品リポジトリの作り方」の delete_branch_on_merge の適用
       - .github/rulesets/stage.json
     template-infra:
+      - README.md # 「製品リポジトリの作り方」の delete_branch_on_merge の適用
+      - .github/rulesets/stage.json
+    template-app:
       - README.md # 「製品リポジトリの作り方」の delete_branch_on_merge の適用
       - .github/rulesets/stage.json
   F6-4:
@@ -673,6 +751,8 @@ functions:
     template-be:
       - .gitignore # .ccsdd/runs/
     template-infra:
+      - .gitignore # .ccsdd/runs/
+    template-app:
       - .gitignore # .ccsdd/runs/
 
   # F8 エコシステムの変更の受け付けと検証
@@ -713,6 +793,13 @@ functions:
       - src/mock/fixed-style.ts # 状態の選択、初期の表示に戻す操作、カラーモードの切り替えの、製品のトークンを使わない決まった見た目
       - src/mock/design/scheme.ts # 動くモックのカラーモードの切り替え（L170）
       - src/mock/data-source.ts # 接続の後もモックの起動はモックデータ（L160）
+    template-app:
+      - CLAUDE.md # 評価結果に写す依存の導入とモックの起動のコマンド、開く URL、状態を選ぶ欄と初期の表示に戻す方法、カラーモードを切り替える欄の名前（L170）
+      - src/mock/useMockState.ts # モックデータの状態の選択
+      - src/mock/MockStatePicker.tsx # 評価者が状態を選ぶ欄と、初期の表示に戻す操作、カラーモードを切り替える欄（L170）
+      - src/mock/fixed-style.ts # 状態の選択、初期の表示に戻す操作、カラーモードの切り替えの、製品のトークンを使わない決まった見た目
+      - src/mock/design/scheme.ts # 動くモックのカラーモードの切り替え（L170）
+      - src/mock/data-source.ts # 画面の中の保存への置き換えの後も、モックの起動はモックデータ（L160）
   F9-2:
     core:
       - claude/settings.be.json # npm run contract の allow
@@ -779,6 +866,18 @@ functions:
       - src/app.ts # CORS
       - src/routes/health.ts # GET /health
       - src/db.ts # node:sqlite（ミドルウェアを要らない）
+    template-app:
+      - .github/workflows/ci.yml # job e2e
+      - package.json # e2e・dev:storage のコマンドと、@playwright/test、playwright-bdd
+      - playwright.config.ts # 画面の起動（npm run dev:storage。BE を起動しない）、ステップの定義、1 ワーカー
+      - e2e/steps/.gitkeep # E2E のステップ定義の置き場。job e2e が動く条件
+      - scripts/e2e.ts # npm run e2e（BE を起動しない）
+      - scripts/e2e-data.ts # 前提のデータの値（モックデータの状態）と、画面の中の保存への入れ方（seedStorage。L161）
+      - CLAUDE.md # 前提のデータの入れ方とステップの定義の置き場（L161）
+      - scripts/inputs.ts # 取り出した .feature（段階 3 の入力記録だけを読む）
+      - scripts/run-bin.ts # --export-inputs、bddgen、playwright の実行
+      - vite.config.ts # 開発サーバのポート（strictPort）
+      - README.md # 「製品リポジトリの作り方」のブラウザの導入
   F9-5:
     core:
       - claude/skills/ccsdd-ui-mock/SKILL.md # 3-3（要件の伝達と案の選択の対話、記録の前の確認、人のアカウントの既定、案の作成（frontend-design の読み込み、使う指針と優先の順。L179）、作り直しでの採用した案の引き継ぎ、要件を伝え直したときの採用した案の記入欄への戻し、依頼の Issue の所有者の決定の画面仕様への反映と止まる条件・作り直しでの引き継ぎ・実装の Issue の再オープン（L239、L240））
@@ -797,6 +896,26 @@ functions:
       - claude/settings.fe.json # gh api user --jq .login（人のアカウントの既定）の allow、雛形の部品（src/mock/）の Edit の deny
       - claude/settings.app.json # gh api user --jq .login（人のアカウントの既定）の allow、雛形の部品（src/mock/）の Edit の deny
     template-fe:
+      - CLAUDE.md # 見た目（部品の型の当て方、状態に応じた見え方の当て方と試験（L242）、トークンの参照、トークン以外の値の決まり）、デザイン方針に写す見本の起動・見本を開く URL・案とカラーモードを切り替える欄の名前
+      - package.json # lint と check:design（トークン以外の色・寸法・書体の値の検査）
+      - .github/workflows/ci.yml # job code-check の lint
+      - scripts/check-design-values.ts # npm run check:design
+      - scripts/design-values.ts # 検査の対象と、見つける値・書いてよい値
+      - src/mock/fixed-style.ts # 見本の案とカラーモードの切り替えの、製品のトークンを使わない決まった見た目
+      - src/mock/design/names.ts # 必須の名前と型、designVar
+      - src/mock/design/dtcg.ts # Format Module の JSON の読み込み（参照の解決、CSS の値）
+      - src/mock/design/catalog.ts # 見本の案とカラーモード（案の表、ダークモードの要否）、製品の画面に当てる見た目
+      - src/mock/design/sources.ts # 製品のデザイントークン、デザイン指示書、デザイン方針の読み込み
+      - src/mock/design/default.dtcg.json # 雛形の既定の値（トークンのファイルが無いときと読めない名前）
+      - src/mock/design/default.dark.dtcg.json # 雛形の既定のダークモードのトークン
+      - src/mock/design/vars.ts # CSS のカスタムプロパティと、ダークモードの当て方（prefers-color-scheme と、動くモックで選んだカラーモード）
+      - src/mock/design/app.ts # 製品の画面に当てる見た目（採用したトークン）の適用
+      - src/mock/design/parts.ts # 部品の型のクラス（part）
+      - src/mock/design/parts.css # 部品の型ごとのスタイル（フォーカス・無効・違反時の見た目）
+      - src/mock/design/Samples.tsx # 見本と、案とカラーモードの切り替え
+      - src/mock/design/samples-main.tsx # 見本のエントリ
+      - src/mock/design/samples.html # 見本を開く URL
+    template-app:
       - CLAUDE.md # 見た目（部品の型の当て方、状態に応じた見え方の当て方と試験（L242）、トークンの参照、トークン以外の値の決まり）、デザイン方針に写す見本の起動・見本を開く URL・案とカラーモードを切り替える欄の名前
       - package.json # lint と check:design（トークン以外の色・寸法・書体の値の検査）
       - .github/workflows/ci.yml # job code-check の lint

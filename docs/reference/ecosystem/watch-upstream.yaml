@@ -15,7 +15,7 @@
 # ignore: 版を書いた場所の形のファイル（lock など）のうち、外のものの版ではないもの。表と実物の照らし合わせで、表に無いファイルとして出さない
 #
 # 新しく頼る外のものを入れて、その版を書いた場所がこの表に無ければ、同じ変更で足す。
-# 表と 7 つのリポジトリの照らし合わせは、上流へ取りに行く実行も行う。照らし合わせだけ（上流へ取りに行かない）:
+# 表と 8 つのリポジトリの照らし合わせは、上流へ取りに行く実行も行う。照らし合わせだけ（上流へ取りに行かない）:
 #   npm run watch-upstream -- --check --repo <リポジトリ名>=<クローンのパス> ...
 
 schemaVersion: 1
@@ -27,6 +27,7 @@ kinds:
       core: [package-lock.json]
       template-fe: [package-lock.json]
       template-be: [package-lock.json]
+      template-app: [package-lock.json]
     read: >-
       新しい版は、lock と同じディレクトリの package.json の dependencies と devDependencies の名前を、
       lock（lockfileVersion 3）の packages の node_modules/<名前> の version で読む。
@@ -57,6 +58,7 @@ kinds:
       template-fe: [.github/workflows/*.yml]
       template-be: [.github/workflows/*.yml]
       template-infra: [.github/workflows/*.yml]
+      template-app: [.github/workflows/*.yml]
     read: >-
       「uses: <owner>/<repo>[/<パス>]@<40 桁の SHA> # <版>」の行を読む。
       ./ で始まるもの（同じリポジトリの部品）と k3-ccsdd-ecosystem/ で始まるもの（組織の中の部品）は読まない
@@ -131,6 +133,7 @@ kinds:
       template-fe: [.github/workflows/*.yml]
       template-be: [.github/workflows/*.yml]
       template-infra: [.github/workflows/*.yml]
+      template-app: [.github/workflows/*.yml]
     read: >-
       「node-version: <数>」の行を読む。${{ で始まる値は読まない（部品の入力の既定は tool-defaults）
     compare: true
@@ -185,6 +188,9 @@ ignore:
     path: core.lock
     reason: 組織の中の固定（配布元の core のコミット）。版の公開と core への追従が扱う
   - repo: template-infra
+    path: core.lock
+    reason: 組織の中の固定（配布元の core のコミット）。版の公開と core への追従が扱う
+  - repo: template-app
     path: core.lock
     reason: 組織の中の固定（配布元の core のコミット）。版の公開と core への追従が扱う
   - repo: actions

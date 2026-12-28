@@ -1,7 +1,7 @@
 name: watch-upstream
 
 # 外の版と脆弱性の見張り（docs/reference/ecosystem/functions.md の F5-8。L446）。
-# 調べる job が 7 つのリポジトリの main の版を読んで上流と比べ、結果の JSON を artifact で渡し、
+# 調べる job が 8 つのリポジトリの main の版を読んで上流と比べ、結果の JSON を artifact で渡し、
 # 知らせる job が結果の JSON だけを読んで、ラベル「検知」の core の Issue を作る。手順は docs/how-to/maintain.md の「外の版と脆弱性の見張り」。
 # 見張れなかったものがあっても、結果の JSON ができれば調べる job は成功し、知らせる job が Issue を作った後に失敗する（実行は失敗で終わる）。
 # 結果の JSON ができなければ調べる job が失敗し、知らせる job は動かない
@@ -26,10 +26,10 @@ jobs:
       contents: read
     defaults:
       run:
-        # ほかの 6 つのリポジトリを core の作業ツリーの外（隣）に取得するため、core は core/ に取得する
+        # ほかの 7 つのリポジトリを core の作業ツリーの外（隣）に取得するため、core は core/ に取得する
         working-directory: core
     steps:
-      # 7 つのリポジトリは公開のため、認証情報を残さない（L446）
+      # 8 つのリポジトリは公開のため、認証情報を残さない（L446）
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: core
@@ -76,6 +76,13 @@ jobs:
           ref: main
           path: template-infra
           persist-credentials: false
+      - name: template-app の main を取得する
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: k3-ccsdd-ecosystem/template-app
+          ref: main
+          path: template-app
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -99,6 +106,7 @@ jobs:
             --repo template-fe=../template-fe \
             --repo template-be=../template-be \
             --repo template-infra=../template-infra \
+            --repo template-app=../template-app \
             > "$RUNNER_TEMP/watch-upstream/stdout.json"
           code=$?
           set -e

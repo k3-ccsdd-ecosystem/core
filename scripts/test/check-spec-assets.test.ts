@@ -100,6 +100,7 @@ describe("core の対応表", () => {
     expect(result.skipped).toEqual([
       "actions",
       "skills-vendored",
+      "template-app",
       "template-be",
       "template-fe",
       "template-infra",
