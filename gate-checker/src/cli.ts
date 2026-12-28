@@ -23,7 +23,8 @@ export const USAGE = `使い方: gate-check --stage <n> [--root <repo-path>] [�
 
 段階 <n> の完了条件を対象リポジトリで検査し、gates/gate-<n>.result.json を書く。
 不合格なら終了コード 1、引数・完了条件の誤りは 2。
---record では、判定が保留・No-Go なら成果物の不合格を合否に含めない。
+--record では、判定が保留・No-Go なら成果物の不合格を合否に含めない。判定が規則の record.decisionsOmitted の値
+（省略）なら、判定記録の記入欄・題・人の判定の項目だけを検査し、成果物と前の段階を検査しない。
 --pr-check は、PR ごとの成果物と判定記録の検査を行う（--stage は要らない。結果 JSON は書かない）。
 判定記録がある段階と --branch の stage-<n> の段階を --record で検査し、--base からの差分で変えた段階と
 --branch の段階の不合格だけを失敗（終了コード 1）にする。ほかの段階の不合格は「再判定が要る段階」の警告にする。

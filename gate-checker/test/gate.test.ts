@@ -1,9 +1,20 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runGate } from "../src/run.ts";
+import { loadRules, runGate } from "../src/run.ts";
 import { ConfigError } from "../src/types.ts";
-import { cleanup, copyFixture, edit, errorCodes, gate, RULES_DIR, read, write } from "./helpers.ts";
+import {
+  cleanup,
+  copyFixture,
+  edit,
+  errorCodes,
+  gate,
+  omittedRecord,
+  RULES_DIR,
+  read,
+  tempDir,
+  write,
+} from "./helpers.ts";
 
 afterEach(cleanup);
 
@@ -531,6 +542,88 @@ describe("判定記録（--record）", () => {
   it("成果物だけの検査では判定を読まない", () => {
     const { result } = gate(copyFixture("todo-pass"), 1);
     expect(result).toMatchObject({ passed: true, artifactsPassed: true, decision: null });
+  });
+});
+
+describe("省略の判定記録（--record。L468、L469）", () => {
+  it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])(
+    "段階 %i: 成果物も前の段階の判定記録も無いリポジトリで合格し、判定記録の検査だけを返す",
+    (stage) => {
+      const root = tempDir();
+      write(root, `gates/gate-${stage}.md`, omittedRecord(stage));
+      const { result, written } = runGate({ stage, root, rulesDir: RULES_DIR, record: true });
+      expect(errorCodes(result)).toEqual([]);
+      expect(result).toMatchObject({
+        mode: "record",
+        passed: true,
+        artifactsPassed: true,
+        decision: "省略",
+        ids: {},
+      });
+      expect(result.checks.map((c) => c.id)).toEqual([`record:gate-${stage}`]);
+      expect(written).toBe(`gates/gate-${stage}.result.json`);
+    },
+  );
+
+  it.each([
+    ["判定者が無い", { 判定者: "" }, ["field.missing"]],
+    ["理由が無い", { 理由: "" }, ["field.missing"]],
+    ["日付が無い", { 日付: "" }, ["field.missing"]],
+    ["条件が無い", { 条件: "" }, ["field.missing"]],
+    ["判定者が GitHub アカウントの形でない", { 判定者: "@example-judge" }, ["field.invalid"]],
+    ["日付の形式が不正", { 日付: "2026/12/28" }, ["field.invalid"]],
+    ["記入欄が残る", { 理由: "{{判定の理由}}" }, ["placeholder.remaining"]],
+  ])("%s は不合格", (_name, lines, codes) => {
+    const root = tempDir();
+    write(root, "gates/gate-9.md", omittedRecord(9, lines));
+    const { result } = gate(root, 9, true);
+    expect(errorCodes(result)).toEqual(codes);
+    expect(result).toMatchObject({ passed: false, decision: "省略" });
+  });
+
+  it("題の ID が違えば不合格", () => {
+    const root = tempDir();
+    write(root, "gates/gate-9.md", omittedRecord(9).replace("# GATE-9:", "# GATE-8:"));
+    expect(errorCodes(gate(root, 9, true).result)).toEqual(["record.gate.id"]);
+  });
+
+  it.each(["Go", "条件付き Go", "保留", "No-Go"])(
+    "判定「%s」で、題と「人の判定」だけの判定記録は、今までどおり節と成果物を検査して不合格",
+    (decision) => {
+      const root = tempDir();
+      write(root, "gates/gate-1.md", omittedRecord(1, { 判定: decision }));
+      const { result } = gate(root, 1, true);
+      expect(result.passed).toBe(false);
+      expect(result.artifactsPassed).toBe(false);
+      expect(errorCodes(result)).toContain("file.missing");
+      expect(errorCodes(result)).toContain("section.missing");
+    },
+  );
+
+  it("--record を付けない検査は、判定記録が省略でも成果物を検査する", () => {
+    const root = tempDir();
+    write(root, "gates/gate-1.md", omittedRecord(1));
+    const { result } = gate(root, 1);
+    expect(result).toMatchObject({ mode: "artifacts", passed: false, decision: null });
+    expect(errorCodes(result)).toContain("file.missing");
+  });
+
+  it("規則の record.decisionsOmitted が無いか、decisionsRequiringPass と重なれば読み込みの誤り", () => {
+    const loaded = loadRules(RULES_DIR, 1);
+    const dir = tempDir();
+    write(dir, "ids.json", JSON.stringify(loaded.ids));
+    const { decisionsOmitted: _omit, ...withoutOmitted } = loaded.rules.record;
+    write(dir, "stage-1.json", JSON.stringify({ ...loaded.rules, record: withoutOmitted }));
+    expect(() => loadRules(dir, 1)).toThrow(/record\.decisionsOmitted/);
+    write(
+      dir,
+      "stage-1.json",
+      JSON.stringify({
+        ...loaded.rules,
+        record: { ...loaded.rules.record, decisionsOmitted: ["省略", "Go"] },
+      }),
+    );
+    expect(() => loadRules(dir, 1)).toThrow(/decisionsRequiringPass にもあります/);
   });
 });
 

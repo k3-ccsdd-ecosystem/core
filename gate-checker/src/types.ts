@@ -512,6 +512,11 @@ export interface RecordRule extends ArtifactRule {
   decisionKey: string;
   /** 機械チェックの合格を前提とする判定の値 */
   decisionsRequiringPass: string[];
+  /**
+   * 段階を行わない判定の値（計画パスで省略にした段階。L469）。判定記録の判定がこのどれかなら、判定の検査は
+   * 判定記録の記入欄・題・fields だけを検査し、段階の成果物・入力記録・ID と前の段階を検査しない
+   */
+  decisionsOmitted: string[];
   /** 「引き渡し物」に要るパス（段階の文書の「判定と引き渡し物」の表。docs/reference/process/gates.md の「判定記録」） */
   handoff: string[];
 }
@@ -706,7 +711,10 @@ export interface GateResult {
   rules: string;
   /** --subitem で検査を絞った小項目 */
   subitem?: string;
-  /** 合否。record では、判定が decisionsRequiringPass でなければ判定記録の検査だけで決める */
+  /**
+   * 合否。record では、判定が decisionsRequiringPass でなければ判定記録の検査だけで決める
+   * （decisionsOmitted なら、成果物を検査せずに判定記録の検査だけで決める）
+   */
   passed: boolean;
   /** 判定記録を除く検査の合否 */
   artifactsPassed: boolean;

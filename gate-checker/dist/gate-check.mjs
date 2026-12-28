@@ -20054,6 +20054,19 @@ function loadRules(rulesDir, stage) {
     problems.push(`${rulesFile} に record.path が必要です`);
   if (!Array.isArray(rules.record?.handoff) || rules.record.handoff.some((p) => typeof p !== "string" || normalizePath(p) === null))
     problems.push(`${rulesFile} に record.handoff（引き渡し物のパスの配列）が必要です`);
+  const omitted = rules.record?.decisionsOmitted;
+  if (!Array.isArray(omitted) || omitted.some((d) => typeof d !== "string" || d === "")) {
+    problems.push(
+      `${rulesFile} に record.decisionsOmitted（段階を行わない判定の値の配列）が必要です`
+    );
+  } else {
+    const both = omitted.filter((d) => rules.record.decisionsRequiringPass?.includes(d));
+    if (both.length > 0) {
+      problems.push(
+        `${rulesFile} の record.decisionsOmitted の値 ${both.join("、")} が decisionsRequiringPass にもあります`
+      );
+    }
+  }
   const kinds = new Set(Object.keys(ids.kinds ?? {}));
   const usedKinds = [
     ...(rules.definitions ?? []).map((d) => d.kind),
@@ -20356,16 +20369,7 @@ function checkRecord(root, rules, artifactsPassed) {
   const result = checkArtifact(root, { ...rule, required: true }, "record");
   if (!existsSync2(join3(root, rule.path))) return { check: result, decision: null };
   const doc = parseMarkdown(readText(root, rule.path));
-  const title = doc.headings.find((h) => h.level === 1);
-  if (!title || !new RegExp(`^${rules.gate}(?:[:：\\s]|$)`).test(title.text)) {
-    result.findings.push({
-      code: "record.gate.id",
-      severity: "error",
-      message: `判定記録の題（# 見出し）が ${rules.gate} で始まっていません`,
-      file: rule.path,
-      line: title?.line
-    });
-  }
+  result.findings.push(...checkRecordTitle(doc, rules));
   const decision = findFields(doc, rule.decisionKey)[0];
   if (decision && rule.decisionsRequiringPass.includes(decision.value) && !artifactsPassed) {
     result.findings.push({
@@ -20378,6 +20382,43 @@ function checkRecord(root, rules, artifactsPassed) {
   }
   result.findings.push(...checkHandoff(doc, rule), ...checkTarget(root, doc, rules));
   return { check: finalize(result), decision: decision?.value || null };
+}
+function checkRecordTitle(doc, rules) {
+  const title = doc.headings.find((h) => h.level === 1);
+  if (title && new RegExp(`^${rules.gate}(?:[:：\\s]|$)`).test(title.text)) return [];
+  return [
+    {
+      code: "record.gate.id",
+      severity: "error",
+      message: `判定記録の題（# 見出し）が ${rules.gate} で始まっていません`,
+      file: rules.record.path,
+      line: title?.line
+    }
+  ];
+}
+function omittedDecision(root, rules) {
+  const rule = rules.record;
+  if (!exists(root, rule.path)) return null;
+  const value = findFields(parseMarkdown(readText(root, rule.path)), rule.decisionKey)[0]?.value;
+  return value !== void 0 && rule.decisionsOmitted.includes(value) ? value : null;
+}
+function checkOmittedRecord(root, rules) {
+  const rule = rules.record;
+  const result = checkArtifact(
+    root,
+    {
+      id: rule.id,
+      title: rule.title,
+      subitem: rule.subitem,
+      path: rule.path,
+      required: true,
+      fields: rule.fields
+    },
+    "record"
+  );
+  if (!exists(root, rule.path)) return result;
+  result.findings.push(...checkRecordTitle(parseMarkdown(readText(root, rule.path)), rules));
+  return finalize(result);
 }
 function columnValues(doc, sectionName, column) {
   const section = findSection(doc, sectionName);
@@ -20585,6 +20626,19 @@ function runGate(options) {
       );
     }
   }
+  if (options.record) {
+    const omitted = omittedDecision(root, loaded.rules);
+    if (omitted !== null) {
+      const record = checkOmittedRecord(root, loaded.rules);
+      return finishGate(options, loaded, {
+        checks: [record],
+        passed: record.status !== "fail",
+        artifactsPassed: true,
+        decision: omitted,
+        ids: {}
+      });
+    }
+  }
   const p = prepare(options.rulesDir, stage, root);
   const { rules, classifier, resolver, inputs } = p;
   const gate = subitem === void 0;
@@ -20664,33 +20718,37 @@ function runGate(options) {
     const requiresPass = decision === null || rules.record.decisionsRequiringPass.includes(decision);
     passed = record.check.status !== "fail" && (artifactsPassed || !requiresPass);
   }
-  const out = resultPath(stage);
-  const commit = git(root, ["rev-parse", "HEAD"]);
-  const status = git(root, ["status", "--porcelain", "--", ".", `:(exclude)${out}`]);
   const defined = {};
   for (const id of new Set(p.scan.definitions.map((d) => d.id))) {
     const kind = classifier.classify(id) ?? "unknown";
     defined[kind] = [...defined[kind] ?? [], id];
   }
   for (const k of Object.keys(defined)) defined[k]?.sort(compareIds);
+  return finishGate(options, p, { checks, passed, artifactsPassed, decision, ids: defined });
+}
+function finishGate(options, loaded, outcome) {
+  const { stage, root, subitem } = options;
+  const out = resultPath(stage);
+  const commit = git(root, ["rev-parse", "HEAD"]);
+  const status = git(root, ["status", "--porcelain", "--", ".", `:(exclude)${out}`]);
   const result = {
     schemaVersion: 1,
     tool: { name: TOOL_NAME, version: TOOL_VERSION },
     stage,
-    gate: rules.gate,
-    title: rules.title,
+    gate: loaded.rules.gate,
+    title: loaded.rules.title,
     mode: options.record ? "record" : "artifacts",
     checkedAt: (options.now ?? /* @__PURE__ */ new Date()).toISOString(),
     commit,
     dirty: status === null ? null : status !== "",
-    rules: p.rulesFile,
+    rules: loaded.rulesFile,
     ...subitem === void 0 ? {} : { subitem },
-    passed,
-    artifactsPassed,
-    decision,
-    summary: summarize(checks),
-    checks,
-    ids: defined
+    passed: outcome.passed,
+    artifactsPassed: outcome.artifactsPassed,
+    decision: outcome.decision,
+    summary: summarize(outcome.checks),
+    checks: outcome.checks,
+    ids: outcome.ids
   };
   if (options.write === false || subitem !== void 0) return { result };
   mkdirSync2(join3(root, "gates"), { recursive: true });
@@ -21026,7 +21084,8 @@ var USAGE = `使い方: gate-check --stage <n> [--root <repo-path>] [オプシ�
 
 段階 <n> の完了条件を対象リポジトリで検査し、gates/gate-<n>.result.json を書く。
 不合格なら終了コード 1、引数・完了条件の誤りは 2。
---record では、判定が保留・No-Go なら成果物の不合格を合否に含めない。
+--record では、判定が保留・No-Go なら成果物の不合格を合否に含めない。判定が規則の record.decisionsOmitted の値
+（省略）なら、判定記録の記入欄・題・人の判定の項目だけを検査し、成果物と前の段階を検査しない。
 --pr-check は、PR ごとの成果物と判定記録の検査を行う（--stage は要らない。結果 JSON は書かない）。
 判定記録がある段階と --branch の stage-<n> の段階を --record で検査し、--base からの差分で変えた段階と
 --branch の段階の不合格だけを失敗（終了コード 1）にする。ほかの段階の不合格は「再判定が要る段階」の警告にする。
