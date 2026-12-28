@@ -65,7 +65,7 @@ metadata:
   - 構成規約を読み、ほかに対象をまたぐコードがあれば同じ Issue に入れる
 - 8-4、9-5、11-5 の実装の PR は main に出す（`git-issue-pr.md` の「実装の Issue と実装の PR」）。Issue の本文の参照は、push 済みの `stage-8`・`stage-9`・`stage-11` のコミットを指す
 - 11-5 の対象にしないもの: 置き場が `運用` の対策（Issue を作らず、11-8 の評価レポートに要約を書き、判定者が判定の前に確かめる）、置き場が `なし` の案、判断が対策でない脅威、置き場が `bootstrap/budget.tf` の予算アラート（既存の予算。11-6 で足さない）
-- 参照のリポジトリとコミット: fe・be・infra の成果物は、このリポジトリ（`gh repo view --json nameWithOwner` の `nameWithOwner`）と push 済みの作業ブランチのコミット（`git rev-parse HEAD`）。他リポジトリの成果物は、入力記録の固定先のリポジトリとコミット
+- 参照のリポジトリとコミット: fe・be・infra・app の成果物は、このリポジトリ（`gh repo view --json nameWithOwner` の `nameWithOwner`）と push 済みの作業ブランチのコミット（`git rev-parse HEAD`）。他リポジトリの成果物は、入力記録の固定先のリポジトリとコミット
 
 ## 手順
 
