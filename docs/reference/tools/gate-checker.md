@@ -125,6 +125,8 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
 
 完了条件の規則（`gate-checker/rules/stage-<n>.json`）のキーを示す。型の正は `gate-checker/src/types.ts`。
 
+- 種類 app のリポジトリにだけ配る段階 6・7 の規則（app 用の規則）は、`gate-checker/rules-app/stage-<n>.json` に、全種類の規則と同じ名前で置く。キーは全種類の規則と同じで、外す検査は [gates.md](../process/gates.md) の「段階 3〜7 に共通の検査」の「種類 app の段階 6・7 の規則」にある。製品リポジトリでは、全種類の規則と同じ `.ccsdd/gate-checker/rules/` に配られる
+
 ### 段階 1・2 から使うキー
 
 | キー | 内容 |
@@ -149,8 +151,9 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
 - `consistency[]` の項目: `file` の節 `section` の表の各行で、`keyColumn` の ID の定義範囲に、`valueColumn` の `valueKind` の ID が書かれていること。`subitem` は、`--subitem` で絞るときの小項目
 - `coverage[]` の項目: `each`（対象の種類）に対し、`referencedIn` と `inSection`（どこかで参照されている）か、`contextReferences`（定義の範囲に別の種類の参照がある）。`severity` で警告にできる
 - `record` の項目: `artifacts[]` と同じ項目と、`decisionKey`、機械チェックの合格を前提とする判定の値、`decisionsOmitted`（段階を行わない判定の値の配列。例: `["省略"]`）、`handoff`（「引き渡し物」に要るパス。段階の文書の「判定と引き渡し物」の表と同じ並び。試験が表との一致を確かめる）
-- `record` の判定記録の判定が `decisionsOmitted` の値のとき（[gates.md](../process/gates.md) の「判定記録」の「省略の判定記録」）、`--record` と `--pr-check` は、判定記録の記入欄の残り、ツール呼び出しの記法のタグだけの行、題、`fields` だけを検査し、`sections`、`tables`、引き渡し物の網羅と「対象」のコミット（下の項目）、段階の成果物・入力記録・ID の検査、`previous` を行わない。判定記録の検査の ID とタイトルは、ほかの値のときと同じ
+- `record` の判定記録の判定が `decisionsOmitted` の値のとき（[gates.md](../process/gates.md) の「判定記録」の「省略の判定記録」）、`--record` と `--pr-check` は、判定記録の記入欄の残り、ツール呼び出しの記法のタグだけの行、題、`fields`、`decisionKey` の箇条の数（下の項目）だけを検査し、`sections`、`tables`、引き渡し物の網羅と「対象」のコミット（下の項目）、段階の成果物・入力記録・ID の検査、`previous` を行わない。判定記録の検査の ID とタイトルは、ほかの値のときと同じ
 - `record` の検査は、規則の項目のほかに次を確かめる（[gates.md](../process/gates.md) の「判定記録」）
+  - `decisionKey` の箇条（`- 判定: <値>` の行）が判定記録の中に 2 つ以上あれば `record.decision.multiple`（エラー）。コードブロックの中と HTML コメントの中は数えない。判定の値は最初の箇条で読む。判定の値によらず確かめる
   - 「引き渡し物」の「パス」の列に `handoff` のパスがすべてある（`record.handoff.missing`。末尾の `/` と `` ` `` の有無は問わない）
   - 「対象」の「コミット」の列のコミットが HEAD の履歴にあり（`record.target.commit`）、そのコミットと作業ツリー（未追跡のファイルを含む）の間で `docs/<段階番号 2 桁>-<英名>/` に差が無い（`record.target.changed`）。`--root` が git の作業ツリーのトップでないとき（git の管理外、別のリポジトリの中のディレクトリ）と、コミットが 1 つも無いリポジトリでは確かめない
 
