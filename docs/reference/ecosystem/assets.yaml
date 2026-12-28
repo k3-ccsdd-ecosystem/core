@@ -674,6 +674,8 @@ functions:
       - index.html # アプリの骨組み（stage-03.md の「入力と成果物」）
       - src/main.tsx # アプリの骨組み
       - src/App.tsx # アプリの骨組み
+      - src/config.ts # アプリの骨組み（製品の名前 appName。Electron の設定も読む）
+      - src/env.d.ts # アプリの骨組み（設定値の型）
       - scripts/electron/main.ts # Electron の main process（画面を 1 つの窓に開き、画面の中の保存の置き場を製品ごとに分ける）
       - scripts/electron/preload.ts # Electron の preload（画面に何も公開しない）
   F6-2:
@@ -875,8 +877,6 @@ functions:
       - scripts/inputs.ts # 取り出した .feature（段階 3 の入力記録だけを読む）
       - scripts/run-bin.ts # --export-inputs、bddgen、playwright の実行
       - vite.config.ts # 開発サーバのポート（strictPort）
-      - src/config.ts # 設定値の置き場（API の設定値を持たず、製品の名前 appName を置く）
-      - src/env.d.ts
       - README.md # 「製品リポジトリの作り方」のブラウザの導入
   F9-5:
     core:
