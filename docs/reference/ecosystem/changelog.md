@@ -19,6 +19,25 @@
 - 製品が版を飛ばして上げるときは、製品の版の記録の core のコミットより後の版の 1 件を、すべて合わせて読む
 - 公開した版の 1 件は消さない
 
+### 2026-12-29 adb4b0f
+
+- コミット
+  - core: adb4b0f4fbc994cc8f967370c91f9ecfa2a0dc50
+  - template-spec: 06d30fc07fe56617c1147361c0ef8c9c41710bf4
+  - template-fe: 361148f00092f3ed644dd1f2a8aa16e2fd097785
+  - template-be: 93b7e6c824d99f5be6502bb935b44b707dfed1c7
+  - template-infra: 1aacbf46500d9f177b8ebe06d30a455bd9030fcd
+  - template-app: 4778b3184378aa6171dd9fdb048baddd5ecb3bef
+- 変えたこと: 最初の版。前の版が無い
+- 改善提案と変更要求の Issue: core #146、core #148、core #149、core #150、core #151、core #152、core #153、core #154、core #155、core #156、core #157、core #159、core #160、core #161、core #162、core #163、core #164、core #165、core #166、core #167、core #172、core #175、core #177、core #181、core #186、core #187、core #191、core #192、core #195、core #202、core #211、core #222、core #225、core #226、core #231、core #234、core #237、core #240、core #243、core #246、core #249、core #250、core #253、template-fe #31、template-app #1、template-app #5、actions #10、actions #15
+- 互換を壊すか: 壊す（作り直す段階: 段階 1〜12）
+- 急ぎか: 急ぎでない
+- 完了条件が変わった段階: 段階 1〜12
+- 雛形から写すファイルの変更: 最初の版。前の版が無い
+- 所有者だけができる操作: 最初の版。前の版が無い
+- 消した資材と代わり: 最初の版。前の版が無い
+- 取り込んだ外のものと版: 最初の版。前の版が無い
+
 ## 2. 1 件の欄
 
 1 件は、見出しと次の欄を持つ。欄を省かない。
