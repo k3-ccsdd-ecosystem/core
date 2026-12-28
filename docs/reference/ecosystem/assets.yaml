@@ -998,12 +998,12 @@ functions:
       - claude/skills/ccsdd-release/SKILL.md # アプリのリポジトリの 12-1（3-2 の固定先から範囲、テンプレートの手順。L491、L492）
       - claude/skills/ccsdd-gate/SKILL.md # アプリのリポジトリの 12-2（照らし合わせる資料、PR の本文、次の操作。L493）
       - claude/skills/ccsdd-pipeline/SKILL.md # アプリのリポジトリの 12-3（確かめの引数、ビルドしたコミットの判定、実施と実施の履歴。L494）
+      - claude/agents/infra-designer.md
       - claude/agents/infra-developer.md
       - claude/agents/reviewer.md # アプリのリポジトリの段階 12 の観点（L493）
       - templates/app/12-release/ # アプリ用のリリース計画とリリース記録（L492、L494）
       - gate-checker/rules-app/stage-12.json # 段階 7 の判定と段階 3〜11 の合格か省略、3-2・7-2 の入力記録、範囲、手順、ビルドしたコミットの判定（L495）
       - gate-checker/src/release.ts # 実施のコミットの判定記録の検査（release）
       - scripts/sync-core.ts # templates/app/ と app 用の規則を種類 app にだけ配る
-      - claude/settings.app.json # permissions.allow（12-3 の判定記録の読み取りとリリース記録の PR。足すものは無い。L494）
       - claude/rules/git-issue-pr.md # アプリのリポジトリの段階 12 の開始（L491）
       - claude/rules/commands.md # アプリのリポジトリの段階 12 で使うコマンド（L494）
