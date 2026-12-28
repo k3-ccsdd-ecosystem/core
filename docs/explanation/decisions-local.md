@@ -498,7 +498,7 @@ L452 の実装で変える・足すファイル（#156）:
 
 - core
   - skill: `claude/skills/ccsdd-implement/SKILL.md`（書く範囲（共通）と、消すか移すファイルで止まる手順）、`claude/skills/ccsdd-integration/SKILL.md`（書く範囲と、手順とブランチを渡した起動で止まる手順）
-  - how-to: `docs/how-to/common.md`（「実装ループ」に、止まるときの表と、所有者が消すか移して起動し直す手順）、`docs/how-to/stages/stage-06.md`（「うまくいかないとき」に、6-3 か 6-4 が消すか移すファイルを報告して止まったときの行き先）
+  - how-to: `docs/how-to/common.md`（「実装ループ」に、止まるときの表と、所有者が消すか移して起動し直す手順）、`docs/how-to/stages/stage-06.md`（手順の表の 6-4 の「次」と「うまくいかないとき」に、6-3 か 6-4 が消すか移すファイルを報告して止まったときの行き先）
   - 試験: `scripts/test/settings.test.ts`（4 つの種類の許さない例に、ファイルを消す・移すコマンドを足す）
   - 機能と資材の対応表: `docs/reference/ecosystem/assets.yaml`（F1-6 と F9-4 の skill のコメント）
   - 変えないもの: 配る settings、rule `claude/rules/commands.md`、ほかの段階の手順
