@@ -322,7 +322,7 @@ export function inRange(version: string, range: string): boolean | null {
 export interface HttpResponse {
   status: number;
   body: string;
-  /** 小文字の名前（link、x-ratelimit-remaining）だけ */
+  /** 小文字の名前（link、x-ratelimit-remaining、retry-after）だけ */
   headers: Record<string, string | undefined>;
 }
 
@@ -337,6 +337,7 @@ export const fetchGet: HttpGet = async (url, headers) => {
     headers: {
       link: res.headers.get("link") ?? undefined,
       "x-ratelimit-remaining": res.headers.get("x-ratelimit-remaining") ?? undefined,
+      "retry-after": res.headers.get("retry-after") ?? undefined,
     },
   };
 };
@@ -350,29 +351,42 @@ export const GITHUB_MESSAGE_MAX = 200;
 const GITHUB_LIMITED = "GitHub の REST API の上限に当たった";
 const GITHUB_LIMITED_SKIPPED = "GitHub の REST API の上限に当たったため、要求を送らなかった";
 
-/** GitHub の REST API の上限（429 か、x-ratelimit-remaining が 0 の 403） */
+/** GitHub の REST API の応答の本文の message（本文が JSON で、message が文字列のときだけ） */
+function githubMessage(res: HttpResponse): string | undefined {
+  try {
+    const body: unknown = JSON.parse(res.body);
+    return isObject(body) && typeof body.message === "string" ? body.message : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * GitHub の REST API の上限（L457）: 429。または 403 で、x-ratelimit-remaining が 0、retry-after のヘッダがある、
+ * 本文の message に rate limit がある（大文字と小文字を区別しない）のどれか（secondary rate limit を含む）
+ */
 const isGithubLimit = (res: HttpResponse) =>
-  res.status === 429 || (res.status === 403 && res.headers["x-ratelimit-remaining"] === "0");
+  res.status === 429 ||
+  (res.status === 403 &&
+    (res.headers["x-ratelimit-remaining"] === "0" ||
+      res.headers["retry-after"] !== undefined ||
+      /rate limit/i.test(githubMessage(res) ?? "")));
 
 /**
  * 200 でない応答の理由。GitHub の REST API で、本文が JSON で message が文字列なら、
- * 改行と制御文字を空白 1 つにし、200 字で切って足す（L457）
+ * 改行と制御文字を空白 1 つにし、古い形の workflow のコマンド（##[）を崩し、200 字で切って足す（L457）
  */
 export function httpReason(res: HttpResponse, github: boolean): string {
   const reason = `HTTP ${res.status}`;
   if (!github) return reason;
-  let body: unknown;
-  try {
-    body = JSON.parse(res.body);
-  } catch {
-    return reason;
-  }
-  const message = isObject(body) ? body.message : undefined;
-  if (typeof message !== "string") return reason;
+  const message = githubMessage(res);
+  if (message === undefined) return reason;
   // 制御文字（\p{Cc}。改行とタブを含む）と、行と段落の区切り
   const flat = message.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").trim();
   if (flat === "") return reason;
-  return `${reason}（${Array.from(flat).slice(0, GITHUB_MESSAGE_MAX).join("")}）`;
+  // runner は、行の途中の ##[<コマンド>] も、workflow のコマンドの古い形として読む
+  const safe = flat.replaceAll("##[", "## [");
+  return `${reason}（${Array.from(safe).slice(0, GITHUB_MESSAGE_MAX).join("")}）`;
 }
 
 /**
@@ -449,8 +463,9 @@ export class Upstream {
       this.#anonymousLimited = true;
       return failed(GITHUB_LIMITED);
     }
-    if (res.status !== 200) return failed(httpReason(res, true));
-    return parse(res, true);
+    // 200 でないか、本文が JSON でないときも、初めの要求の理由を付ける
+    const fetched = parse(res, true);
+    return fetched.ok ? fetched : failed(fetched.reason);
   }
 
   /** 要求を 1 回送る（送った URL を数える）。送れなければ理由を返す */

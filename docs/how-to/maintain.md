@@ -506,7 +506,7 @@ gh issue list --repo k3-ccsdd-ecosystem/core --label 検知 --state open --limit
 | ほかの所で、コマンドの出力が行末の注釈と違う。手順を進められない | 進めずに、所有者に報告する |
 
 ```bash
-gh run view <番号> --repo k3-ccsdd-ecosystem/core --log | grep -E '取れなかったもの|認証なしでやり直した|不一致|読まなかったリポジトリ'   # 取れなかったもの・不一致・渡さなかったリポジトリ: 調べる job の、見張りのスクリプトの要約の行と 1 件 1 行の行。知らせる job の、見張れなかったものの件数の行
+gh run view <番号> --repo k3-ccsdd-ecosystem/core --log | grep -E '取れなかったもの|認証なしでやり直した|不一致|読まなかったリポジトリ'   # 取れなかったもの・不一致・渡さなかったリポジトリ: 調べる job の、見張りのスクリプトの要約の行と 1 件 1 行の行（認証なしのやり直し、取れなかったもの、不一致）。知らせる job の、見張れなかったものの件数の行
 gh run view <番号> --repo k3-ccsdd-ecosystem/core --log-failed   # 実行の失敗: 失敗した step のログ
 gh run rerun <番号> --repo k3-ccsdd-ecosystem/core   # 実行の失敗: 実行の全体を再実行する
 gh workflow list --repo k3-ccsdd-ecosystem/core --all --json path,state --jq '.[] | select(.path == ".github/workflows/watch-upstream.yml") | .state'   # 定期の起動の停止: active か、止められていれば disabled_inactivity

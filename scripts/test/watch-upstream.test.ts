@@ -998,6 +998,117 @@ describe("GitHub の REST API の 403 と、認証なしのやり直し", () => 
     expect(up.retried).toEqual([]);
   });
 
+  /** secondary rate limit の見本（x-ratelimit-remaining は 0 でない） */
+  const SECONDARY_LIMITS: [string, HttpResponse][] = [
+    [
+      "retry-after のある 403",
+      githubError(403, "Forbidden", { "x-ratelimit-remaining": "999", "retry-after": "60" }),
+    ],
+    [
+      "message に rate limit がある 403",
+      githubError(403, "You have exceeded a secondary Rate Limit.", {
+        "x-ratelimit-remaining": "999",
+      }),
+    ],
+  ];
+
+  it.each(SECONDARY_LIMITS)(
+    "トークンを付けた要求が%sなら、上限として、やり直さずに、残りの GitHub の要求を送らない",
+    async (_title, limited) => {
+      const calls: string[] = [];
+      const get: HttpGet = async (url) => {
+        calls.push(url);
+        return limited;
+      };
+      const up = new Upstream(get, "t0");
+      expect(await up.json("https://api.github.com/a")).toEqual({
+        ok: false,
+        reason: "GitHub の REST API の上限に当たった",
+      });
+      expect(await up.json("https://api.github.com/b")).toEqual({
+        ok: false,
+        reason: "GitHub の REST API の上限に当たったため、要求を送らなかった",
+      });
+      expect(calls).toEqual(["https://api.github.com/a"]);
+      expect(up.retried).toEqual([]);
+    },
+  );
+
+  it.each([
+    ...SECONDARY_LIMITS,
+    ["429", { status: 429, body: "{}", headers: {} } as HttpResponse],
+  ] as [string, HttpResponse][])(
+    "やり直しが%sなら、残りのやり直しだけを送らない",
+    async (_title, limited) => {
+      const calls: { url: string; auth: boolean }[] = [];
+      const get: HttpGet = async (url, headers) => {
+        const auth = headers.Authorization !== undefined;
+        calls.push({ url, auth });
+        if (url.endsWith("/ok")) return json({ tag_name: "v1.0.0" });
+        return auth ? githubError(403, "Forbidden") : limited;
+      };
+      const up = new Upstream(get, "t0");
+      expect(await up.json("https://api.github.com/a")).toEqual({
+        ok: false,
+        reason: "HTTP 403（Forbidden）。認証なしのやり直し: GitHub の REST API の上限に当たった",
+      });
+      expect((await up.json("https://api.github.com/b")).ok).toBe(false);
+      expect((await up.json("https://api.github.com/ok")).ok).toBe(true);
+      expect(calls).toEqual([
+        { url: "https://api.github.com/a", auth: true },
+        { url: "https://api.github.com/a", auth: false },
+        { url: "https://api.github.com/b", auth: true },
+        { url: "https://api.github.com/ok", auth: true },
+      ]);
+    },
+  );
+
+  it.each([
+    [
+      "例外で終わる",
+      async (): Promise<HttpResponse> => {
+        throw new TypeError("fetch failed");
+      },
+      "HTTP 403（Forbidden）。認証なしのやり直し: 要求が失敗した（TypeError）",
+    ],
+    [
+      "200 で本文が JSON でない",
+      async (): Promise<HttpResponse> => ({ status: 200, body: "<html>", headers: {} }),
+      "HTTP 403（Forbidden）。認証なしのやり直し: 応答が JSON でない",
+    ],
+  ] as [string, () => Promise<HttpResponse>, string][])(
+    "やり直しの要求が%sときも、理由に 2 つの要求の理由を書く",
+    async (_title, anonymous, reason) => {
+      const get: HttpGet = async (_url, headers) =>
+        headers.Authorization !== undefined ? githubError(403, "Forbidden") : anonymous();
+      const up = new Upstream(get, "t0");
+      expect(await up.json("https://api.github.com/a")).toEqual({ ok: false, reason });
+      expect(up.retried).toHaveLength(1);
+    },
+  );
+
+  it("同じ URL を並行に 3 回呼んでも、要求は初めとやり直しの 2 回で、やり直しは 1 件", async () => {
+    const { get, calls } = forbiddenWithToken();
+    const up = new Upstream(get, "t0");
+    const results = await Promise.all([
+      up.json(TRIVY_LATEST),
+      up.json(TRIVY_LATEST),
+      up.json(TRIVY_LATEST),
+    ]);
+    expect(results.map((r) => r.ok)).toEqual([true, true, true]);
+    expect(calls.filter((c) => c.url === TRIVY_LATEST)).toHaveLength(2);
+    expect(up.retried).toHaveLength(1);
+  });
+
+  it("message の古い形の workflow のコマンド（##[）は、行の途中でも崩す", () => {
+    expect(httpReason(githubError(403, "x ##[add-mask]abc"), true)).toBe(
+      "HTTP 403（x ## [add-mask]abc）",
+    );
+    expect(httpReason(githubError(403, "##[add-mask]abc"), true)).toBe(
+      "HTTP 403（## [add-mask]abc）",
+    );
+  });
+
   it.each([
     [
       "改行と制御文字は空白 1 つになる",
