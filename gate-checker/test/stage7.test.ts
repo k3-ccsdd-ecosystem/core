@@ -274,7 +274,7 @@ describe("段階 7 の不合格例", () => {
     expect(errorCodes(result)).toEqual(["table.pending"]);
   });
 
-  it("表の下の負荷の上限と対応時間の「未決定」の行は、小項目 7-3 でも判定でも合格", () => {
+  it("表の節の最後の、負荷の上限と対応時間の「未決定」の行は、小項目 7-3 でも判定でも合格", () => {
     const root = infra();
     edit(
       root,
@@ -287,6 +287,18 @@ describe("段階 7 の不合格例", () => {
       REQ,
       "| 人の指示（2026-12-01） |\n\n### コスト上限",
       "| 人の指示（2026-12-01） |\n\n未決定（対応時間）\n\n### コスト上限",
+    );
+    expect(sub(root, "7-3").passed).toBe(true);
+    expect(errorCodes(gate(root, 7).result)).toEqual([]);
+  });
+
+  it("「該当なし」の節の最後の、対応時間の「未決定」の行は、小項目 7-3 でも判定でも合格", () => {
+    const root = infra();
+    edit(
+      root,
+      REQ,
+      /### 運用制約\n[\s\S]*?\n### コスト上限/,
+      "### 運用制約\n\n該当なし（運用の要件の値が入力に無いと所有者が決めた）\n\n未決定（対応時間）\n\n### コスト上限",
     );
     expect(sub(root, "7-3").passed).toBe(true);
     expect(errorCodes(gate(root, 7).result)).toEqual([]);

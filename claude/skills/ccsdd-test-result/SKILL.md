@@ -78,10 +78,12 @@ metadata:
 1. 作業ブランチ `stage-11` を用意し、段階の開始を確かめる（`git-issue-pr.md` の「段階 3〜12 の作業ブランチ」。リモートの main をマージコミットで取り込み、`gates/gate-10.md` の判定が Go か条件付き Go）
 2. 対策の適用: 段階 10 の試験の後に稼働環境を変えた実行を、対策かどうかを問わずすべて探す（`stage-11.md` の「再試験」）
    - 基準の日時: main の `docs/10-system-test/integration-results.md`（10-4）と `docs/10-system-test/load-results.md`（10-5）の「結果」の各行の実行のうち、最も遅く始まった実行の開始の日時。実行の開始の日時は `gh run view <番号> --json jobs,conclusion,displayTitle,createdAt,url` の `createdAt`
-   - 実行: `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url` と `gh run list --workflow deploy.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url` のうち、`startedAt` が基準の日時より後の実行。実行ごとに `gh run view <番号> --json jobs,conclusion,headSha,attempt,startedAt,url` で job を読み、apply の workflow は job apply が成功したもの、デプロイの workflow は配る job が成功したものだけを残す（plan に変更の無い apply の実行は job apply が動かない）
-   - 再実行した実行（`attempt` が 2 以上。ロールバック、BE のホストを入れ替えた後のデプロイ、ロックが取れずに失敗した apply の job）は、試行ごとに `gh run view <番号> --attempt <試行> --json jobs,conclusion,headSha,attempt,startedAt,url` で job を読み、job apply か配る job が成功した試行のうち最後の試行を使う。最新の試行が失敗していても、その試行があれば残す（`.ccsdd/docs/reference/process/stages/stage-11.md` の「再試験」）。その試行の `startedAt` が基準の日時より後でなければ、残さない
-   - apply とデプロイの実行の日時は `createdAt` でなく、残した試行の `startedAt`（その試行の開始の日時）で読む。試行が 1 つの実行は、`gh run list` と `gh run view` の `startedAt`。再実行した実行の `createdAt` は最初の試行の日時のまま変わらず、`--attempt` を付けない出力の `startedAt` は最新の試行の開始の日時
-   - 行ごとに種類（apply / デプロイ）、実行の URL、`headSha`、残した試行の `startedAt`（`YYYY-MM-DD HH:MM`（UTC））。apply の行が無くてもよい
+   - 実行: `gh run list --workflow apply.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url` と `gh run list --workflow deploy.yml --branch main --limit 100 --json databaseId,headSha,conclusion,attempt,startedAt,url` のうち、`startedAt` が基準の日時より後の実行。その実行を、`attempt` で分けて読み、apply の workflow は job apply、デプロイの workflow は配る job の成功で残す（plan に変更の無い apply の実行は job apply が動かない）
+     - 試行が 1 つの実行（`attempt` が 1）: `gh run view <番号> --json jobs,conclusion,headSha,attempt,startedAt,url` で job を読み、job apply か配る job が成功していれば残す。失敗していれば残さない
+     - 再実行した実行（`attempt` が 2 以上。ロールバック、BE のホストを入れ替えた後のデプロイ、ロックが取れずに失敗した apply の job）: 試行 1 から `attempt` までの試行ごとに `gh run view <番号> --attempt <試行> --json jobs,conclusion,headSha,attempt,startedAt,url` で job を読み、job apply か配る job が成功した試行が 1 つでもあれば残す（最新の試行が失敗していても）。どの試行でも成功していなければ残さない（`.ccsdd/docs/reference/process/stages/stage-11.md` の「再試験」）
+   - apply とデプロイの実行の日時は `createdAt` でなく `startedAt`（最新の試行の開始の日時）で読む。再実行した実行（`attempt` が 2 以上。ロールバック、BE のホストを入れ替えた後のデプロイ、ロックが取れずに失敗した apply の job）は、`createdAt` が最初の試行の日時のまま変わらない
+   - 行ごとに種類（apply / デプロイ）、実行の URL、`headSha`、`startedAt`（`YYYY-MM-DD HH:MM`（UTC））。apply の行が無くてもよい
+     - 実行の URL、`headSha`、`startedAt` は、`gh run list` の出力（`--attempt` を付けない）から書く。`--attempt` を付けた出力は job の結果を読むことにだけ使う（その `url` は試行の URL `…/attempts/<試行>` になる）
    - 稼働環境を変えた実行が無ければ、「対策の適用」「結果」「実行の履歴」「不具合」の表を消して、どれも「なし（<理由>）」と書き（理由は基準の日時と、その後に稼働環境を変えた実行が無いこと）、3〜5 を飛ばして 6 へ進む。再試験はしない
 3. 結果: 「実行と結果の行の読み方」で、`createdAt` が「対策の適用」の最後の日時より後の実行だけを読む（試験の実行の日時は 10-4・10-5 と同じく `createdAt`。対策の適用の前に作られて後に再実行された試験の実行は読まない）。10-2 と 10-3 のすべての `TST` を 1 行ずつ（シナリオ、試験（外部結合 / 負荷）、結果、実行の URL）。値の対応は 10-4・10-5 と同じ（合格 / 不合格 / 未計測。実行が無ければ「未実施」で実行の URL は「—」）
 4. 実行の履歴: まだ行の無い、読んだ実行ごとに 1 行（実行の URL、シナリオ（外部結合の実行はその実行の全 `TST` を「、」で並べる）、日時、fe、be、結果）。既にある行は消さない
@@ -93,5 +95,5 @@ metadata:
 - 共通: 人が読める体裁、テンプレートの節と表がそろっている、記入欄が残っていない、「参照元」のパスが存在する
 - 10-4・10-5: 10-2・10-3 の全 `TST` に結果の行がある。実行の URL・コミット・値が `gh run view` の結果の行と同じ。「実行の履歴」の前の行が消えていない。10-5 の各行の実行の URL が実行の履歴にある。k6 の計測値で合否を決めていない
 - 10-6: 不合格と未計測の全 `TST` に行がある。原因が渡されたとおりで、推測していない。原因ごとの Issue の形（fe・be・infra は URL、シナリオと未決定は「—」）。「解消」は Issue が閉じ、最新の結果が合格の行だけ
-- 11-7: 「対策の適用」の各行が、段階 10 の試験の後に job apply か配る job が成功した試行のある実行で、漏れが無い（最新の試行が失敗した実行を含む）。「対策の適用」の日時が、成功した試行のうち最後の試行の `startedAt`（`createdAt` でない）。表なら、結果の各実行が「対策の適用」の最後の日時より後で、実行の履歴にあり、10-2・10-3 の全 `TST` に行がある。「なし（理由）」なら「結果」「実行の履歴」「不具合」も「なし（理由）」。`docs/10-system-test/` を変えていない
+- 11-7: 「対策の適用」の各行が、段階 10 の試験の後に job apply か配る job が成功した試行のある実行で、漏れが無い（最新の試行が失敗した実行を含む）。「対策の適用」の日時が実行の `startedAt`（`createdAt` でない）。表なら、結果の各実行が「対策の適用」の最後の日時より後で、実行の履歴にあり、10-2・10-3 の全 `TST` に行がある。「なし（理由）」なら「結果」「実行の履歴」「不具合」も「なし（理由）」。`docs/10-system-test/` を変えていない
 - 成果物・Issue・報告に、稼働環境の URL、New Relic のアカウント ID と画面の URL、問い合わせの本文、試験のデータの値が無い
