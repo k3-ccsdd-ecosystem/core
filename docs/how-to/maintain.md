@@ -72,7 +72,7 @@ npm run check-spec-assets -- --repo skills-vendored=../skills-vendored --repo ac
 
 - `gate-checker/src/` を変えたら `npm run build` を実行し、`dist/` も一緒にコミットする（CI が src から作り直したものとの一致を検査する）
 - 完了条件を変えるときは、先に設計 PR で [docs/reference/process/gates.md](../reference/process/gates.md) を直し、実装 PR で規則（`gate-checker/rules/`）、テンプレート（`templates/`）、フィクスチャ（`gate-checker/test/fixtures/`）を合わせて直す。規則のキーを足したら [docs/reference/tools/gate-checker.md](../reference/tools/gate-checker.md) も直す。テンプレートと完了条件のずれは `gate-checker/test/templates.test.ts` が検出する
-- 全種類の規則（`gate-checker/rules/stage-<n>.json`）を変えるときは、同じ名前の app 用の規則（`gate-checker/rules-app/stage-<n>.json`）があれば、同じ変更を app 用の規則にも入れる（app 用の規則が持たない検査への変更を除く）。2 つのずれは `gate-checker/test/rules-app.test.ts` が検出する（app 用の規則で外す検査を変えるときは、先に設計 PR で gates.md の「種類 app の段階 6・7 の規則」を直し、この試験の外す検査も直す）
+- 全種類の規則（`gate-checker/rules/stage-<n>.json`）を変えるときは、同じ名前の app 用の規則（`gate-checker/rules-app/stage-<n>.json`）があれば、同じ変更を app 用の規則にも入れる（app 用の規則が持たない検査と、段階 12 の差し替えるキーへの変更を除く）。2 つのずれは `gate-checker/test/rules-app.test.ts` が検出する（app 用の規則で外す検査か差し替えるキーを変えるときは、先に設計 PR で gates.md の「種類 app の規則」か、「段階 12 の完了条件」の「種類 app の完了条件」を直し、この試験の外す検査（`REMOVED`）か差し替えるキー（`REPLACED`）も直す）
 - 段階を足すときは、`gate-checker/rules/stage-<n>.json`、`templates/<リポジトリ>/`、`docs/reference/process/stages/stage-<n を 2 桁>.md`、`claude/skills/` をそろえる。skill の `metadata.ccsdd-stage` と、`scripts/sync-core.ts` の `STAGE_TYPES`（段階と雛形の種類の対応）で、配る種類が決まる
 - skill（`claude/skills/`）が実行するコマンドを足すか変えたら、配る settings の allow に当たることを、settings の試験で照らす
   1. その skill を配る種類を、[sync-core リファレンス](../reference/ecosystem/sync-core.md) の「配布物」の「種類の決め方」で決める

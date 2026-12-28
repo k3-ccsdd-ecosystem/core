@@ -1,0 +1,240 @@
+{
+  "stage": 12,
+  "gate": "GATE-12",
+  "title": "リリース判定",
+  "scan": ["docs/12-release/**/*.md"],
+  "inputs": [
+    {
+      "path": "docs/03-ui/inputs.md",
+      "subitem": "3-2",
+      "template": "common/inputs.md",
+      "required": [
+        "2-2 ストーリー群",
+        "2-3 画面遷移",
+        "2-4 MVP スライス",
+        "1-6 制約一覧",
+        "1-4 企画書",
+        "2-1 ペルソナ"
+      ]
+    },
+    {
+      "path": "docs/07-nfr/inputs.md",
+      "subitem": "7-2",
+      "template": "common/inputs.md",
+      "required": ["1-6 制約一覧", "2-2 ストーリー群"]
+    }
+  ],
+  "previous": {
+    "record": { "stage": 7, "decisions": ["Go", "条件付き Go"] },
+    "passing": [3, 4, 5, 6, 7, 8, 9, 10, 11],
+    "pinned": {
+      "file": "docs/07-nfr/inputs.md",
+      "rows": [{ "input": "1-6 制約一覧", "stages": [1, 2] }],
+      "decisions": ["Go", "条件付き Go"]
+    }
+  },
+  "scopes": {
+    "mvp-story": {
+      "kind": "US",
+      "from": "inputs",
+      "file": "docs/02-ux/mvp.md",
+      "section": "スライス",
+      "column": "ストーリー",
+      "where": { "column": "MVP", "equals": "含む" }
+    }
+  },
+  "artifacts": [
+    {
+      "id": "plan",
+      "title": "リリース計画",
+      "subitem": "12-1",
+      "path": "docs/12-release/plan.md",
+      "template": "app/12-release/plan.md",
+      "sourceSection": "参照元",
+      "sections": ["参照元", "範囲", "日程", "手順", "告知", "判定基準"],
+      "tables": [
+        {
+          "section": "範囲",
+          "columns": ["項目", "値", "出所"],
+          "nonEmpty": ["項目", "値", "出所"],
+          "coverage": { "column": "項目", "values": ["ストーリー"] },
+          "allowedValues": { "項目": ["ストーリー"] },
+          "uniqueRows": ["項目"]
+        },
+        {
+          "section": "範囲",
+          "columns": ["値"],
+          "patterns": { "値": ["^(?!未決定).+$"] },
+          "gateOnly": true
+        },
+        {
+          "section": "日程",
+          "columns": ["項目", "予定", "出所"],
+          "nonEmpty": ["項目", "予定", "出所"],
+          "coverage": { "column": "項目", "values": ["リリース日"] },
+          "uniqueRows": ["項目"],
+          "patterns": { "予定": ["^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "^未決定$"] }
+        },
+        {
+          "section": "日程",
+          "columns": ["予定"],
+          "patterns": { "予定": ["^[0-9]{4}-[0-9]{2}-[0-9]{2}$"] },
+          "gateOnly": true
+        },
+        {
+          "section": "手順",
+          "columns": ["順", "操作", "行う人", "方法"],
+          "nonEmpty": ["順", "操作", "行う人", "方法"],
+          "coverage": { "column": "操作", "values": ["ビルド", "起動", "記録"] },
+          "patterns": { "順": ["^[1-9][0-9]*$"] },
+          "allowedValues": {
+            "操作": ["ビルド", "起動", "記録"],
+            "行う人": ["所有者", "Claude"]
+          },
+          "uniqueRows": ["順"]
+        },
+        {
+          "section": "告知",
+          "columns": ["相手", "方法", "時期", "決めた人", "日付"],
+          "nonEmpty": ["相手", "方法", "時期", "決めた人", "日付"],
+          "none": ["なし"],
+          "pending": ["未決定"],
+          "patterns": {
+            "決めた人": ["^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$"],
+            "日付": ["^[0-9]{4}-[0-9]{2}-[0-9]{2}$"]
+          }
+        },
+        {
+          "section": "判定基準",
+          "columns": ["基準", "出所", "確かめる人"],
+          "nonEmpty": ["基準", "出所", "確かめる人"],
+          "allowedValues": { "確かめる人": ["gate-checker", "判定者"] }
+        },
+        {
+          "section": "判定基準",
+          "columns": ["基準"],
+          "patterns": { "基準": ["^(?!未決定).+$"] },
+          "gateOnly": true
+        }
+      ]
+    },
+    {
+      "id": "release-record",
+      "title": "リリース記録",
+      "subitem": "12-3",
+      "path": "docs/12-release/release-record.md",
+      "template": "app/12-release/release-record.md",
+      "afterGate": true,
+      "sourceSection": "参照元",
+      "sections": ["参照元", "実施", "実施の履歴"],
+      "tables": [
+        {
+          "section": "実施",
+          "columns": ["項目", "値"],
+          "nonEmpty": ["項目", "値"],
+          "coverage": {
+            "column": "項目",
+            "values": ["ビルドしたコミット", "確かめた日", "確かめた人", "結果"]
+          },
+          "uniqueRows": ["項目"],
+          "rowValues": [
+            {
+              "key": { "column": "項目", "equals": "ビルドしたコミット" },
+              "column": "値",
+              "pattern": "^[0-9a-f]{40}$",
+              "inColumn": { "section": "実施の履歴", "column": "ビルドしたコミット" }
+            },
+            {
+              "key": { "column": "項目", "equals": "確かめた日" },
+              "column": "値",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            },
+            {
+              "key": { "column": "項目", "equals": "確かめた人" },
+              "column": "値",
+              "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$"
+            },
+            {
+              "key": { "column": "項目", "equals": "結果" },
+              "column": "値",
+              "oneOf": ["合格", "不合格"]
+            },
+            {
+              "key": { "column": "項目", "equals": "結果" },
+              "column": "値",
+              "oneOf": ["合格"],
+              "severity": "warning"
+            }
+          ]
+        },
+        {
+          "section": "実施の履歴",
+          "columns": ["ビルドしたコミット", "確かめた日", "確かめた人", "結果"],
+          "nonEmpty": ["ビルドしたコミット", "確かめた日", "確かめた人", "結果"],
+          "allowedValues": { "結果": ["合格", "不合格"] }
+        }
+      ]
+    }
+  ],
+  "release": {
+    "id": "release-commit",
+    "title": "ビルドしたコミットの判定",
+    "subitem": "12-3",
+    "file": "docs/12-release/release-record.md",
+    "section": "実施",
+    "commit": "ビルドしたコミット",
+    "record": { "path": "gates/gate-12.md", "decisions": ["Go", "条件付き Go"] },
+    "same": []
+  },
+  "definitions": [
+    { "kind": "NFR", "files": ["docs/07-nfr/requirements.md"] },
+    { "kind": "CST", "files": ["docs/01-planning/constraints.md"], "from": "inputs" },
+    { "kind": "US", "files": ["docs/02-ux/stories/*.feature"], "from": "inputs" },
+    { "kind": "US-AC", "files": ["docs/02-ux/stories/*.feature"], "from": "inputs" },
+    { "kind": "SCR", "files": ["docs/02-ux/screens.md"], "from": "inputs" },
+    { "kind": "GATE", "files": ["gates/gate-*.md"], "from": "inputs" }
+  ],
+  "coverage": [
+    {
+      "id": "mvp-scope",
+      "title": "全 MVP ストーリーが範囲にある",
+      "each": "US",
+      "scope": "mvp-story",
+      "referencedIn": ["docs/12-release/plan.md"],
+      "inSection": "範囲",
+      "inColumn": "値",
+      "inRow": { "column": "項目", "equals": "ストーリー" }
+    }
+  ],
+  "record": {
+    "id": "gate-12",
+    "title": "判定記録",
+    "subitem": "12-2",
+    "path": "gates/gate-12.md",
+    "template": "common/gate.md",
+    "sections": ["対象", "機械チェック結果", "人の判定", "引き渡し物"],
+    "fields": [
+      { "key": "判定", "oneOf": ["Go", "条件付き Go", "保留", "No-Go", "省略"] },
+      { "key": "判定者", "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$" },
+      { "key": "日付", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+      { "key": "条件" },
+      { "key": "理由" }
+    ],
+    "tables": [
+      {
+        "section": "対象",
+        "columns": ["成果物", "パス", "コミット"],
+        "nonEmpty": ["成果物", "パス", "コミット"]
+      },
+      {
+        "section": "引き渡し物",
+        "columns": ["引き渡し物", "パス", "受け取る段階"],
+        "nonEmpty": ["引き渡し物", "パス", "受け取る段階"]
+      }
+    ],
+    "decisionKey": "判定",
+    "decisionsRequiringPass": ["Go", "条件付き Go"],
+    "decisionsOmitted": ["省略"],
+    "handoff": ["docs/12-release/plan.md"]
+  }
+}

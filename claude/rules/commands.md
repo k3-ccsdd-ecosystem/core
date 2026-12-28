@@ -146,6 +146,7 @@
 
 - 段階 12 でも、デプロイの workflow の起動（`gh workflow run`）、`environment` を持つ job の承認（保留中のデプロイの承認）、再実行（`gh run rerun`）、`aws` は所有者が行い、Claude は実行しない（settings の deny にある）。`git tag` と `gh release create` を実行しない（L373）
 - 稼働環境の URL（リリース記録の「疎通」の「URL」の欄を除く。8-8 と同じ）、告知の相手の連絡先、AWS のアカウント ID を、成果物・Issue・PR・報告に書かない（`security.md`）
+- アプリのリポジトリ（ルートの `core.lock` の `type` が `app`）の段階 12 では、この表のうち「リリース記録の PR（12-3）」の行と、「実行のコミットの判定記録（12-3）」の行の形（`git show <ビルドしたコミット>:gates/gate-12.md`）だけを使う（app の settings の allow にある）。デプロイの workflow、承認の履歴、依頼の Issue、Issue の再オープンのコマンドは使わない。アプリのビルドと起動（`npm run package`、`npm start`）は所有者が行い、Claude は実行しない（L494）
 
 - 固定先のファイルは `git show` で読むだけにし、作業ツリーにコピーしない。取り出し先（`.ccsdd/inputs/`）は gate-check と雛形のコマンドが書き、AI は編集しない
 - 依存の導入（`npm ci`、`npm install`）と、ビルド・試験の設定の変更は行わない。依存が足りないときは報告する
