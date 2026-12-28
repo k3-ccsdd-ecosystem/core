@@ -291,6 +291,7 @@ functions:
       - gate-checker/src/generated.ts # 生成物の生成元と入力記録の行の照合（generated。API の型。L313）
       - gate-checker/src/git.ts
       - gate-checker/rules/stage-*.json # inputs、definitions[].from
+      - gate-checker/rules-app/stage-*.json # inputs、definitions[].from（種類 app。L475）
     template-fe:
       - .gitignore # .ccsdd/inputs/
     template-be:
@@ -320,6 +321,7 @@ functions:
     core:
       - gate-checker/src/
       - gate-checker/rules/
+      - gate-checker/rules-app/ # 種類 app にだけ配る段階 6・7 の規則（L474、L475）
       - gate-checker/dist/
       - gate-checker/build.ts
   F3-2:
@@ -360,9 +362,10 @@ functions:
   F3-5:
     core:
       - claude/skills/ccsdd-gate/SKILL.md
-      - gate-checker/src/run.ts # --record（引き渡し物の網羅と対象のコミット。L190、L191）
+      - gate-checker/src/run.ts # --record（引き渡し物の網羅と対象のコミット。L190、L191。判定の箇条の数。L476）
       - gate-checker/src/pr-check.ts # --pr-check（変えた段階の失敗と警告、判定の後の成果物の変更。L188、L189）
       - gate-checker/rules/stage-*.json # record
+      - gate-checker/rules-app/stage-*.json # record（種類 app。L475）
       - claude/settings.json # gh pr merge の deny
       - claude/settings.fe.json # gh pr merge の deny
       - claude/settings.app.json # gh pr merge の deny
@@ -387,12 +390,14 @@ functions:
     core:
       - gate-checker/src/run.ts # decisionsRequiringPass
       - gate-checker/rules/stage-*.json
+      - gate-checker/rules-app/stage-*.json
       - claude/skills/ccsdd-gate/SKILL.md # 条件・不足の Issue
   F3-7:
     core:
       - claude/skills/ccsdd-gate/SKILL.md # 省略の入口（L470）
-      - gate-checker/src/run.ts # decisionsOmitted（省略の判定記録の検査。L469）
+      - gate-checker/src/run.ts # decisionsOmitted（省略の判定記録の検査。L469。判定の箇条の数。L476）
       - gate-checker/rules/stage-*.json # record.decisionsOmitted
+      - gate-checker/rules-app/stage-*.json # 省略した段階の成果物を求めない種類 app の段階 6・7 の規則（L475）
       - templates/common/gate.md # 省略の判定記録の書き方
 
   # F4 権限の統制
@@ -474,7 +479,7 @@ functions:
   # F5 配布と更新
   F5-1:
     core:
-      - scripts/sync-core.ts
+      - scripts/sync-core.ts # 種類ごとの配布物、種類 app への app 用の規則の振り分け（L474）
       - scripts/sync-core.sh
   F5-2:
     core:
@@ -747,6 +752,7 @@ functions:
       - claude/skills/ccsdd-integration/SKILL.md # 前提のデータ（L161）、ブランチを渡した起動（L223〜L226）、消すか移すファイルでの停止（L452）、E2E を始められなかったときの停止（L453）
       - templates/fe/06-integration/e2e-results.md # 前提のデータの値
       - gate-checker/rules/stage-6.json # 全 MVP 受け入れ条件に E2E、全合格（gateOnly）
+      - gate-checker/rules-app/stage-6.json # 種類 app の E2E 結果（be の対象コミットを求めない。L475）
       - gate-checker/src/inputs.ts # --export-inputs
     template-fe:
       - .github/workflows/ci.yml # job e2e

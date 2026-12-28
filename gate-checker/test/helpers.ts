@@ -1,4 +1,12 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,6 +16,8 @@ import type { GateResult } from "../src/types.ts";
 const here = dirname(fileURLToPath(import.meta.url));
 export const CORE_ROOT = resolve(here, "..", "..");
 export const RULES_DIR = join(CORE_ROOT, "gate-checker", "rules");
+/** 種類 app にだけ配る規則（app 用の規則。L474） */
+export const APP_RULES_DIR = join(CORE_ROOT, "gate-checker", "rules-app");
 export const TEMPLATES_DIR = join(CORE_ROOT, "templates");
 export const FIXTURES_DIR = join(here, "fixtures");
 
@@ -22,6 +32,24 @@ export function tempDir(): string {
 
 export function cleanup(): void {
   for (const dir of created.splice(0)) rmSync(dir, { recursive: true, force: true });
+}
+
+/** app 用の規則を置いた段階 */
+export const APP_RULE_STAGES: number[] = readdirSync(APP_RULES_DIR)
+  .map((f) => /^stage-(\d+)\.json$/.exec(f)?.[1])
+  .filter((n): n is string => n !== undefined)
+  .map(Number)
+  .sort((a, b) => a - b);
+
+/**
+ * 種類 app のリポジトリに配られる規則の並び（全種類の規則に、同じ名前の app 用の規則を重ねる。L474）を、
+ * 一時ディレクトリに作って返す。試験の収集の時にも使えるように cleanup では消さない（消すのは呼んだ側）
+ */
+export function appRulesDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "gate-check-rules-app-"));
+  cpSync(RULES_DIR, dir, { recursive: true });
+  cpSync(APP_RULES_DIR, dir, { recursive: true });
+  return dir;
 }
 
 /** フィクスチャを一時ディレクトリへコピーしてルートを返す */
@@ -53,8 +81,8 @@ export function edit(
   write(root, rel, next);
 }
 
-export function gate(root: string, stage: number, record = false): RunOutput {
-  return runGate({ stage, root, rulesDir: RULES_DIR, record, write: false });
+export function gate(root: string, stage: number, record = false, rulesDir = RULES_DIR): RunOutput {
+  return runGate({ stage, root, rulesDir, record, write: false });
 }
 
 /**

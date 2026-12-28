@@ -911,7 +911,7 @@ function checkRecord(
   const result = checkArtifact(root, { ...rule, required: true }, "record");
   if (!existsSync(join(root, rule.path))) return { check: result, decision: null };
   const doc = parseMarkdown(readText(root, rule.path));
-  result.findings.push(...checkRecordTitle(doc, rules));
+  result.findings.push(...checkRecordTitle(doc, rules), ...checkDecisionCount(doc, rule));
   const decision = findFields(doc, rule.decisionKey)[0];
   if (decision && rule.decisionsRequiringPass.includes(decision.value) && !artifactsPassed) {
     result.findings.push({
@@ -941,6 +941,21 @@ function checkRecordTitle(doc: MarkdownDoc, rules: StageRules): Finding[] {
   ];
 }
 
+/**
+ * 判定記録の「判定」の箇条（record.decisionKey）が 1 つだけ（L476）。判定の値は最初の箇条で読むため、
+ * 2 つ目からの箇条を指摘する。コードブロックと HTML コメントの中は findFields が読まない
+ */
+function checkDecisionCount(doc: MarkdownDoc, rule: StageRules["record"]): Finding[] {
+  const fields = findFields(doc, rule.decisionKey);
+  return fields.slice(1).map((f) => ({
+    code: "record.decision.multiple",
+    severity: "error" as const,
+    message: `「${rule.decisionKey}」の箇条が ${fields.length} 件あります（判定は最初の箇条「${fields[0]?.value ?? ""}」で読みます）。1 件だけにしてください`,
+    file: rule.path,
+    line: f.line,
+  }));
+}
+
 /** 判定記録があり、判定が段階を行わない値（record.decisionsOmitted。L469）ならその値。それ以外は null */
 function omittedDecision(root: string, rules: StageRules): string | null {
   const rule = rules.record;
@@ -951,7 +966,7 @@ function omittedDecision(root: string, rules: StageRules): string | null {
 
 /**
  * 省略の判定記録の検査（docs/reference/process/gates.md の「判定記録」の「省略の判定記録」。L469）:
- * 記入欄の残り、ツール呼び出しの記法のタグだけの行、題、fields だけ。節・表・引き渡し物・対象のコミットは求めない
+ * 記入欄の残り、ツール呼び出しの記法のタグだけの行、題、fields、判定の箇条の数（L476）だけ。節・表・引き渡し物・対象のコミットは求めない
  */
 function checkOmittedRecord(root: string, rules: StageRules): CheckResult {
   const rule = rules.record;
@@ -968,7 +983,8 @@ function checkOmittedRecord(root: string, rules: StageRules): CheckResult {
     "record",
   );
   if (!exists(root, rule.path)) return result;
-  result.findings.push(...checkRecordTitle(parseMarkdown(readText(root, rule.path)), rules));
+  const doc = parseMarkdown(readText(root, rule.path));
+  result.findings.push(...checkRecordTitle(doc, rules), ...checkDecisionCount(doc, rule));
   return finalize(result);
 }
 
