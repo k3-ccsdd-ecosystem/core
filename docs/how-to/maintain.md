@@ -213,7 +213,7 @@ npm run check-vendored   # 輸入物と輸入の記録の照合だけ（CI と�
 前提:
 
 - 雛形の種類によらない CI の検査（`core-lock`、`gate-check`、`stage-issues`、`pr-body`、`close-issues`）を変えるとき。部品は [actions](https://github.com/k3-ccsdd-ecosystem/actions) にあり、雛形の workflow が 40 桁のコミット SHA で参照する（機能仕様書の F5-6）
-- template-infra だけが使う部品（`terraform-plan`、`trivy-scan` など）を変えたときも、同じ手順ですべての雛形の SHA を置き換える。版を公開するときに、すべての雛形の部品の SHA を 1 つにそろえるため（「版の公開」）
+- template-infra だけが使う部品（`terraform-plan`、`trivy-scan` など）を変えたときも、同じ手順ですべての雛形の SHA を置き換える。版を公開するときに、すべての雛形の部品の SHA を、actions の main の先端の 1 つにそろえるため（「版の公開」）
 - 部品が新しい gate-checker か配布スクリプトの動き（オプションなど）を使うときは、先に core の実装 PR をマージし、すべての雛形へ配っておく（「配布」）
 
 手順:
@@ -337,7 +337,7 @@ npm run check-vendored   # 輸入物と輸入の記録の照合だけ（CI と�
 
 | 手順 | 行う人 | 行うこと |
 |---|---|---|
-| 1. 部品の版を確かめる | Claude のセッション | すべての雛形の main が参照する部品の SHA が、1 種類であることを確かめる |
+| 1. 部品の版を確かめる | Claude のセッション | すべての雛形の main が参照する部品の SHA が、1 種類で、actions の main の先端と同じであることを確かめる |
 | 2. 雛形を追従させる | Claude のセッション | すべての雛形のそれぞれで、雛形の README の「core への追従」の 1、2 と 4 の照合とコミットを行い、追従の PR を作る。2 には core の main の先端のコミットを渡す。配布物が変わらない版でも、すべての雛形で行う |
 | 3. 製品で試す | 人 | 試す版だけ。2 の PR をマージする前に、所有者が選んだ 1 つの製品で、core への追従を通す（下の「公開の前に試す」） |
 | 4. 追従の PR をマージする | 人 | 2 の PR の CI の合格を確かめて、マージする |
@@ -349,6 +349,7 @@ npm run check-vendored   # 輸入物と輸入の記録の照合だけ（CI と�
 
 ```bash
 for t in template-spec template-fe template-be template-infra template-app; do git -C ../$t grep -h -o -E 'k3-ccsdd-ecosystem/actions/[a-z0-9-]+@[0-9a-f]{40}' origin/main -- .github/workflows; done | cut -d@ -f2 | sort -u   # 1・5: すべての雛形を合わせた部品の SHA。1 行だけなら 1 種類。手順 5 では、その 1 行が actions の <今>
+git -C ../actions rev-parse origin/main   # 1: actions の main の先端の 40 桁。上の 1 行と同じ
 git rev-parse origin/main   # 2・配り直し: 雛形の README の「core への追従」の 2 の git fetch origin の後に実行する。core の main の先端の 40 桁が出る。2 の <版の core のコミット> に渡す
 gh pr view <追従の PR の番号> --repo k3-ccsdd-ecosystem/<雛形> --json headRefOid --jq .headRefOid   # 3: 追従の PR のブランチの先端のコミット（40 桁）
 for r in . ../actions ../template-spec ../template-fe ../template-be ../template-infra ../template-app; do git -C $r fetch origin; done   # 5: core、actions、すべての雛形のクローンを最新にする
@@ -364,7 +365,7 @@ gh issue close <番号> --repo k3-ccsdd-ecosystem/<リポジトリ>   # 9: 閉�
 
 | 起きたこと | 行うこと |
 |---|---|
-| 手順 1 で、部品の SHA が 2 種類以上 | 「CI の部品の更新」の 2〜4 を終えてから、手順 1 からやり直す |
+| 手順 1 で、部品の SHA が 2 種類以上か、actions の main の先端と違う | 「CI の部品の更新」の 2〜4 を終えてから、手順 1 からやり直す |
 | 手順 3 で資材の不具合が見つかった。手順 4 で追従の PR の CI が合格しない | 追従の PR をマージせずに、「core の変更」（部品は「CI の部品の更新」の 1〜4）で直し、下の「配り直し」を行う。手順 3 からやり直す |
 | ほかの所で、コマンドの出力が行末の注釈と違う。手順を進められない | 進めずに、所有者に報告する |
 
