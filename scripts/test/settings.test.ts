@@ -1,4 +1,4 @@
-// 雛形の種類ごとの settings（claude/settings.json は spec、claude/settings.<種類>.json は fe・be・infra）の allow / deny の意図を確かめる。
+// 雛形の種類ごとの settings（claude/settings.json は spec、claude/settings.<種類>.json は fe・be・infra・app）の allow / deny の意図を確かめる。
 // 一致の判定は公式ドキュメント（code.claude.com/docs/en/permissions の Wildcard patterns）の規則を写したもので、
 // Claude Code そのものの判定ではない。Claude Code での挙動は、配布先で claude -p を使って確かめる。
 
@@ -20,8 +20,11 @@ const SETTINGS = {
   fe: load("settings.fe.json"),
   be: load("settings.be.json"),
   infra: load("settings.infra.json"),
+  app: load("settings.app.json"),
 };
 const settings = SETTINGS.spec;
+/** fe の settings にあり、app の settings に無い許可（API の型の生成。L473） */
+const GENERATE_API_ALLOW = "Bash(npm run generate:api *)";
 
 /** fe・be・infra の settings が spec（共通の allow と deny）に足すもの（L95、L282） */
 const ISSUE_ALLOW = [
@@ -32,13 +35,10 @@ const ISSUE_ALLOW = [
   "Bash(gh pr edit * --body-file .ccsdd/runs/pr-body-issue-*)",
 ];
 const EXTRA_ALLOW = {
-  fe: [
-    ...ISSUE_ALLOW,
-    "Bash(npm run build *)",
-    "Bash(npm run e2e *)",
-    "Bash(npm run generate:api *)",
-  ],
+  fe: [...ISSUE_ALLOW, "Bash(npm run build *)", "Bash(npm run e2e *)", GENERATE_API_ALLOW],
   be: [...ISSUE_ALLOW, "Bash(npm run build *)", "Bash(npm run contract *)"],
+  // fe から API の型の生成を外したもの（L473）
+  app: [...ISSUE_ALLOW, "Bash(npm run build *)", "Bash(npm run e2e *)"],
   // 段階 8 の Issue のラベルと再オープン（be・fe と同じ）、IaC の検査（環境のディレクトリは -chdir で指す）、連携の設定の読み取り（L302）
   infra: [
     ...ISSUE_ALLOW,
@@ -129,15 +129,18 @@ const CONFIG_DENY = [
   "Edit(playwright.config.*)",
   "Edit(.ccsdd/inputs/**)",
 ];
+/** fe の Edit の deny（app も同じ。L473） */
+const FE_DENY = [
+  ...CONFIG_DENY,
+  "Edit(scripts/**)",
+  "Edit(src/test/**)",
+  "Edit(src/api/schema.d.ts)",
+  "Edit(src/mock/**)",
+];
 /** 種類ごとの Edit の deny: 検査のコマンド、試験の基盤、雛形の部品（雛形の構成規約の「雛形が持つファイル」） */
 const EXTRA_DENY = {
-  fe: [
-    ...CONFIG_DENY,
-    "Edit(scripts/**)",
-    "Edit(src/test/**)",
-    "Edit(src/api/schema.d.ts)",
-    "Edit(src/mock/**)",
-  ],
+  fe: FE_DENY,
+  app: FE_DENY,
   be: [...CONFIG_DENY, "Edit(scripts/**)", "Edit(test/contract.ts)", "Edit(test/fixtures/**)"],
   // 構成規約と入力の取り出し先（L282）。依存とビルド・試験の設定は infra に無い
   infra: ["Edit(CLAUDE.md)", "Edit(.ccsdd/inputs/**)", ...INFRA_DENY],
@@ -297,7 +300,21 @@ describe("settings.json の Bash の規則", () => {
 });
 
 describe("雛形の種類ごとの settings（L95）", () => {
-  it.each(["fe", "be", "infra"] as const)(
+  it("app は fe の settings から API の型の生成の許可だけを外したもの。ほかの allow、deny、項目は fe と同じ（L473）", () => {
+    const fe = SETTINGS.fe;
+    expect(fe.permissions.allow).toContain(GENERATE_API_ALLOW);
+    expect(SETTINGS.app).toEqual({
+      ...fe,
+      permissions: {
+        ...fe.permissions,
+        allow: fe.permissions.allow.filter((r) => r !== GENERATE_API_ALLOW),
+      },
+    });
+    expect(allowedIn(SETTINGS.app, "npm run generate:api")).toBe(false);
+    expect(allowedIn(SETTINGS.fe, "npm run generate:api")).toBe(true);
+  });
+
+  it.each(["fe", "be", "infra", "app"] as const)(
     "%s は spec の allow と deny に、その種類の分だけを足したもの",
     (type) => {
       const { allow, deny } = SETTINGS[type].permissions;
@@ -308,7 +325,7 @@ describe("雛形の種類ごとの settings（L95）", () => {
     },
   );
 
-  it.each(["spec", "fe", "be", "infra"] as const)(
+  it.each(["spec", "fe", "be", "infra", "app"] as const)(
     "%s: 共通の deny が allow の追加で崩れない",
     (type) => {
       const s = SETTINGS[type];
@@ -330,6 +347,11 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["fe", "npm run build"],
     ["fe", "npm run e2e"],
     ["fe", "npm run generate:api"],
+    // app は fe と同じ（API の型の生成を除く。L473）
+    ["app", "gh label create stage-3 --description 段階3"],
+    ["app", "gh issue reopen 12 --comment 'US-1-AC2 の修正点'"],
+    ["app", "npm run build"],
+    ["app", "npm run e2e"],
     ["be", "gh label list"],
     ["be", "gh label create stage-5"],
     ["be", "gh issue reopen 3"],
@@ -490,6 +512,12 @@ describe("雛形の種類ごとの settings（L95）", () => {
 
   it.each([
     ["fe", "npm run contract"],
+    // app は API の型の生成と、be・infra だけの操作を許可しない（L473）
+    ["app", "npm run generate:api"],
+    ["app", "npm run contract"],
+    ["app", "tflint"],
+    ["app", "node .ccsdd/scripts/aws-price.mjs AmazonEC2 ap-northeast-1"],
+    ["app", "gh api repos/a/b/actions/runs/1/approvals"],
     ["be", "npm run e2e"],
     ["be", "npm run generate:api"],
     ["spec", "gh label create stage-3"],
@@ -618,7 +646,7 @@ describe("雛形の種類ごとの settings（L95）", () => {
     expect(deniedIn(SETTINGS.infra, cmd)).toBe(true);
   });
 
-  it.each(["spec", "fe", "be", "infra"] as const)(
+  it.each(["spec", "fe", "be", "infra", "app"] as const)(
     "%s: 依存の導入（npm ci、npm install）を許可しない",
     (type) => {
       for (const cmd of ["npm ci", "npm install", "npm install left-pad", "npm i left-pad"]) {
@@ -627,7 +655,7 @@ describe("雛形の種類ごとの settings（L95）", () => {
     },
   );
 
-  it.each(["spec", "fe", "be", "infra"] as const)(
+  it.each(["spec", "fe", "be", "infra", "app"] as const)(
     "%s: git rm・git mv・rm・mv を許可しない（skill は報告して止まり、所有者が消すか移す。L452）",
     (type) => {
       for (const cmd of [
@@ -644,7 +672,7 @@ describe("雛形の種類ごとの settings（L95）", () => {
     },
   );
 
-  it.each(["spec", "fe", "be", "infra"] as const)(
+  it.each(["spec", "fe", "be", "infra", "app"] as const)(
     "%s: 人の GitHub アカウントの既定（判定者、評価者など）の参照は完全一致だけを許す。gh api のほかの呼び出しは許さない（L130、L462）",
     (type) => {
       const s = SETTINGS[type];
@@ -661,7 +689,7 @@ describe("雛形の種類ごとの settings（L95）", () => {
     },
   );
 
-  it.each(["spec", "fe", "be", "infra"] as const)(
+  it.each(["spec", "fe", "be", "infra", "app"] as const)(
     "%s: 判定の skill の省略の入口のコマンドは allow かつ deny でない（L470）",
     (type) => {
       const s = SETTINGS[type];
@@ -691,7 +719,7 @@ describe("雛形の種類ごとの settings（L95）", () => {
     },
   );
 
-  it.each(["fe", "be", "infra"] as const)(
+  it.each(["fe", "be", "infra", "app"] as const)(
     "%s: Edit の deny に、構成規約・入力の取り出し先（fe・be は依存とビルド・試験の設定も）と、共通の配布物の保護がある",
     (type) => {
       const { allow, deny } = SETTINGS[type].permissions;
@@ -716,6 +744,10 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["fe", "src/mock/MockStatePicker.tsx", true],
     ["fe", "CLAUDE.md", true],
     ["fe", "vite.config.ts", true],
+    ["app", "scripts/e2e.ts", true],
+    ["app", "src/mock/useMockState.ts", true],
+    ["app", "CLAUDE.md", true],
+    ["app", "src/screens/SCR-1.tsx", false],
     ["be", "scripts/contract.ts", true],
     ["be", "test/contract.ts", true],
     ["be", "test/fixtures/openapi.yaml", true],
@@ -744,7 +776,7 @@ describe("雛形の種類ごとの settings（L95）", () => {
 });
 
 describe("指示ファイルの範囲（L108）", () => {
-  it.each(["spec", "fe", "be", "infra"] as const)(
+  it.each(["spec", "fe", "be", "infra", "app"] as const)(
     "%s: 上位のディレクトリの .claude/CLAUDE.md（ホームの下のリポジトリでの ~/.claude/CLAUDE.md）を除き、auto memory を止める",
     (type) => {
       expect(SETTINGS[type].claudeMdExcludes).toEqual(["**/.claude/CLAUDE.md"]);
@@ -767,7 +799,7 @@ describe("指示ファイルの範囲（L108）", () => {
     expect(re.test("C:/Users/u/repos/todo-fe/.claude/rules/commands.md")).toBe(false);
   });
 
-  it.each(["spec", "fe", "be", "infra"] as const)(
+  it.each(["spec", "fe", "be", "infra", "app"] as const)(
     "%s: 自リポジトリの名前を gh repo view --json で読める（ほかの gh repo の操作は許可しない）",
     (type) => {
       const s = SETTINGS[type];

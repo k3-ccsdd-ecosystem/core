@@ -1,5 +1,5 @@
-// core の配布物を、雛形の種類（spec / fe / be / infra）ごとに対象リポジトリへコピーし、core.lock を書く（D5: コピー型 + lockfile、L90）。
-// 実行: scripts/sync-core.sh --target <リポジトリ> [--type spec|fe|be|infra] [--ref <コミット|タグ>] [--force] [--dry-run | --check]
+// core の配布物を、雛形の種類（spec / fe / be / infra / app）ごとに対象リポジトリへコピーし、core.lock を書く（D5: コピー型 + lockfile、L90、L471）。
+// 実行: scripts/sync-core.sh --target <リポジトリ> [--type spec|fe|be|infra|app] [--ref <コミット|タグ>] [--force] [--dry-run | --check]
 // Node.js 24 が型を外して直接実行する（依存なし）。
 
 import { execFileSync } from "node:child_process";
@@ -37,16 +37,23 @@ export const MAPPINGS: { from: string; to: string }[] = [
 
 export const LOCK_FILE = "core.lock";
 
-/** 雛形の種類。配布物を分ける単位（L90、L282） */
-export const TYPES = ["spec", "fe", "be", "infra"] as const;
+/** app のほかの 4 種類。段階と種類の対応、1 つの種類だけに配るスクリプト、輸入物の取り込みの種類はこの中から選ぶ（L471） */
+export const BASE_TYPES = ["spec", "fe", "be", "infra"] as const;
+export type BaseType = (typeof BASE_TYPES)[number];
+
+/** 雛形の種類。配布物を分ける単位（L90、L282、L471） */
+export const TYPES = [...BASE_TYPES, "app"] as const;
 export type RepoType = (typeof TYPES)[number];
 
 export function isRepoType(value: unknown): value is RepoType {
   return typeof value === "string" && (TYPES as readonly string[]).includes(value);
 }
 
-/** 段階番号 → 段階を行う雛形の種類。段階 7〜12 の skill と subagent は infra だけに配る。表に無い段階は配らない */
-export const STAGE_TYPES: Readonly<Record<string, RepoType>> = {
+/** app にも配る種類: 4 種類で決めた配る種類にこのどれかがあれば、app にも配る（settings を除く。L472） */
+export const APP_FROM_TYPES: readonly BaseType[] = ["fe", "infra"];
+
+/** 段階番号 → 段階を行う雛形の種類。段階 7〜12 の skill と subagent は infra（と app）だけに配る。表に無い段階は配らない */
+export const STAGE_TYPES: Readonly<Record<string, BaseType>> = {
   "1": "spec",
   "2": "spec",
   "3": "fe",
@@ -61,8 +68,8 @@ export const STAGE_TYPES: Readonly<Record<string, RepoType>> = {
   "12": "infra",
 };
 
-/** 1 つの種類だけに配るスクリプト（core のパス → 種類）。段階 11 の単価の取得は infra だけ（L359） */
-export const SCRIPT_TYPES: Readonly<Record<string, RepoType>> = {
+/** 1 つの種類だけに配るスクリプト（core のパス → 種類）。段階 11 の単価の取得は infra（と app）だけ（L359、L472） */
+export const SCRIPT_TYPES: Readonly<Record<string, BaseType>> = {
   "scripts/aws-price.mjs": "infra",
 };
 
@@ -87,6 +94,12 @@ export function vendoredDest(source: string): string | undefined {
 
 const ALL_TYPES: ReadonlySet<RepoType> = new Set(TYPES);
 const NO_TYPES: ReadonlySet<RepoType> = new Set();
+
+/** 4 種類で決めた配る種類に APP_FROM_TYPES のどれかがあれば、app を足す（L472） */
+function withApp(types: ReadonlySet<RepoType>): ReadonlySet<RepoType> {
+  if (types.has("app") || !APP_FROM_TYPES.some((t) => types.has(t))) return types;
+  return new Set([...types, "app"]);
+}
 
 /** Markdown の先頭の YAML frontmatter の行（無ければ空） */
 function frontmatterLines(text: string): string[] {
@@ -143,6 +156,8 @@ export function agentSkills(text: string): string[] {
  *   vendored/ のほかのファイル（輸入の記録 vendored.lock など）は配らない（L176）
  * - 段階のスクリプト: SCRIPT_TYPES の種類（例: 単価の取得 aws-price.mjs は infra）
  * - それ以外（rule、gate-checker、工程定義書、run-stage.sh）は全種類
+ * - app（L472）: settings のほかは、上の決め方を app のほかの 4 種類で当てた結果に fe か infra があれば、app にも配る
+ *   （subagent も、4 種類の skill の種類の共通部分に当てる）。templates/app/ と vendored/app/skills/ は app だけ
  * 輸入物の skill 名が claude/skills/ の skill 名と重なれば誤り（L175）。
  * read は ref の時点のファイルの内容を返す（無ければ undefined）。
  */
@@ -170,7 +185,7 @@ export function classifySources(
       );
     }
     const types = new Set(
-      stages.map((s) => STAGE_TYPES[s]).filter((t): t is RepoType => t !== undefined),
+      stages.map((s) => STAGE_TYPES[s]).filter((t): t is BaseType => t !== undefined),
     );
     skillTypes.set(name, types);
     return types;
@@ -216,7 +231,7 @@ export function classifySources(
       const name = agent[1] ?? "";
       if (COMMON_AGENTS.includes(name)) types = ALL_TYPES;
       else {
-        let acc: Set<RepoType> = new Set(TYPES);
+        let acc: Set<RepoType> = new Set(BASE_TYPES);
         for (const s of agentSkills(read(source) ?? "")) {
           if (COMMON_SKILLS.includes(s)) continue;
           const t = typesOfSkill(s);
@@ -230,7 +245,8 @@ export function classifySources(
       types = dir === "common" ? ALL_TYPES : isRepoType(dir) ? new Set([dir]) : NO_TYPES;
     } else if (SCRIPT_TYPES[source]) types = new Set([SCRIPT_TYPES[source]]);
     else types = ALL_TYPES;
-    result.set(source, types);
+    // settings は種類ごとのファイルだけを配り、fe と infra の settings を app に配らない（L473）
+    result.set(source, settings ? types : withApp(types));
   }
   return result;
 }
@@ -618,12 +634,13 @@ export function checkTarget(targetDir: string, expectedType?: string): CheckResu
   return { lock, type, problems };
 }
 
-const USAGE = `使い方: sync-core.sh --target <リポジトリ> [--type spec|fe|be|infra] [--ref <コミット|タグ>] [--force] [--dry-run | --check]
+const USAGE = `使い方: sync-core.sh --target <リポジトリ> [--type spec|fe|be|infra|app] [--ref <コミット|タグ>] [--force] [--dry-run | --check]
 
 core の配布物を、雛形の種類（--type）に応じて対象リポジトリへコピーし、core.lock（種類、core のコミット、コピーしたファイルと hash）を書く。
   全種類: claude/rules/、reviewer、ccsdd-gate、templates/common/、gate-checker の dist/ と rules/、docs の工程定義書と gate-checker リファレンス、run-stage.sh
   種類ごと: その種類の段階の skill（SKILL.md の metadata.ccsdd-stage）と subagent、templates/<種類>/、
-            settings（spec は claude/settings.json、fe・be・infra は claude/settings.<種類>.json を .claude/settings.json に）
+            settings（spec は claude/settings.json、fe・be・infra・app は claude/settings.<種類>.json を .claude/settings.json に）
+  app: fe か infra に配るもの（settings を除く）と、claude/settings.app.json
   輸入物: vendored/<種類>/skills/<skill 名>/ を .claude/skills/<skill 名>/ に（vendored/common/ は全種類）。
           skill 名が claude/skills/ の skill 名と重なれば誤り（終了コード 2）
 --type は初回（core.lock が無いとき）に必須。2 回目からは省略でき、core.lock の type を使う（type の無い core.lock は spec）。

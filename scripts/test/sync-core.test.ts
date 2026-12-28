@@ -201,6 +201,7 @@ describe("雛形の種類（--type）と core.lock の type", () => {
     expect(silent(() => main(["--target", dir]))).toBe(2);
     expect(silent(() => main(["--target", dir, "--type", "web"]))).toBe(2);
     expect(silent(() => main(["--target", dir, "--type", "fe", "--dry-run"]))).toBe(0);
+    expect(silent(() => main(["--target", dir, "--type", "app", "--dry-run"]))).toBe(0);
     expect(existsSync(join(dir, LOCK_FILE))).toBe(false);
   });
 
@@ -256,6 +257,7 @@ function fakeCore(): string {
     "claude/settings.fe.json": '{"type":"fe"}\n',
     "claude/settings.be.json": '{"type":"be"}\n',
     "claude/settings.infra.json": '{"type":"infra"}\n',
+    "claude/settings.app.json": '{"type":"app"}\n',
     "claude/rules/language.md": "rule\n",
     // ccsdd-gate は metadata に関わらず全種類に配る（L90）
     "claude/skills/ccsdd-gate/SKILL.md": skill("ccsdd-gate", "1 2"),
@@ -383,8 +385,8 @@ const COMMON = [
   ".claude/skills/ext-common/LICENSE",
   ".claude/skills/ext-common/SKILL.md",
 ];
-/** 種類ごとに配る配布物（docs/reference/ecosystem/sync-core.md の「配布物」） */
-const BY_TYPE: Record<RepoType, string[]> = {
+/** 種類ごとに配る配布物（docs/reference/ecosystem/sync-core.md の「配布物」）。spec・fe・be・infra は app を足す前と同じ */
+const BY_BASE_TYPE: Record<Exclude<RepoType, "app">, string[]> = {
   spec: [
     ".ccsdd/templates/spec/02-ux/mvp.md",
     ".claude/agents/planner.md",
@@ -430,6 +432,11 @@ const BY_TYPE: Record<RepoType, string[]> = {
     ".claude/skills/ccsdd-test-result/SKILL.md",
   ],
 };
+/** app は fe と infra に配るもの（settings を除く。settings は COMMON の .claude/settings.json に app のファイルを配る。L472、L473） */
+const BY_TYPE: Record<RepoType, string[]> = {
+  ...BY_BASE_TYPE,
+  app: [...new Set([...BY_BASE_TYPE.fe, ...BY_BASE_TYPE.infra])],
+};
 
 describe("種類ごとの配布物（偽の core）", () => {
   it.each(TYPES)(
@@ -460,18 +467,35 @@ describe("種類ごとの配布物（偽の core）", () => {
     },
   );
 
-  it("段階 7〜12 の skill と単価の取得のスクリプトは infra だけに配り、種類の決まっていない段階（13 以降）だけの skill はどの種類にも配らない", () => {
+  it("段階 7〜12 の skill と単価の取得のスクリプトは infra と app だけに配り、種類の決まっていない段階（13 以降）だけの skill はどの種類にも配らない", () => {
     const core = fakeCore();
     for (const type of TYPES) {
       const sources = listSources(core, "HEAD", type).map((s) => s.source);
-      expect(sources.some((s) => s.includes("ccsdd-nfr"))).toBe(type === "infra");
-      expect(sources.some((s) => s.includes("ccsdd-pipeline"))).toBe(type === "infra");
-      expect(sources.some((s) => s.includes("ccsdd-alert-test"))).toBe(type === "infra");
-      expect(sources.some((s) => s.includes("ccsdd-test-result"))).toBe(type === "infra");
-      expect(sources.some((s) => s.includes("ccsdd-security-cost"))).toBe(type === "infra");
-      expect(sources.some((s) => s.includes("ccsdd-release"))).toBe(type === "infra");
-      expect(sources.includes("scripts/aws-price.mjs")).toBe(type === "infra");
+      const infraOrApp = type === "infra" || type === "app";
+      expect(sources.some((s) => s.includes("ccsdd-nfr"))).toBe(infraOrApp);
+      expect(sources.some((s) => s.includes("ccsdd-pipeline"))).toBe(infraOrApp);
+      expect(sources.some((s) => s.includes("ccsdd-alert-test"))).toBe(infraOrApp);
+      expect(sources.some((s) => s.includes("ccsdd-test-result"))).toBe(infraOrApp);
+      expect(sources.some((s) => s.includes("ccsdd-security-cost"))).toBe(infraOrApp);
+      expect(sources.some((s) => s.includes("ccsdd-release"))).toBe(infraOrApp);
+      expect(sources.includes("scripts/aws-price.mjs")).toBe(infraOrApp);
       expect(sources.some((s) => s.includes("ccsdd-later"))).toBe(false);
+    }
+  });
+
+  it("app には、fe と infra の settings を配らず、fe と infra の両方に配るファイルを 1 回だけ配る（L472、L473）", () => {
+    const core = fakeCore();
+    const sources = listSources(core, "HEAD", "app");
+    expect(sources.filter((s) => s.path === ".claude/settings.json").map((s) => s.source)).toEqual([
+      "claude/settings.app.json",
+    ]);
+    expect(sources.filter((s) => s.source === "claude/skills/ccsdd-inputs/SKILL.md")).toHaveLength(
+      1,
+    );
+    for (const type of ["spec", "fe", "be", "infra"] as const) {
+      expect(
+        listSources(core, "HEAD", type).some((s) => s.source === "claude/settings.app.json"),
+      ).toBe(false);
     }
   });
 
@@ -562,10 +586,62 @@ describe("種類を決める frontmatter の読み方", () => {
     };
     const types = classifySources(Object.keys(files), (p) => files[p]);
     const of = (p: string) => [...(types.get(p) ?? [])].sort();
-    expect(of("claude/agents/a.md")).toEqual(["fe"]);
-    expect(of("claude/agents/b.md")).toEqual(["be", "fe"]);
+    expect(of("claude/agents/a.md")).toEqual(["app", "fe"]);
+    expect(of("claude/agents/b.md")).toEqual(["app", "be", "fe"]);
     expect(of("claude/agents/c.md")).toEqual([]);
-    expect(of("claude/agents/d.md")).toEqual(["be", "fe", "infra", "spec"]);
+    expect(of("claude/agents/d.md")).toEqual(["app", "be", "fe", "infra", "spec"]);
+  });
+
+  it("app には、4 種類で決めた種類に fe か infra があるものを配る。subagent は 4 種類の共通部分で決め、settings は app のファイルだけ（L472、L473）", () => {
+    const files: Record<string, string> = {
+      "claude/skills/s-fe/SKILL.md": '---\nmetadata:\n  ccsdd-stage: "3"\n---\n',
+      "claude/skills/s-infra/SKILL.md": '---\nmetadata:\n  ccsdd-stage: "7"\n---\n',
+      "claude/skills/s-be/SKILL.md": '---\nmetadata:\n  ccsdd-stage: "4"\n---\n',
+      "claude/skills/s-spec/SKILL.md": '---\nmetadata:\n  ccsdd-stage: "1"\n---\n',
+      // fe の skill と infra の skill を両方使う subagent は、4 種類の共通部分が空で、app にも配らない
+      "claude/agents/fe-infra.md": "---\nskills:\n  - s-fe\n  - s-infra\n---\n",
+      "claude/agents/infra.md": "---\nskills:\n  - s-infra\n---\n",
+      "claude/agents/be.md": "---\nskills:\n  - s-be\n---\n",
+      "claude/settings.json": "{}\n",
+      "claude/settings.fe.json": "{}\n",
+      "claude/settings.infra.json": "{}\n",
+      "claude/settings.app.json": "{}\n",
+      "templates/fe/a.md": "a\n",
+      "templates/infra/b.md": "b\n",
+      "templates/be/c.md": "c\n",
+      "templates/spec/d.md": "d\n",
+      "templates/app/e.md": "e\n",
+      "vendored/fe/skills/x/SKILL.md": "x\n",
+      "vendored/infra/skills/y/SKILL.md": "y\n",
+      "vendored/be/skills/z/SKILL.md": "z\n",
+      "vendored/app/skills/w/SKILL.md": "w\n",
+      "scripts/aws-price.mjs": "// price\n",
+      "scripts/run-stage.sh": "#!/usr/bin/env bash\n",
+    };
+    const types = classifySources(Object.keys(files), (p) => files[p]);
+    const of = (p: string) => [...(types.get(p) ?? [])].sort();
+    expect(of("claude/skills/s-fe/SKILL.md")).toEqual(["app", "fe"]);
+    expect(of("claude/skills/s-infra/SKILL.md")).toEqual(["app", "infra"]);
+    expect(of("claude/skills/s-be/SKILL.md")).toEqual(["be"]);
+    expect(of("claude/skills/s-spec/SKILL.md")).toEqual(["spec"]);
+    expect(of("claude/agents/fe-infra.md")).toEqual([]);
+    expect(of("claude/agents/infra.md")).toEqual(["app", "infra"]);
+    expect(of("claude/agents/be.md")).toEqual(["be"]);
+    expect(of("claude/settings.json")).toEqual(["spec"]);
+    expect(of("claude/settings.fe.json")).toEqual(["fe"]);
+    expect(of("claude/settings.infra.json")).toEqual(["infra"]);
+    expect(of("claude/settings.app.json")).toEqual(["app"]);
+    expect(of("templates/fe/a.md")).toEqual(["app", "fe"]);
+    expect(of("templates/infra/b.md")).toEqual(["app", "infra"]);
+    expect(of("templates/be/c.md")).toEqual(["be"]);
+    expect(of("templates/spec/d.md")).toEqual(["spec"]);
+    expect(of("templates/app/e.md")).toEqual(["app"]);
+    expect(of("vendored/fe/skills/x/SKILL.md")).toEqual(["app", "fe"]);
+    expect(of("vendored/infra/skills/y/SKILL.md")).toEqual(["app", "infra"]);
+    expect(of("vendored/be/skills/z/SKILL.md")).toEqual(["be"]);
+    expect(of("vendored/app/skills/w/SKILL.md")).toEqual(["app"]);
+    expect(of("scripts/aws-price.mjs")).toEqual(["app", "infra"]);
+    expect(of("scripts/run-stage.sh")).toEqual(["app", "be", "fe", "infra", "spec"]);
   });
 });
 
@@ -584,9 +660,35 @@ describe("core の HEAD の配布物", () => {
     ]) {
       expect(sources.map((s) => s.path)).toContain(p);
     }
-    for (const other of TYPES.filter((t) => t !== type)) {
+    // app は fe と infra のテンプレートも受け取る（L472）
+    const received = type === "app" ? ["app", "fe", "infra"] : [type];
+    for (const other of TYPES.filter((t) => !received.includes(t))) {
       expect(sources.some((s) => s.path.startsWith(`.ccsdd/templates/${other}/`))).toBe(false);
     }
+  });
+
+  it("app: fe と infra に配るもの（settings を除く）をすべて配り、be だけ・spec だけに配るものと fe と infra の settings を配らない。配った .claude/settings.json は app の settings の写しで、core.lock の type は app（L472、L473）", () => {
+    const sources = (t: RepoType) => listSources(CORE_ROOT, "HEAD", t).map((s) => s.source);
+    const isSettings = (s: string) => /^claude\/settings(?:\.[^./]+)?\.json$/.test(s);
+    const fromFeInfra = [...new Set([...sources("fe"), ...sources("infra")])].filter(
+      (s) => !isSettings(s),
+    );
+    expect([...sources("app")].sort()).toEqual([...fromFeInfra, "claude/settings.app.json"].sort());
+    const feInfra = new Set([...sources("fe"), ...sources("infra")]);
+    const beOrSpecOnly = [...sources("be"), ...sources("spec")].filter((s) => !feInfra.has(s));
+    expect(beOrSpecOnly.length).toBeGreaterThan(0);
+    expect(sources("app").filter((s) => beOrSpecOnly.includes(s))).toEqual([]);
+
+    const dir = target();
+    execFileSync("git", ["init", "-q", dir]);
+    const { lock } = syncCore({ coreRoot: CORE_ROOT, target: dir, type: "app", now });
+    expect(lock.type).toBe("app");
+    expect(readLock(dir).type).toBe("app");
+    expect(readFileSync(join(dir, ".claude/settings.json"), "utf8")).toBe(
+      gitIn(CORE_ROOT, ["show", "HEAD:claude/settings.app.json"]),
+    );
+    stageAll(dir);
+    expect(checkTarget(dir, "app").problems).toEqual([]);
   });
 
   it("claude/skills と claude/agents のファイルは、どれかの種類に配られる", () => {
@@ -608,17 +710,20 @@ describe("core の HEAD の配布物", () => {
     expect(files.filter((f) => !distributed.has(f))).toEqual([]);
   });
 
-  it("輸入物 frontend-design は、ライセンスの写しと一緒に fe にだけ配る", () => {
+  it("輸入物 frontend-design は、ライセンスの写しと一緒に fe と app にだけ配る", () => {
     const paths = (t: RepoType) =>
       listSources(CORE_ROOT, "HEAD", t)
         .map((s) => s.path)
         .filter((p) => p.startsWith(".claude/skills/frontend-design/"));
-    expect(paths("fe")).toEqual([
-      ".claude/skills/frontend-design/LICENSE.txt",
-      ".claude/skills/frontend-design/SKILL.md",
-    ]);
+    for (const t of ["fe", "app"] as const) {
+      expect(paths(t)).toEqual([
+        ".claude/skills/frontend-design/LICENSE.txt",
+        ".claude/skills/frontend-design/SKILL.md",
+      ]);
+    }
     expect(paths("spec")).toEqual([]);
     expect(paths("be")).toEqual([]);
+    expect(paths("infra")).toEqual([]);
   });
 });
 

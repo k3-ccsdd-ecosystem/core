@@ -18,15 +18,15 @@ import {
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { git, hashContent, sanitizeUrl, TYPES } from "./sync-core.ts";
+import { BASE_TYPES, git, hashContent, sanitizeUrl } from "./sync-core.ts";
 
 export const VENDORED_DIR = "vendored";
 export const VENDORED_LOCK = "vendored/vendored.lock";
 /** skills-vendored の lockfile と、skills の CLI が skill を置くディレクトリ */
 export const SKILLS_LOCK = "skills-lock.json";
 export const SKILLS_DIR = ".agents/skills";
-/** 輸入物の種類: common は全種類、spec・fe・be・infra はその種類（L175） */
-export const VENDORED_TYPES = ["common", ...TYPES] as const;
+/** 輸入物の種類: common は全種類、spec・fe・be・infra はその種類（L175）。app は取り込みの種類にしない（L471） */
+export const VENDORED_TYPES = ["common", ...BASE_TYPES] as const;
 export type VendoredType = (typeof VENDORED_TYPES)[number];
 
 const SKILL_NAME = /^[a-z0-9][a-z0-9._-]*$/;
@@ -351,7 +351,7 @@ const USAGE = `使い方:
 取り込み: skills-vendored のクローンの --ref の時点の git の内容（作業ツリーではない）から、
 ${SKILLS_DIR}/<skill 名>/ を core の ${VENDORED_DIR}/<種類>/skills/<skill 名>/ へ無改変で写し、
 ${VENDORED_LOCK} に skill 名、種類、skills-vendored の URL とコミット、上流（${SKILLS_LOCK} の記録）、ライセンス、
-ファイルごとの hash を書く。種類 common は全種類、spec・fe・be・infra はその種類の雛形に配る（sync-core）。
+ファイルごとの hash を書く。種類 common は全種類、spec・fe・be・infra はその種類の雛形に配る（fe と infra は app にも。sync-core）。
 ライセンスの写し（LICENSE など）の無い skill、core の claude/skills/ と名前が重なる skill は取り込まない（終了コード 2）。
 --check: ${VENDORED_DIR}/ の下のファイルを ${VENDORED_LOCK} と照合し、hash の違い、記録のファイルが無い、記録に無いファイルを報告する
 （不一致なら終了コード 1）。`;
