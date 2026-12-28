@@ -62,7 +62,7 @@ npm run lint        # Biome（lint と整形の検査。Markdown は対象外）
 npm run format      # Biome で整形する
 npm run typecheck   # tsc
 npm test            # Vitest（gate-checker と scripts）
-npm test -- scripts/test/settings.test.ts   # 配る settings の試験だけ（下の skill のコマンドの照らしの 3）。「Test Files  1 passed (1)」が出る
+npm test -- scripts/test/settings.test.ts   # 配る settings の試験だけ。「Test Files  1 passed (1)」が出る
 npm run build       # gate-checker/dist/gate-check.mjs を作り直す
 npm run gate-check -- --stage 2 --root gate-checker/test/fixtures/todo-pass --no-write
 npm run check-vendored      # 輸入物と輸入の記録を照合する
@@ -75,9 +75,9 @@ npm run check-spec-assets -- --repo skills-vendored=../skills-vendored --repo ac
 - 段階を足すときは、`gate-checker/rules/stage-<n>.json`、`templates/<リポジトリ>/`、`docs/reference/process/stages/stage-<n を 2 桁>.md`、`claude/skills/` をそろえる。skill の `metadata.ccsdd-stage` と、`scripts/sync-core.ts` の `STAGE_TYPES`（段階と雛形の種類の対応）で、配る種類が決まる
 - skill（`claude/skills/`）が実行するコマンドを足すか変えたら、配る settings の allow に当たることを、settings の試験で照らす
   1. その skill を配る種類を、[sync-core リファレンス](../reference/ecosystem/sync-core.md) の「配布物」の「種類の決め方」で決める
-  2. コマンドの形と種類の組ごとに、`scripts/test/settings.test.ts` の試験 `%s の allow かつ deny でない: %s` の例に、`["<種類>", "<コマンド>"]` を 1 行足す（種類は `spec`、`fe`、`be`、`infra`）
-  3. 上のコマンドで、settings の試験を実行する
-  - 3 で足した例が不合格なら、コマンドを allow に当たる形に直す。許可を足すときは、設計 PR の決定記録に書いてから、settings を直す
+  2. コマンドの形と種類の組ごとに、`scripts/test/settings.test.ts` の試験 `%s の allow かつ deny でない: %s` の例に、`["<種類>", "<コマンド>"]` を 1 行足す（種類は `spec`、`fe`、`be`、`infra`。コマンドは、値の入る所（`<番号>`、`stage-<n>` など）を実際の値にした形で書く）
+  3. `npm test -- scripts/test/settings.test.ts` を実行する
+  - 3 で、2 で足した例が不合格なら、コマンドを、allow に当たり、deny に当たらない形に直す。直せないとき（許可を足す、deny を変える）は、設計 PR の決定記録に書いてから、settings を直す
 - 資材（`claude/`、`templates/`、`scripts/`、`gate-checker/`、`.github/workflows/`、`.github/rulesets/`、`.claude/skills/`、`vendored/` の下のファイル）を足す・消す・移したら、[docs/reference/ecosystem/assets.yaml](../reference/ecosystem/assets.yaml) を合わせて直す。雛形の資材は、雛形の実装 PR をマージしてから core で直す
 - コミットメッセージは「`<type>: <要約>`」（type は docs / feat / fix / chore / test / ci）
 
