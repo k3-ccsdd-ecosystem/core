@@ -49,7 +49,7 @@ core の役割:
 - 工程の定義を、AI と機械チェックが使える形にする（段階ごとのインプット、アウトプット、skill、完了条件）
 - 成果物の形式を揃える（テンプレート、ID 規約、記法）
 - 判定の前に完了条件を機械チェックし、人の判定を記録する形式を決める
-- 製品リポジトリで Claude Code が使う設定と手順（rules / agents / skills / settings.json）を、雛形の種類（spec / fe / be / infra）ごとに配る
+- 製品リポジトリで Claude Code が使う設定と手順（rules / agents / skills / settings.json）を、雛形の種類（spec / fe / be / infra / app）ごとに配る
 
 ## 3. 部品の関係
 
