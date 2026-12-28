@@ -27,6 +27,12 @@ function without<T>(items: T[] | undefined, what: string, match: (item: T) => bo
   return list.filter((item) => !match(item));
 }
 
+/** 段階 7 の非機能要件書の出所に、種類 app では書けない形（省略する段階 5 の成果物。L488） */
+const SOURCES_OF_OMITTED_STAGE = [
+  "（入力）5-7 実行環境要件",
+  "（入力）5-1 シーケンス図・データフロー",
+];
+
 /** 段階ごとに、全種類の規則から、種類 app で外す検査（gates.md の「種類 app の段階 6・7 の規則」の表） */
 const REMOVED: Record<number, (r: StageRules) => void> = {
   6: (r) => {
@@ -60,6 +66,16 @@ const REMOVED: Record<number, (r: StageRules) => void> = {
     const removed = ["6-3 接続済み FE", "5-7 実行環境要件", "5-1 シーケンス図・データフロー"];
     for (const name of removed)
       i.required = without(i.required, `必須の入力 ${name}`, (x) => x === name);
+    const nfr = r.artifacts.find((a) => a.path === "docs/07-nfr/requirements.md");
+    const table = nfr?.tables?.find((t) => t.section === "非機能要件");
+    if (!table?.kindsOrPatterns?.出所)
+      throw new Error("全種類の規則に、非機能要件書の出所に書ける形がありません");
+    for (const form of SOURCES_OF_OMITTED_STAGE)
+      table.kindsOrPatterns.出所 = without(
+        table.kindsOrPatterns.出所,
+        `出所に書ける形 ${form}`,
+        (x) => x === form,
+      );
   },
 };
 
@@ -120,14 +136,33 @@ describe("アプリのリポジトリの形の見本", () => {
     return root;
   }
 
-  /** 段階 7: infra の合格例から、段階 4・5・6 の成果物の入力の行と、それを指す参照元の行を外す */
+  /**
+   * 段階 7: infra の合格例から、段階 5・6 の成果物の入力の行と、それを指す参照元の行と出所を外し、
+   * 引き渡し物を段階 7 の文書の「アプリのリポジトリでの読み替え」の表にする
+   */
+  const NFR = "docs/07-nfr/requirements.md";
   function app7(): string {
     const root = productRoot("todo-infra-pass", remotes);
     for (const name of ["6-3 接続済み FE", "5-7 実行環境要件", "5-1 シーケンス図・データフロー"]) {
       edit(root, "docs/07-nfr/inputs.md", new RegExp(`\\| ${name} \\|.*\\n`), "");
     }
-    edit(root, "docs/07-nfr/requirements.md", /- （入力）5-7 実行環境要件\n/, "");
-    edit(root, "docs/07-nfr/requirements.md", /- （入力）5-1 シーケンス図・データフロー\n/, "");
+    for (const form of SOURCES_OF_OMITTED_STAGE) {
+      edit(root, NFR, `- ${form}\n`, "");
+      // 出所では、ほかの出所の後に「、」で並んでいる
+      edit(root, NFR, new RegExp(`、${form}`, "g"), "");
+    }
+    edit(
+      root,
+      "gates/gate-7.md",
+      /\| 非機能要件書 \| `docs\/07-nfr\/requirements.md` \|.*\n/,
+      "| 非機能要件書 | `docs/07-nfr/requirements.md` | 段階 12 |\n",
+    );
+    edit(
+      root,
+      "gates/gate-7.md",
+      /\| 入力記録（段階 7。.*\n/,
+      "| 入力記録（段階 7。固定した spec のコミット） | `docs/07-nfr/inputs.md` | 段階 12 |\n",
+    );
     return root;
   }
 
@@ -161,5 +196,19 @@ describe("アプリのリポジトリの形の見本", () => {
       "inputs.required.missing",
       "record.decision.inconsistent",
     ]);
+  });
+
+  it("段階 7: 段階 5 の成果物だけを出所にした要件の行は、app 用の規則で不合格", () => {
+    const root = app7();
+    edit(
+      root,
+      NFR,
+      /(\| NFR-11 \|.*\n)/,
+      "$1| NFR-12 | BE は、設定値を環境変数で受け取ること。 | （入力）5-7 実行環境要件 |\n",
+    );
+    const app = gate(root, 7, true, appRules).result;
+    expect(app.passed).toBe(false);
+    // 出所に書ける形が無い、Go と機械チェックの不合格の食い違い
+    expect(errorCodes(app)).toEqual(["table.cell.kind", "record.decision.inconsistent"]);
   });
 });
