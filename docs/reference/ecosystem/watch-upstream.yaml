@@ -60,7 +60,7 @@ kinds:
       template-infra: [.github/workflows/*.yml]
       template-app: [.github/workflows/*.yml]
     read: >-
-      「uses:<owner>/<repo>[/<パス>]@<40 桁の SHA> # <版>」の行を読む。
+      「uses: <owner>/<repo>[/<パス>]@<40 桁の SHA> # <版>」の行を読む。
       ./ で始まるもの（同じリポジトリの部品）と k3-ccsdd-ecosystem/ で始まるもの（組織の中の部品）は読まない
     compare: true
     latest: >-
@@ -135,7 +135,7 @@ kinds:
       template-infra: [.github/workflows/*.yml]
       template-app: [.github/workflows/*.yml]
     read: >-
-      「node-version:<数>」の行を読む。${{ で始まる値は読まない（部品の入力の既定は tool-defaults）
+      「node-version: <数>」の行を読む。${{ で始まる値は読まない（部品の入力の既定は tool-defaults）
     compare: true
     latest: >-
       Node.js の配布の一覧（https://nodejs.org/dist/index.json）。固定したメジャーより新しい LTS のメジャーがあれば差
