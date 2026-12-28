@@ -195,6 +195,7 @@ fe と be の雛形の CI は、PR の種類ごとに次の検査を行う。
   - 契約の検証: openapi.yaml があるとき、OpenAPI の lint とモックサーバの起動が合格する
   - BE の起動: ローカル実行手順の形（依存の導入、起動）で BE が起動し、要求に応答する
   - E2E: 段階 6 の入力記録と E2E の試験コードがあるとき、固定した版の BE と FE を起動して E2E が合格する
+    - アプリのリポジトリ（種類 app）では、段階 3 の入力記録（`docs/03-ui/inputs.md`）と E2E のステップの定義（`e2e/steps/` の `.ts`）がどちらもあるとき、BE を起動せずに、画面を画面の中の保存で動く起動（`npm run dev:storage`）で開いて E2E が合格する
 - IaC の検査（infra）
   - IaC の静的検査: `envs/` の下に環境があるとき、認証情報なしで、整形（`terraform fmt -check`）、backend なしの初期化と検証（`terraform init -backend=false`、`terraform validate`）、tflint が合格する。tflint は環境、`modules/` と `observability/`（段階 9 の監視の設定）のモジュールごとに行う。段階 11 の後は `controls/`（対策と予算アラート）のモジュールも検査する
   - plan: 同じリポジトリのブランチからの PR で、plan 用のロール（読み取り専用）を OIDC で引き受けて、環境ごとに `terraform plan` が成功し、結果を PR に出す。フォークからの PR では動かない（skipped）。段階 9 の後は、同じ job が監視の SaaS の認証情報を環境変数で渡す（[stage-09.md](./stages/stage-09.md) の「plan と apply」）
