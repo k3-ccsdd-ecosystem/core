@@ -150,7 +150,7 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
 - `gherkin[]` の項目: `files`、Feature と Scenario で定義する ID の種類、ファイル名との一致、最小の Scenario 数、必要なステップの種類
 - `consistency[]` の項目: `file` の節 `section` の表の各行で、`keyColumn` の ID の定義範囲に、`valueColumn` の `valueKind` の ID が書かれていること。`subitem` は、`--subitem` で絞るときの小項目
 - `coverage[]` の項目: `each`（対象の種類）に対し、`referencedIn` と `inSection`（どこかで参照されている）か、`contextReferences`（定義の範囲に別の種類の参照がある）。`severity` で警告にできる
-- `record` の項目: `artifacts[]` と同じ項目と、`decisionKey`、機械チェックの合格を前提とする判定の値、`decisionsOmitted`（段階を行わない判定の値の配列。例: `["省略"]`）、`handoff`（「引き渡し物」に要るパス。段階の文書の「判定と引き渡し物」の表と同じ並び。試験が表との一致を確かめる）
+- `record` の項目: `artifacts[]` と同じ項目と、`decisionKey`、機械チェックの合格を前提とする判定の値、`decisionsOmitted`（段階を行わない判定の値の配列。例: `["省略"]`）、`handoff`（「引き渡し物」に要るパス。段階の文書の「判定と引き渡し物」の表と同じ並び。app 用の規則では、段階の文書の「アプリのリポジトリでの読み替え」に引き渡し物の表があれば、その表と同じ並び。試験が、全種類の規則と app 用の規則のどちらも、表との一致を確かめる）
 - `record` の判定記録の判定が `decisionsOmitted` の値のとき（[gates.md](../process/gates.md) の「判定記録」の「省略の判定記録」）、`--record` と `--pr-check` は、判定記録の記入欄の残り、ツール呼び出しの記法のタグだけの行、題、`fields`、`decisionKey` の箇条の数（下の項目）だけを検査し、`sections`、`tables`、引き渡し物の網羅と「対象」のコミット（下の項目）、段階の成果物・入力記録・ID の検査、`previous` を行わない。判定記録の検査の ID とタイトルは、ほかの値のときと同じ
 - `record` の検査は、規則の項目のほかに次を確かめる（[gates.md](../process/gates.md) の「判定記録」）
   - `decisionKey` の箇条（`- 判定: <値>` の行）が判定記録の中に 2 つ以上あれば `record.decision.multiple`（エラー）。コードブロックの中と HTML コメントの中は数えない。判定の値は最初の箇条で読む。判定の値によらず確かめる
