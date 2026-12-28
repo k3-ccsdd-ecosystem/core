@@ -220,7 +220,7 @@ functions:
       - templates/fe/03-ui/evaluation.md # 結果の渡し方（対話の始め方）
       - templates/fe/03-ui/design.md # 案の見方と選び方（対話の始め方）
       - claude/rules/delegation.md # 人が伝える事項を AI が決めない
-      - claude/settings.json # claudeMdExcludes、autoMemoryEnabled（対話にも効く。L128）
+      - claude/settings.json # claudeMdExcludes、autoMemoryEnabled（対話にも効く。L128）、人の GitHub アカウントの参照の許可（全種類。L462）
       - claude/settings.fe.json # 人の GitHub アカウントの参照の許可（L130）
       - claude/settings.be.json
 
@@ -345,7 +345,7 @@ functions:
       - templates/common/gate.md # AI レビューの所見の書き方
       - claude/rules/delegation.md
       - claude/rules/git-issue-pr.md # 手元にだけ残った作業ブランチ（再判定。L185）
-      - claude/settings.fe.json # gh api user（判定者の既定。L194）
+      - claude/settings.fe.json # gh api user（判定者の既定。L194。spec・be・infra の settings にもある。L462）
       - gate-checker/src/record-state.ts # --record-state（判定記録の状態。L220）
   F3-5:
     core:
@@ -381,8 +381,8 @@ functions:
   # F4 権限の統制
   F4-1:
     core:
-      - claude/settings.json # permissions.allow（影響の一覧の git grep と、本文を .ccsdd/runs/impact- から渡す gh issue comment を全種類に。L440）
-      - claude/settings.fe.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、e2e、generate:api、認証済みの GitHub アカウントの参照）
+      - claude/settings.json # permissions.allow（影響の一覧の git grep と、本文を .ccsdd/runs/impact- から渡す gh issue comment を全種類に。L440。認証済みの GitHub アカウントの参照を全種類に。L462）
+      - claude/settings.fe.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、e2e、generate:api）
       - claude/settings.be.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、contract）
       - claude/settings.infra.json # permissions.allow（共通に、ラベル、Issue の再オープン、-chdir の形の terraform init・fmt・validate・plan・providers lock、terraform version・providers lock、tflint、secret と変数の一覧、environment と承認の設定の GET。L302）
       - claude/rules/commands.md

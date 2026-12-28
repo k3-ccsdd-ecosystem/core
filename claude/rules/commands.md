@@ -22,6 +22,7 @@
 | 小項目の成果物の機械チェック | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --subitem <小項目 ID>` |
 | 段階全体の機械チェック | `node .ccsdd/gate-checker/dist/gate-check.mjs --stage <n> --no-write` |
 | PR と CI | `gh pr view stage-<n>`、`gh pr checks stage-<n>` |
+| 認証済みの GitHub アカウント（判定者、評価者、確かめた人、選んだ人、決めた人、結果を渡した人の既定。L462） | `gh api user --jq .login`（この形のまま。オプションを足さない） |
 
 影響の一覧を作るとき（判定の後の製品の変更。段階によらない。`.ccsdd/docs/reference/process/common.md` の「影響の一覧」）は、加えて次のコマンドを使う（すべての種類の settings の allow にある。L440）:
 
@@ -58,7 +59,6 @@
 | 他リポジトリの段階の Issue（6-4 の be） | `gh issue list --repo <組織>/<リポジトリ> --label stage-<n> --state all --limit 500 --json number,title,state` |
 | 他リポジトリの Issue を再び開く（6-4 の be） | `gh issue reopen --repo <組織>/<リポジトリ> <番号> --comment "<1 行のコメント>"` |
 | 評価の対象が最後に変わったコミット（3-8 の対象コミット。fe だけ） | `git log -1 --format=%H -- . <除くパスの指定>`（除くパスの指定は `ccsdd-ui-mock` の 3-8 の並びのまま） |
-| 認証済みの GitHub アカウント（3-8 の評価者、3-3 の確かめた人と選んだ人の既定。fe だけ） | `gh api user --jq .login`（この形のまま。オプションを足さない） |
 | Issue の PR | `gh pr list --head issue-<番号> --state open --json number,url,baseRefName` |
 | 実装の PR の CI | `gh pr checks issue-<番号>` |
 | コードの検査 | `npm run lint`、`npm run typecheck`、`npm test`、`npm run build` |
