@@ -170,7 +170,7 @@ functions:
     core:
       - claude/settings.fe.json # npm run build の allow、依存とビルド・試験の設定の Edit の deny
       - claude/settings.be.json # npm run build の allow、依存とビルド・試験の設定の Edit の deny
-      - claude/skills/ccsdd-implement/SKILL.md # 入力に無い決定と変更を依頼する Issue（L155）、5-4 の単体試験（L157）、6-3 の契約の不足（L159）とモックを残すこと（L160）、画面の見た目の範囲（L164）、3-7 で読み込む frontend-design の使う指針と使わない指針（L179）、コメントの書き手（L244）、画面仕様の変更を依頼する Issue の所有者が次にすること（L243）、依頼の取り込みの行と依頼の Issue の読み取り（L433、L434）
+      - claude/skills/ccsdd-implement/SKILL.md # 入力に無い決定と変更を依頼する Issue（L155）、5-4 の単体試験（L157）、6-3 の契約の不足（L159）とモックを残すこと（L160）、画面の見た目の範囲（L164）、3-7 で読み込む frontend-design の使う指針と使わない指針（L179）、コメントの書き手（L244）、画面仕様の変更を依頼する Issue の所有者が次にすること（L243）、依頼の取り込みの行と依頼の Issue の読み取り（L433、L434）、取り込む依頼の所有者の決定の読み取りと決定が無いときの停止（L451）、消すか移すファイルでの停止（L452）
       - vendored/fe/skills/frontend-design/SKILL.md # 3-7 と 6-3 で読み込む見た目の指針（L179）
       - claude/agents/ui-designer.md
       - claude/agents/be-developer.md
@@ -178,7 +178,7 @@ functions:
       - claude/agents/reviewer.md # コードのレビュー（構成規約が求める処理、入力に無い決定、画面の見た目の範囲と状態ごとの見え方の試験、通信のエラー、モックを残すこと、契約の不足）
       - templates/common/pr.md # 入力に無く決めた事項、E2E のステップの定義（L223）
       - claude/rules/git-issue-pr.md # 変更を依頼する Issue（L155、L243）、Issue の書き手（L244）
-      - claude/rules/commands.md # 変更を依頼する Issue（--repo）、Issue のコメントと書き手（L244）
+      - claude/rules/commands.md # 変更を依頼する Issue（--repo）、Issue のコメントと書き手（L244、L451）
     template-fe:
       - CLAUDE.md # 構成規約（モックと API の切り替え（L160）、通信のエラー（L158）を含む）
       - package.json # 依存と、lint・typecheck・test・build・generate:api・dev:api のコマンド
@@ -721,7 +721,7 @@ functions:
   F9-4:
     core:
       - claude/settings.fe.json # npm run e2e と gh issue reopen（be の Issue を含む）の allow
-      - claude/skills/ccsdd-integration/SKILL.md # 前提のデータ（L161）、ブランチを渡した起動（L223〜L226）
+      - claude/skills/ccsdd-integration/SKILL.md # 前提のデータ（L161）、ブランチを渡した起動（L223〜L226）、消すか移すファイルでの停止（L452）
       - templates/fe/06-integration/e2e-results.md # 前提のデータの値
       - gate-checker/rules/stage-6.json # 全 MVP 受け入れ条件に E2E、全合格（gateOnly）
       - gate-checker/src/inputs.ts # --export-inputs
