@@ -95,7 +95,7 @@ describe("アプリのリポジトリの形の見本", () => {
     rmSync(appRules, { recursive: true, force: true });
   });
 
-  /** 段階 6: fe の合格例から、6-1 の入力記録、API の型、be の対象コミット、それらを指す行を外す */
+  /** 段階 6: fe の合格例から、6-1 の入力記録、API の型、be の対象コミット、それらを指す行を外し、引き渡し物を段階 6 の文書の「アプリのリポジトリでの読み替え」の表にする */
   function app6(): string {
     const root = productRoot("todo-fe-pass", remotes);
     const E2E = "docs/06-integration/e2e-results.md";
@@ -105,6 +105,18 @@ describe("アプリのリポジトリの形の見本", () => {
     edit(root, E2E, /- be の対象コミット: .*\n/, "");
     edit(root, "gates/gate-6.md", /\| 入力記録 \| `docs\/06-integration\/inputs.md` \|.*\n/, "");
     edit(root, "gates/gate-6.md", /\| 入力記録（段階 6） \|.*\n/, "");
+    edit(
+      root,
+      "gates/gate-6.md",
+      /\| ローカルで動く FE \+ BE.*\n/,
+      "| 画面の中の保存で動く FE（アプリのリポジトリの実装済みコード） | `.` | 段階 12 |\n",
+    );
+    edit(
+      root,
+      "gates/gate-6.md",
+      /(\| E2E 結果 \| `docs\/06-integration\/e2e-results.md` \|) 10-2.*\n/,
+      "$1 なし（段階 10 を省略する） |\n",
+    );
     return root;
   }
 

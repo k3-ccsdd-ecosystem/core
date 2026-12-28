@@ -36,6 +36,7 @@
    - 入力の固定（3-2、4-2、6-1、7-2、10-1）: その skill の手順で、前段階の判定記録を確かめる
    - 段階 3・4・6・7・10 の他の小項目: 作業ブランチに段階の入力記録（`docs/03-ui/inputs.md`、`docs/04-api/inputs.md`、`docs/06-integration/inputs.md`、`docs/07-nfr/inputs.md`、`docs/10-system-test/inputs.md`）がある
    - 段階 5: `git show origin/main:gates/gate-4.md` の判定が Go か条件付き Go
+   - アプリのリポジトリ（ルートの `core.lock` の `type` が `app`）の段階 6 のすべての小項目: 段階 6 の入力記録を求めずに、`git show origin/main:gates/gate-3.md` の判定が Go か条件付き Go（アプリのリポジトリは 6-1 を行わない。L481）
    - 段階 8: `git show origin/main:gates/gate-7.md` の判定が Go か条件付き Go（段階 8 は入力の固定の小項目を持たず、7-2 の入力記録を読む）
    - 段階 9: `git show origin/main:gates/gate-8.md` の判定が Go か条件付き Go（段階 9 も入力の固定の小項目を持たず、7-2 の入力記録を読む）
    - 段階 11: `git show origin/main:gates/gate-10.md` の判定が Go か条件付き Go（段階 11 も入力の固定の小項目を持たず、7-2 と 10-1 の入力記録を読む）

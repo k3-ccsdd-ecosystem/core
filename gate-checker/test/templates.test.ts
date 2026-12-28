@@ -171,29 +171,46 @@ describe.each(ruleSets)("%s段階 %i のテンプレート", (_set, stage, rules
   });
 });
 
-describe("判定記録の引き渡し物の規則（L190）", () => {
+describe("判定記録の引き渡し物の規則（L190、L483）", () => {
+  /** 段階の文書の、見出しが pattern に合う章の、第 1 列が「引き渡し物」の表のパス */
+  function handoffPaths(stage: number, pattern: RegExp): string[] | undefined {
+    const file = join(
+      CORE_ROOT,
+      "docs",
+      "reference",
+      "process",
+      "stages",
+      `stage-${String(stage).padStart(2, "0")}.md`,
+    );
+    const doc = parseMarkdown(readFileSync(file, "utf8"));
+    const heading = doc.headings.find((h) => pattern.test(h.text));
+    const section = heading ? sectionOf(doc, heading) : undefined;
+    const table = section
+      ? parseTables(doc, section).find((t) => t.header[0] === "引き渡し物")
+      : undefined;
+    if (!table) return undefined;
+    const col = table.header.indexOf("パス");
+    return table.rows.map((r) => unquoteCell(r.cells[col] ?? ""));
+  }
+  // 見出しは「<番号>. 判定と引き渡し物」と「<番号>. アプリのリポジトリでの読み替え」
+  const RECORD = /^\d+\. 判定と引き渡し物$/;
+  const APP = /^\d+\. アプリのリポジトリでの読み替え$/;
+
   it.each(stages)(
     "段階 %i の規則が、段階の文書の「判定と引き渡し物」の表のパスと一致する",
     (stage) => {
-      const file = join(
-        CORE_ROOT,
-        "docs",
-        "reference",
-        "process",
-        "stages",
-        `stage-${String(stage).padStart(2, "0")}.md`,
-      );
-      const doc = parseMarkdown(readFileSync(file, "utf8"));
-      // 見出しは「<番号>. 判定と引き渡し物」
-      const heading = doc.headings.find((h) => /^\d+\. 判定と引き渡し物$/.test(h.text));
-      const section = heading ? sectionOf(doc, heading) : undefined;
-      const table = section
-        ? parseTables(doc, section).find((t) => t.header[0] === "引き渡し物")
-        : undefined;
-      const col = table?.header.indexOf("パス") ?? -1;
-      const paths = (table?.rows ?? []).map((r) => unquoteCell(r.cells[col] ?? ""));
+      const paths = handoffPaths(stage, RECORD) ?? [];
       expect(paths.length).toBeGreaterThan(0);
       expect(rulesOf(stage).record.handoff).toEqual(paths);
+    },
+  );
+
+  it.each(APP_RULE_STAGES)(
+    "段階 %i の app 用の規則が、段階の文書の「アプリのリポジトリでの読み替え」の引き渡し物の表（無ければ「判定と引き渡し物」の表）のパスと一致する",
+    (stage) => {
+      const paths = handoffPaths(stage, APP) ?? handoffPaths(stage, RECORD) ?? [];
+      expect(paths.length).toBeGreaterThan(0);
+      expect(rulesIn(appRules)(stage).record.handoff).toEqual(paths);
     },
   );
 });

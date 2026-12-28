@@ -35,9 +35,10 @@
 
 手順:
 
-- 手順とコマンドは、雛形（template-spec、template-fe、template-be、template-infra）の main の README の「製品リポジトリの作り方」に従う。作ったリポジトリの README には手順を残さず、雛形の main の README へのリンクを残す
+- 手順とコマンドは、雛形（template-spec、template-fe、template-be、template-infra、template-app）の main の README の「製品リポジトリの作り方」に従う。作ったリポジトリの README には手順を残さず、雛形の main の README へのリンクを残す
 - 雛形の core が古ければ、README の手順で core を配り直す。2 回目からの配布は `core.lock` に記録された雛形の種類を使うため、種類の指定は要らない
 - 既存のリポジトリに後付けするときは、core のクローンで `scripts/sync-core.sh --target <リポジトリ> --type <種類>` を実行し、`core.lock` とコピーしたファイルをコミットする
+- デスクトップアプリの製品は、spec のリポジトリ（1-1。template-spec）と、アプリのリポジトリ（3-1。template-app）の 2 つを作る。be と infra のリポジトリは作らない
 
 確かめ方:
 
@@ -532,7 +533,7 @@ gh issue create --repo <組織>/<製品>-spec --title "chore: <変更履歴の 1
 - 入口の更新の Issue の作成、1〜5、出口: 所有者が事前に承認した範囲で、代行するセッションが人に代わって行える（「人の判定の受け渡し」の「代行」の表の「「core への追従」の 1〜5」と「Issue の作成と開閉」）。5 の注記のリモートの作業ブランチの削除は、代行せずに人が行う
 - 3: `git restore` が `pathspec '<パス>' did not match` で失敗したら、何も写っていない。そのパスは、更新の Issue に書いた版の雛形に無いので、外して実行し直す
 - 4: PR の本文に、core の前の版と新しい版（`core.lock` の `commit`。前の版は、PR の差分の `core.lock` の消えた行にある）と、3 で写した雛形のファイルと、3 の写す元の雛形のコミット（40 桁。写したファイルに差が無くても書く）を書く。雛形の README の「core への追従」の PR を作る手順は、この注記を参照する
-- 4 のマージの後: fe と be は、手元のクローンを main の最新にする（`git switch main` → `git pull --ff-only origin main`。作業ブランチを表示したままなら `git fetch origin main:main`）。`gh pr diff <4 の PR の番号> --name-only` に `package-lock.json` があれば、`npm ci` で依存を入れ直してから小項目を起動する。実装ループと手元の試験は手元の `node_modules` で動くため
+- 4 のマージの後: fe と be と app は、手元のクローンを main の最新にする（`git switch main` → `git pull --ff-only origin main`。作業ブランチを表示したままなら `git fetch origin main:main`）。`gh pr diff <4 の PR の番号> --name-only` に `package-lock.json` があれば、`npm ci` で依存を入れ直してから小項目を起動する。実装ループと手元の試験は手元の `node_modules` で動くため
   - `git fetch origin main:main` は、main を表示しているときと、fast-forward にならないときは、何も変えずに失敗する
 - 雛形のリポジトリ自身を core に追従させるときは、入口と出口（更新の Issue）、3（雛形から写す）、5〜9 を行わない。写す元が雛形自身で、雛形は段階の成果物と作業ブランチを持たないため
 - 製品の README は写さない。製品の README は手順を持たず、雛形の main の README へのリンクを持つ（「リポジトリの作成」）。手順の写しを持つ製品は、追従の PR のマージの後に、README をリンクの形に直す PR を別に出す（追従の PR は配布物と雛形から写すファイルだけを変えるため）
@@ -548,6 +549,7 @@ gh issue create --repo <組織>/<製品>-spec --title "chore: <変更履歴の 1
   - 例: `構成規約 3「書き方」に合わせて、src/routes/todos.ts のこの API（POST /todos の 400）のエラー応答の本文を src/errors.ts の errorBody で作る。応答の本文とステータスは変えない`
 - 1 の前: 開いている実装の PR（実装ブランチ `issue-<Issue 番号>`）をマージする。マージできなければ、4 のマージの後に、人がその実装ブランチに PR の向き先のブランチ（作業ブランチか main）を 5 と同じく取り込んで push する
 - 製品のリポジトリ: 1〜4 は spec・fe・be・infra のそれぞれで行う。順は問わない。7 の再判定は段階の順（spec の 1・2 → fe の 3 → be の 4・5 → fe の 6 → infra の 7）に行い、上流の再判定で成果物が変わったら、下流は入力の固定の小項目で固定先を更新してから作り直して再判定する（「前段階の成果物の変更」の 3）
+- デスクトップアプリの製品: 1〜4 は spec とアプリのリポジトリで行う。7 の再判定は、spec の 1・2 → アプリのリポジトリの 3・6・7・12 の順に行い、省略した段階は再判定しない。上流の再判定で成果物が変わったら、アプリのリポジトリは、入力の固定（3-2 と 7-2）で固定先を更新してから作り直して再判定する
 - 6: 3-8 の評価の途中（結果を伝える前）なら、評価者が、評価結果の「対象コミットとの一致を確かめる」のコマンドで差を確かめる。差があれば 3-8 を結果なしで起動し直して評価し直す。差が無ければそのまま評価を続ける
 
 出口（手順 9 の後に、人が行う）:
