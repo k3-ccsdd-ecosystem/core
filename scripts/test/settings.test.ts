@@ -641,7 +641,7 @@ describe("雛形の種類ごとの settings（L95）", () => {
   );
 
   it.each(["spec", "fe", "be", "infra"] as const)(
-    "%s: ファイルを消す・移すコマンドを許可しない（skill は報告して止まり、所有者が消すか移す。L452）",
+    "%s: git rm・git mv・rm・mv を許可しない（skill は報告して止まり、所有者が消すか移す。L452）",
     (type) => {
       for (const cmd of [
         "git rm e2e/steps/world.ts",

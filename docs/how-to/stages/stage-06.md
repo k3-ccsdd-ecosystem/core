@@ -23,7 +23,7 @@
 | 2 | 6-2 接続タスクの分解と Issue 起票 | 人が起動 | `bash .ccsdd/scripts/run-stage.sh 6 6-2` | 終了コード 0。MVP の画面ごとの Issue（`stage-6`）ができる | 3 |
 | 3 | 6-3 実装ループ（API クライアントの生成とモックの置き換え） | 人が起動 | `bash .ccsdd/scripts/run-stage.sh 6 6-3 "#<Issue 番号>"` | 終了コード 0。実装の PR ができる | 4。skill が契約の不足で止まったら [段階に共通の操作](../common.md) の「契約の不足の対応」 |
 | 4 | 6-3 実装ループ（API クライアントの生成とモックの置き換え） | 人 | PR の CI の合格を確かめ、スカッシュ（Squash and merge）でマージする | CI が Issue を閉じる | 開いた Issue があれば 3、無ければ 5 |
-| 5 | 6-4 E2E 試験（受け入れ条件の自動化） | 人が起動 | `bash .ccsdd/scripts/run-stage.sh 6 6-4` | 終了コード 0。不合格があっても 0 で終わり、不合格は報告と E2E 結果（`docs/06-integration/e2e-results.md`）にある | 不合格があれば [段階に共通の操作](../common.md) の「E2E の不合格の対応」、無ければ 6 |
+| 5 | 6-4 E2E 試験（受け入れ条件の自動化） | 人が起動 | `bash .ccsdd/scripts/run-stage.sh 6 6-4` | 終了コード 0。不合格があっても 0 で終わり、不合格は報告と E2E 結果（`docs/06-integration/e2e-results.md`）にある | skill の報告に、消すか移すファイルがあれば [段階に共通の操作](../common.md) の「実装ループ」の「消すか移すファイル」。不合格があれば [段階に共通の操作](../common.md) の「E2E の不合格の対応」、無ければ 6 |
 | 6 | 6-5 結合完了 | 人が起動 | `bash .ccsdd/scripts/run-stage.sh 6 6-5` | 判定の PR ができる（終了コード 0） | 7 |
 | 7 | 6-5 結合完了 | 判定者（対話） | `/ccsdd-gate 6-5 判定を伝える` | skill が転記と push を報告 | 8 |
 | 8 | 6-5 結合完了 | 判定者 | 判定の PR の CI の合格を確かめ、マージコミットでマージする | 判定の PR がマージ済み | [段階 7](./stage-07.md) |
