@@ -157,7 +157,7 @@ functions:
       - claude/skills/ccsdd-inputs/SKILL.md
       - claude/skills/ccsdd-backend/SKILL.md # GATE-4 の確認
       - claude/rules/commands.md
-      - claude/rules/git-issue-pr.md # 段階 3〜8 の作業ブランチ（段階の開始）
+      - claude/rules/git-issue-pr.md # 段階 3〜8 の作業ブランチ（段階の開始。アプリのリポジトリの段階 6 は GATE-3。L481）
   F1-5:
     core:
       - claude/settings.fe.json # gh label list / create の allow
@@ -749,7 +749,8 @@ functions:
   F9-4:
     core:
       - claude/settings.fe.json # npm run e2e と gh issue reopen（be の Issue を含む）の allow
-      - claude/skills/ccsdd-integration/SKILL.md # 前提のデータ（L161）、ブランチを渡した起動（L223〜L226）、消すか移すファイルでの停止（L452）、E2E を始められなかったときの停止（L453）
+      - claude/settings.app.json # npm run e2e と gh issue reopen の allow
+      - claude/skills/ccsdd-integration/SKILL.md # 前提のデータ（L161）、ブランチを渡した起動（L223〜L226）、消すか移すファイルでの停止（L452）、E2E を始められなかったときの停止（L453）、アプリのリポジトリでの起動（L481、L482）
       - templates/fe/06-integration/e2e-results.md # 前提のデータの値
       - gate-checker/rules/stage-6.json # 全 MVP 受け入れ条件に E2E、全合格（gateOnly）
       - gate-checker/rules-app/stage-6.json # 種類 app の E2E 結果（be の対象コミットを求めない。L475）
