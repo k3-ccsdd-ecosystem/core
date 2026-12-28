@@ -104,6 +104,7 @@ functions:
       - claude/skills/*/SKILL.md # metadata.ccsdd-subitems（担当する小項目の宣言）、metadata.ccsdd-max-turns、metadata.ccsdd-unchecked-args（L226）
       - claude/settings.json # claudeMdExcludes、autoMemoryEnabled（L108）
       - claude/settings.fe.json
+      - claude/settings.app.json
       - claude/settings.be.json
       - claude/settings.infra.json
   F1-2:
@@ -160,6 +161,7 @@ functions:
   F1-5:
     core:
       - claude/settings.fe.json # gh label list / create の allow
+      - claude/settings.app.json # gh label list / create の allow
       - claude/settings.be.json # gh label list / create の allow
       - claude/settings.infra.json # gh label list / create の allow（8-4。L302）
       - claude/skills/ccsdd-issues/SKILL.md # 対象をまたぐコード（L156）、本文のファイル名の段階
@@ -169,6 +171,7 @@ functions:
   F1-6:
     core:
       - claude/settings.fe.json # npm run build の allow、依存とビルド・試験の設定の Edit の deny
+      - claude/settings.app.json # npm run build の allow、依存とビルド・試験の設定の Edit の deny
       - claude/settings.be.json # npm run build の allow、依存とビルド・試験の設定の Edit の deny
       - claude/skills/ccsdd-implement/SKILL.md # 入力に無い決定と変更を依頼する Issue（L155）、5-4 の単体試験（L157）、6-3 の契約の不足（L159）とモックを残すこと（L160）、画面の見た目の範囲（L164）、3-7 で読み込む frontend-design の使う指針と使わない指針（L179）、コメントの書き手（L244）、画面仕様の変更を依頼する Issue の所有者が次にすること（L243）、依頼の取り込みの行と依頼の Issue の読み取り（L433、L434）、取り込む依頼の所有者の決定の読み取りと決定が無いときの停止（L451）、消すか移すファイルでの停止（L452）
       - vendored/fe/skills/frontend-design/SKILL.md # 3-7 と 6-3 で読み込む見た目の指針（L179）
@@ -222,6 +225,7 @@ functions:
       - claude/rules/delegation.md # 人が伝える事項を AI が決めない
       - claude/settings.json # claudeMdExcludes、autoMemoryEnabled（対話にも効く。L128）、人の GitHub アカウントの参照の許可（L462）
       - claude/settings.fe.json # 人の GitHub アカウントの参照の許可（L130、L462）
+      - claude/settings.app.json # 人の GitHub アカウントの参照の許可（L130、L462）
       - claude/settings.be.json # 人の GitHub アカウントの参照の許可（L462）
       - claude/settings.infra.json # 人の GitHub アカウントの参照の許可（7-3 と 9-7 の skill は infra に配る。L462）
 
@@ -278,6 +282,7 @@ functions:
       - claude/rules/delegation.md
       - scripts/sync-core.ts # --check で .ccsdd/inputs/ を除く
       - claude/settings.fe.json # Edit(.ccsdd/inputs/**) の deny
+      - claude/settings.app.json # Edit(.ccsdd/inputs/**) の deny
       - claude/settings.be.json # Edit(.ccsdd/inputs/**) の deny
       - claude/settings.infra.json # Edit(.ccsdd/inputs/**) の deny
       - claude/rules/commands.md # 固定先の読み方
@@ -348,6 +353,7 @@ functions:
       - claude/rules/git-issue-pr.md # 手元にだけ残った作業ブランチ（再判定。L185）
       - claude/settings.json # gh api user（判定者の既定。L194、L462）
       - claude/settings.fe.json # gh api user（判定者の既定。L194、L462）
+      - claude/settings.app.json # gh api user（判定者の既定。L194、L462）
       - claude/settings.be.json # gh api user（判定者の既定。L194、L462）
       - claude/settings.infra.json # gh api user（判定者の既定。L194、L462）
       - gate-checker/src/record-state.ts # --record-state（判定記録の状態。L220）
@@ -359,6 +365,7 @@ functions:
       - gate-checker/rules/stage-*.json # record
       - claude/settings.json # gh pr merge の deny
       - claude/settings.fe.json # gh pr merge の deny
+      - claude/settings.app.json # gh pr merge の deny
       - claude/settings.be.json # gh pr merge の deny
       - claude/settings.infra.json # gh pr merge の deny
     template-spec:
@@ -393,6 +400,7 @@ functions:
     core:
       - claude/settings.json # permissions.allow（影響の一覧の git grep と、本文を .ccsdd/runs/impact- から渡す gh issue comment を全種類に。L440。認証済みの GitHub アカウントの参照を全種類に。L462）
       - claude/settings.fe.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、e2e、generate:api）
+      - claude/settings.app.json # permissions.allow（fe から generate:api を外したもの。L473）
       - claude/settings.be.json # permissions.allow（共通に、ラベル、Issue の再オープン、build、contract）
       - claude/settings.infra.json # permissions.allow（共通に、ラベル、Issue の再オープン、-chdir の形の terraform init・fmt・validate・plan・providers lock、terraform version・providers lock、tflint、secret と変数の一覧、environment と承認の設定の GET。L302）
       - claude/rules/commands.md
@@ -401,6 +409,7 @@ functions:
     core:
       - claude/settings.json # permissions.deny（Bash）
       - claude/settings.fe.json # permissions.deny（Bash）
+      - claude/settings.app.json # permissions.deny（Bash）
       - claude/settings.be.json # permissions.deny（Bash）
       - claude/settings.infra.json # permissions.deny（Bash）。state を書き換える・値を表示する terraform、承認と設定の変更、gh api の書き込み、aws も（L302）
       - claude/rules/security.md
@@ -421,6 +430,7 @@ functions:
     core:
       - claude/settings.json # permissions.deny（Read）
       - claude/settings.fe.json # permissions.deny（Read）
+      - claude/settings.app.json # permissions.deny（Read）
       - claude/settings.be.json # permissions.deny（Read）
       - claude/settings.infra.json # permissions.deny（Read）。*.tfvars、*.tfplan、.terraform/、backend.hcl も（L303）
       - claude/rules/security.md
@@ -445,6 +455,7 @@ functions:
     core:
       - claude/settings.json # permissions.deny（Edit）
       - claude/settings.fe.json # permissions.deny（Edit）。構成規約、依存とビルド・試験の設定、検査のコマンド（scripts/）、試験の基盤（src/test/）、API の型の生成物（src/api/schema.d.ts）、.ccsdd/inputs/、雛形の部品（src/mock/）も
+      - claude/settings.app.json # permissions.deny（Edit）。fe と同じ（L473）
       - claude/settings.be.json # permissions.deny（Edit）。構成規約、依存とビルド・試験の設定、検査のコマンド（scripts/）、試験の基盤（test/contract.ts、test/fixtures/）、.ccsdd/inputs/ も
       - claude/settings.infra.json # permissions.deny（Edit）。構成規約、.ccsdd/inputs/ も（L282）
       - claude/rules/security.md # 完了条件・テンプレート・CI は Issue、.claude/ の設定は報告（L143）
@@ -456,6 +467,7 @@ functions:
       - docs/how-to/common.md # 「人の判定の受け渡し」の「代行」と、「core への追従」の 1〜5 の代行（L429〜L431）
       - claude/settings.json # gh pr merge の deny（製品の settings で動くセッションのマージの禁止。代行のために外さない。L430）
       - claude/settings.fe.json # gh pr merge の deny
+      - claude/settings.app.json # gh pr merge の deny
       - claude/settings.be.json # gh pr merge の deny
       - claude/settings.infra.json # gh pr merge の deny
 
@@ -678,6 +690,7 @@ functions:
   F9-1:
     core:
       - claude/settings.fe.json # gh issue reopen と gh api user --jq .login（評価者の既定）の allow、src/mock/ の Edit の deny
+      - claude/settings.app.json # gh issue reopen と gh api user --jq .login（評価者の既定）の allow、src/mock/ の Edit の deny
       - claude/skills/ccsdd-ui-mock/SKILL.md # 3-8（評価の対象からの対象コミットの決定、作り直しと値の引き継ぎ（対象コミットが変われば修正点だけ）、対話の作業ディレクトリの確かめ、評価者の既定、対話での聞き取りと転記の前の確認、代行の転記、構成か対象コミットの違う評価結果への転記の停止、カラーモードの切り替え方と不充足のカラーモードの聞き取り（L170）、修正点の種類の提示、受け入れ条件の変更が要る修正点の依頼の Issue と見送り、付け替え（L245、L247、L248））
       - claude/skills/ccsdd-ux-design/SKILL.md # 2-2 に依頼の Issue の番号を渡す起動、人の指示の Scenario の印と引き継ぎ（L249）
       - templates/spec/02-ux/stories/US-n.feature # 人の指示の印と並べ方（L249）
@@ -775,6 +788,7 @@ functions:
       - gate-checker/src/dtcg.ts # トークンの構文・型と値・参照・必須の名前・配色の組のコントラスト比・ダークモードのファイル
       - gate-checker/src/artifacts.ts # 表の行の値（rowValues）、行の数（rowsFrom）、パスの列（paths）、表の列の値のフィールド（fields[].inColumn）、出所の ID の代わりの形（kindsOrPatterns。L240）
       - claude/settings.fe.json # gh api user --jq .login（人のアカウントの既定）の allow、雛形の部品（src/mock/）の Edit の deny
+      - claude/settings.app.json # gh api user --jq .login（人のアカウントの既定）の allow、雛形の部品（src/mock/）の Edit の deny
     template-fe:
       - CLAUDE.md # 見た目（部品の型の当て方、状態に応じた見え方の当て方と試験（L242）、トークンの参照、トークン以外の値の決まり）、デザイン方針に写す見本の起動・見本を開く URL・案とカラーモードを切り替える欄の名前
       - package.json # lint と check:design（トークン以外の色・寸法・書体の値の検査）
@@ -860,7 +874,7 @@ functions:
       - gate-checker/src/run.ts # 前の段階の検査（previous）、見出しの中の参照（coverage[].inHeading）
       - gate-checker/src/artifacts.ts # 節の下の見出し（headings）、別ファイルの列の値を含むディレクトリの照合（dirs.alsoListedIn、dirs.unlisted）
       - gate-checker/src/types.ts
-      - scripts/sync-core.ts # 段階 9 の skill を infra に配る（L340）
+      - scripts/sync-core.ts # 段階 9 の skill を infra と app に配る（L340）
       - claude/rules/git-issue-pr.md # 段階 9 の作業ブランチの main の取り込み、9-6 の実装ブランチは main から、9-4 の依頼の Issue
       - claude/rules/commands.md # 段階 9 の監視の IaC の検査と apply の実行の読み取りのコマンド
       - claude/rules/security.md # New Relic のアカウント ID、画面の URL、キーの値、通知先のメールを書かない（L336、L337）
@@ -892,7 +906,7 @@ functions:
       - gate-checker/src/run.ts # 行の値で絞る網羅（coverage[].inRow）
       - gate-checker/src/types.ts
       - claude/settings.infra.json # permissions.deny（k6。L353）
-      - scripts/sync-core.ts # 段階 10 の skill を infra に配る
+      - scripts/sync-core.ts # 段階 10 の skill を infra と app に配る
       - claude/rules/git-issue-pr.md # 段階 10 の作業ブランチの main の取り込み、10-6 の依頼の Issue と Issue の再オープン
       - claude/rules/commands.md # 段階 10 の試験の実行の読み取りと Issue のコマンド
       - claude/rules/security.md # 試験の操作を所有者に残すこと、k6 を手元で実行しないこと
@@ -927,7 +941,7 @@ functions:
       - gate-checker/src/types.ts
       - claude/settings.infra.json # permissions.allow（aws-price.mjs。L368）
       - scripts/aws-price.mjs # 単価の取得（宛先の固定、保存しない読み取り。L359）
-      - scripts/sync-core.ts # 段階 11 の skill と aws-price.mjs を infra に配る
+      - scripts/sync-core.ts # 段階 11 の skill と aws-price.mjs を infra と app に配る
       - claude/rules/git-issue-pr.md # 段階 11 の作業ブランチの main の取り込み、Issue と依頼の Issue の題
       - claude/rules/commands.md # 段階 11 の単価の取得と実行の読み取りのコマンド
       - claude/rules/security.md # AWS の認証情報を使わないこと、判断と実績を所有者に残すこと
@@ -963,7 +977,7 @@ functions:
       - gate-checker/src/pr-check.ts # 判定の後の成果物の変更を postGate から外す（L377）
       - gate-checker/src/types.ts
       - claude/settings.infra.json # permissions.allow（承認の履歴の GET。L380）
-      - scripts/sync-core.ts # 段階 12 の skill を infra に配る
+      - scripts/sync-core.ts # 段階 12 の skill を infra と app に配る
       - claude/rules/git-issue-pr.md # 段階 12 の作業ブランチの main の取り込み、判定の後の実施の PR、依頼の Issue の題と Issue の再オープン（L377、L381）
       - claude/rules/commands.md # 段階 12 の実行と承認の履歴の読み取り、判定記録の読み取りのコマンド
       - claude/rules/delegation.md # 段階 12 の計画と実施の確認の担当
