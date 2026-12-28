@@ -117,7 +117,7 @@ node scripts/watch-upstream-issues.ts --result result.json --repo k3-ccsdd-ecosy
 |---|---|
 | 結果の欄 | `schemaVersion` が `1`。3 章の欄がすべてあり、型が合う |
 | 本文に入る値 | `kind`、`name`、`current`、`latest`、`version`、`path` が、改行などの制御文字、`` ` ``、`\|`、`<`、`>`、`\` を含まない 300 文字までの文字列 |
-| URL | `url` が `https://` で始まる。`advisories` の `url` は `https://github.com/advisories/<id>` |
+| URL | `url` が `https://<ホスト>[/<パス>]` の形で、英数字と `.`、`_`、`~`、`%`、`/`、`@`、`+`、`:`、`=`、`?`、`&`、`,`、`-` だけを含む（ホストは、英数字と `.`、`-` だけ）。`advisories` の `url` は `https://github.com/advisories/<id>` |
 | 公表の ID | `GHSA-xxxx-xxxx-xxxx` の形 |
 | 実行の URL、日付 | 上の引数の表のとおり |
 

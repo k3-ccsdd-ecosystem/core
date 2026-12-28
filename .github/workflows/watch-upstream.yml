@@ -15,7 +15,7 @@ permissions: {}
 
 concurrency:
   group: watch-upstream
-  # 動いている実行は取り消さず、後から起動した実行を待たせる
+  # 動いている実行は取り消さず、後から起動した実行を待たせる。待つ実行は 1 つまでで、さらに後から起動した実行が、待っていた実行に置き換わる
   cancel-in-progress: false
 
 jobs:
@@ -117,6 +117,8 @@ jobs:
           name: watch-upstream-result
           path: ${{ runner.temp }}/watch-upstream/result.json
           if-no-files-found: error
+          # 実行の再実行で、前の試行の同じ名前の artifact があれば、消してから上げる
+          overwrite: true
 
   notify:
     name: 検知の Issue を作る
