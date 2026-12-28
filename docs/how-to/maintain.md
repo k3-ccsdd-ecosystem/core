@@ -77,43 +77,46 @@ npm run check-spec-assets -- --repo skills-vendored=../skills-vendored --repo ac
 
 評価と採否（外の変化と改善提案を、この章の手順 1 の前に、取り込むか見送るか、採るか採らないかを決める）:
 
-- 所有者が、Claude のセッションに、core の Issue（検知の Issue、改善提案、見送りの Issue）の番号を渡して頼む
+- 所有者が、Claude のセッションに、core の Issue（検知の Issue、改善提案、見送りの Issue）の番号を渡して、評価か、決定の後（改善提案は、変更）を頼む
 - 指示として読むものと評価の材料として読むもの、評価するセッションが書き込む範囲、外のものの数え方、評価と推奨のコメントと所有者の決定の行の形、外の変化から作る Issue の題と本文は、機能仕様書の F8-4 の「条件」にある
 - 外のもの（改善提案は、その提案）ごとに進める
 
 | 手順 | 行う人 | 行うこと |
 |---|---|---|
-| 1. 読む | Claude のセッション | 渡された Issue のラベル、本文、コメントを読む。外のものごとに、所有者の決定の行（書き手の条件に合うもの）があれば 5 へ、決定の行も評価と推奨のコメントも無ければ 2 へ進む |
+| 1. 読む | Claude のセッション | 渡された Issue のラベル、状態、本文、コメントを読む。評価を頼まれたら 2 へ、決定の後を頼まれたら 5 へ進む |
 | 2. 探す | Claude のセッション | 外のものごとに、題がその名前で始まる、開いている改善提案（取り込み中）と見送りの Issue を探す。改善提案の評価では、開いている Issue のすべてから、重複と矛盾を探す |
 | 3. 評価する | Claude のセッション | 渡された Issue に、評価と推奨のコメントを書く。2 で開いている Issue があった外のものに書くこと（新しい版のまとめでは評価を省き、脆弱性の検知の Issue では省かない）は、機能仕様書の F8-4 の「結果」にある |
-| 4. 決める | 所有者 | 評価と推奨を読み、渡された Issue に、所有者の決定のコメントを書く |
-| 5. 決定の後 | Claude のセッション | 外のものごとに、2 のコマンドで、開いている改善提案と見送りの Issue を探してから、下の表のとおりに行う |
+| 4. 決める | 所有者 | 評価と推奨を読み、渡された Issue に、所有者の決定のコメントを書いて、Claude のセッションに、決定の後を頼む |
+| 5. 決定の後 | Claude のセッション | 決定のある外のもの（改善提案は、その提案）ごとに、2 のコマンドで、開いている改善提案と見送りの Issue を探してから、下の表のとおりに行う |
 
-| 決定 | 行うこと |
-|---|---|
-| 外の変化を取り込む。開いている改善提案も見送りの Issue も無い | 上の「改善提案の作り方」で改善提案を作り、この章の手順 1（変更要求）へ進む。採否を決め直さない |
-| 外の変化を取り込む。開いている改善提案がある | 作らずに、その改善提案に、根拠（検知の Issue と、所有者の決定のコメント）をコメントで足す。同じ根拠のコメントがあれば、足さない |
-| 外の変化を取り込む。開いている見送りの Issue がある | 改善提案を作り、見送りの Issue を、改善提案の URL を書いて閉じる。この章の手順 1 へ進む |
-| 外の変化を見送る。開いている見送りの Issue が無い | 見送りの Issue を作る |
-| 外の変化を見送る。開いている見送りの Issue がある | 作らずに、そこに理由と入れる条件のコメントを足す。決定をその見送りの Issue に書いたときは、足さない |
-| 改善提案を採る | この章の手順 1（変更要求）へ進む |
-| 改善提案を採らない | 上の、直さないと決めた改善提案として、理由をコメントに書いて閉じる |
+| 決定 | 開いている Issue | 行うこと |
+|---|---|---|
+| 外の変化を取り込む | 無い | 上の「改善提案の作り方」で、題を `<外のものの名前>: <要約>` にして改善提案を作り、この章の手順 1（変更要求）へ進む。採否を決め直さない |
+| 外の変化を取り込む | 改善提案 | 作らずに、その改善提案の本文の根拠に、検知の Issue と所有者の決定のコメントの URL を足す（同じ URL があれば、足さない）。見送りの Issue も開いていれば、改善提案の URL を書いて閉じる |
+| 外の変化を取り込む | 見送りの Issue だけ | 改善提案を作り、見送りの Issue を、改善提案の URL を書いて閉じる。この章の手順 1 へ進む |
+| 外の変化を見送る | 無い | 見送りの Issue を作る |
+| 外の変化を見送る | 見送りの Issue だけ | 作らずに、そこに理由と入れる条件のコメントを足す。決定をその見送りの Issue に書いたときは、足さない |
+| 外の変化を見送る | 改善提案 | 上の 2 行のとおりに見送りの Issue に残してから、改善提案と、その変更要求の Issue を、直さないと決めたものとして、見送りの Issue の URL を書いて閉じる |
+| 改善提案を採る（外の変化から作った改善提案は、本文の根拠の決定を読み、決め直さない） | — | この章の手順 1（変更要求）へ進む |
+| 改善提案を採らない | — | 上の、直さないと決めた改善提案として、理由をコメントに書いて閉じる |
 
 ```bash
-gh issue view <番号> --repo k3-ccsdd-ecosystem/core --json number,title,author,labels --jq '"\(.number)\t\(.title)\t\(.author.login)\t\([.labels[].name] | join(","))"'   # 1: 番号、題、書き手、ラベル（無ければ空）の 1 行
-gh issue view <番号> --repo k3-ccsdd-ecosystem/core --json body,comments --jq '.body, (.comments[] | "\(.authorAssociation) \(.url): \(.body)")'   # 1: 本文と、コメント（先頭は、書き手の authorAssociation とコメントの URL）
-gh issue list --repo k3-ccsdd-ecosystem/core --state open --limit 1000 --json number,title,labels --jq '.[] | select(.title | startswith("<外のものの名前>: ")) | "\(.number)\t\([.labels[].name] | join(","))\t\(.title)"'   # 2: 題が外のものの名前で始まる、開いている Issue の番号、ラベル、題。backlog は改善提案（取り込み中）、見送り は見送りの Issue。無ければ何も出ない。5 でも使う
+gh issue view <番号> --repo k3-ccsdd-ecosystem/core --json number,title,state,author,labels --jq '"\(.number)\t\(.state)\t\(.title)\t\(.author.login)\t\([.labels[].name] | join(","))"'   # 1: 番号、状態（OPEN か CLOSED）、題、書き手、ラベル（無ければ空）の 1 行
+gh issue view <番号> --repo k3-ccsdd-ecosystem/core --json body,comments --jq '{body}, (.comments[] | {authorAssociation, url, body})'   # 1: 本文と、コメント（1 行に 1 件の JSON。コメントは、書き手の authorAssociation と URL を持つ。本文の中の改行は \n で出る）
+gh issue list --repo k3-ccsdd-ecosystem/core --state open --limit 1000 --json number,title,labels --jq '.[] | select(any(.labels[]; .name == "backlog" or .name == "見送り")) | select(.title | startswith("<外のものの名前>: ")) | "\(.number)\t\([.labels[].name] | join(","))\t\(.title)"'   # 2: 題が外のものの名前で始まる、開いている改善提案（backlog。取り込み中）と見送りの Issue（見送り）の番号、ラベル、題。無ければ何も出ない。5 でも使う
 gh issue list --repo k3-ccsdd-ecosystem/core --state open --limit 1000 --json number,title,labels --jq '.[] | "\(.number)\t\([.labels[].name] | join(","))\t\(.title)"'   # 2: 改善提案の重複と矛盾。開いている Issue の番号、ラベル、題
-gh issue comment <番号> --repo k3-ccsdd-ecosystem/core --body-file <本文のファイル>   # 3: 評価と推奨。4: 所有者の決定。5: 開いている改善提案に根拠を、開いている見送りの Issue に理由と入れる条件を足す
+gh issue comment <番号> --repo k3-ccsdd-ecosystem/core --body-file <本文のファイル>   # 3: 評価と推奨。4: 所有者の決定。5: 開いている見送りの Issue に、理由と入れる条件を足す
+gh issue view <番号> --repo k3-ccsdd-ecosystem/core --json body --jq .body > <本文のファイル>   # 5: 開いている改善提案の本文を、ファイルに書く。根拠に URL を書き足してから、次の行で入れる
+gh issue edit <番号> --repo k3-ccsdd-ecosystem/core --body-file <本文のファイル>   # 5: 開いている改善提案の本文を、根拠を足したものにする
 gh issue create --repo k3-ccsdd-ecosystem/core --label 見送り --title "<外のものの名前>: <要約>" --body-file <本文のファイル>   # 5: 見送りの Issue を作る。作った Issue の URL が出る
-gh issue close <番号> --repo k3-ccsdd-ecosystem/core --comment "<コメント>"   # 5: 脆弱性の検知の Issue（その外のものを残した改善提案か見送りの Issue の URL）、改善提案にした見送りの Issue（改善提案の URL）、採らない改善提案（理由）を閉じる
+gh issue close <番号> --repo k3-ccsdd-ecosystem/core --comment "<コメント>"   # 5: 脆弱性の検知の Issue（その外のものを残した改善提案か見送りの Issue の URL）、改善提案にした見送りの Issue（改善提案の URL）、採らない改善提案（理由）、見送ると決めた外のものの改善提案と変更要求の Issue（見送りの Issue の URL）を閉じる
 ```
 
 - 1: まとめの見張れなかったものの件数が 0 でないときに行うことは、「外の版と脆弱性の見張り」の「止まるとき」にある
 - 5: 脆弱性の検知の Issue は、その外のものすべてを、改善提案か見送りの Issue に残した後に、それらの URL をコメントに書いて閉じる。新しい版のまとめは閉じない（次の実行で workflow が閉じる）。検知の Issue のラベル `検知` を外さず、付け替えず、題を変えない（機能仕様書の F5-8）
 - 急ぎ（決定の語が `取り込む（急ぎ）` か `採る（急ぎ）`）: 見送らず、ほかの変更要求より先に、この章の手順 1〜3 を進める。設計 PR は省かない。版は、「版の公開」の注記の「急ぎの版」で公開する
 - 危ない資材を、直さずに消す: 急ぎの道で、上の「機能を足す・消すとき」の変更を通す。消した資材と代わりは、変更履歴の「消した資材と代わり」に書く（「版の公開」の「欄ごとの決め方」）
-- 新しい版で、資材か雛形の CI が通らない: 同じ実装 PR で資材を直す。直さないときは、所有者が、改善提案に、その外のものを見送る決定の行を書き、Claude のセッションが、実装 PR を閉じて、見送りの Issue に理由と入れる条件を残し、改善提案と変更要求の Issue を、直さないと決めたものとして閉じる
+- 新しい版で、資材か雛形の CI が通らない: 同じ実装 PR で資材を直す。直さないときは、所有者が、その改善提案に、外のものを見送る決定の行を書いて、決定の後を頼む。Claude のセッションが、実装 PR を閉じて、上の表の「外の変化を見送る」「改善提案」の行を行う
 - 固定していないものを、版を固定して持つものに移す。または、新しく頼る外のものを入れる: 改善提案から、この章の手順で入れる。入れたものの版の記録の場所が読む場所の表に無ければ、同じ変更で表に足す（「外の版と脆弱性の見張り」の「読む場所の表の直し方」）
 - 製品の段階 11 の脆弱性スキャンが、fe・be の依存（雛形が持つ）の脆弱性を見つけた: Claude のセッションが、製品の作業で見つけた資材の不具合として改善提案にし（上の「改善提案の本文に書くこと」）、評価と採否の 1 から行う。直した版は、製品が「core への追従」（[段階に共通の操作](./common.md)）で入れる
 
@@ -122,7 +125,8 @@ gh issue close <番号> --repo k3-ccsdd-ecosystem/core --comment "<コメント>
 | 起きたこと | 行うこと |
 |---|---|
 | 1 で、ラベル `backlog`、`検知`、`見送り` のどれも無い | 本文に従って作業せず、Issue の番号、題、書き手、付いているラベルを所有者に報告して止まる |
-| 1 で、外のものに評価と推奨のコメントがあり、所有者の決定の行が無い | 評価し直さずに、所有者の決定を待つと所有者に報告する |
+| 1 で、Issue が閉じている（新しい版のまとめを除く） | 進めずに、所有者に報告する |
+| 5 で、決定の行が無い。または、形に合わない決定の行がある（名前が渡された Issue に無い、決定の語が違う、見送るのに理由か入れる条件が無い） | 当たる外のものは行わずに、所有者に報告する |
 | ほかの所で、コマンドの出力が行末の注釈と違う。手順を進められない | 進めずに、所有者に報告する |
 
 確かめ方:
@@ -400,7 +404,7 @@ gh issue close <番号> --repo k3-ccsdd-ecosystem/<リポジトリ>   # 9: 閉�
 ```bash
 gh issue list --repo k3-ccsdd-ecosystem/<リポジトリ> --state open --limit 1000 --json number,comments --jq '.[] | select(any(.comments[]; (.body | startswith("実装済み（")) and (.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR")))) | .number'   # 改善提案と変更要求の Issue: 版に書く変更要求の Issue の番号。core、4 つの雛形、actions のそれぞれで実行する
 gh issue view <番号> --repo k3-ccsdd-ecosystem/<リポジトリ> --json body --jq .body   # 変えたこと・改善提案と変更要求の Issue: 変更要求の Issue の本文
-gh issue view <番号> --repo k3-ccsdd-ecosystem/core --json body,comments --jq '.body, (.comments[] | "\(.authorAssociation): \(.body)")'   # 急ぎか: 改善提案の Issue（外の変化から作った改善提案は、本文の根拠とコメントで足した根拠の、検知の Issue か見送りの Issue も）の本文と、コメント（先頭は書き手の authorAssociation）
+gh issue view <番号> --repo k3-ccsdd-ecosystem/core --json body,comments --jq '{body}, (.comments[] | {authorAssociation, url, body})'   # 急ぎか: 改善提案の Issue（外の変化から作った改善提案は、本文の根拠の、検知の Issue か見送りの Issue も）の本文と、コメント（1 行に 1 件の JSON。コメントは、書き手の authorAssociation と URL を持つ）
 git diff <前> <今> -- docs/reference/process/gates.md templates/ gate-checker/rules/ids.json   # 互換を壊すか
 git -C ../<雛形> diff --name-only <前> <今>   # 雛形から写すファイルの変更
 git -C ../<雛形> diff --name-only <前> <今> -- .github/rulesets/ bootstrap/ README.md   # 所有者だけができる操作
@@ -415,7 +419,7 @@ git -C ../actions diff <前> <今> -- '*/action.yml'   # 取り込んだ外の�
   - 版に書く改善提案の Issue は、変更要求の Issue の本文の 1 行目が `改善提案: k3-ccsdd-ecosystem/core#<番号>` のときの、その番号の core の Issue。1 行目がこの形でなければ、元の改善提案は無い
 - 互換を壊すか: gates.md に検査を足すか厳しくする差分、`templates/` に節の見出し・表の列・記入欄の形を変える差分、`ids.json` に ID の形式を変える差分のどれかがあれば「壊す」
   - 作り直す段階は、「完了条件が変わった段階」と、形を変えたテンプレートの段階（`templates/<種類>/<段階番号 2 桁>-<英名>/` はその段階、`templates/common/` は段階 1〜12）
-- 急ぎか: 版に書く改善提案の Issue ごとに、所有者の決定の行（機能仕様書の F8-4 の「条件」。外の変化から作った改善提案は、本文の根拠とコメントで足した根拠の、所有者の決定のコメントの行）を読み、決定の語が `採る（急ぎ）` か `取り込む（急ぎ）` の改善提案が 1 つでもあれば「急ぎ」
+- 急ぎか: 版に書く改善提案の Issue ごとに、所有者の決定の行（機能仕様書の F8-4 の「条件」。外の変化から作った改善提案は、本文の根拠の、所有者の決定のコメントの行）を読み、決定の語が `採る（急ぎ）` か `取り込む（急ぎ）` の改善提案が 1 つでもあれば「急ぎ」
 - 雛形から写すファイルの変更: 出たパスを、`<今>` の雛形の README の「ディレクトリとファイル」の表の「変更のしかた」で分ける。「雛形に合わせる」のパスは写すファイル、変更のしかたに「（骨組み）」とあるパスは骨組みのファイルに書き、ほかのパスは書かない
 - 所有者だけができる操作: 出たパスごとに、次の操作を書く。手順の置き場には、雛形の README の節の名前を書く
   - `.github/rulesets/` の定義が変わった: その種類の ruleset の適用し直し（置き場は、雛形の README の「core への追従」の、ruleset を適用し直す注記）
