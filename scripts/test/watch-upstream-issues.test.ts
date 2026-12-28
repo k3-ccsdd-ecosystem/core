@@ -1,5 +1,5 @@
-// 検知の Issue を作るスクリプト（watch-upstream-issues.ts）。まとめの Issue の作り方と閉じ方、脆弱性の Issue の重ねない決まり、
-// 本文とラベル、結果の JSON と引数の形、GitHub の API の失敗、本文の長さの上限、書き込まない指定。GitHub へは要求を送らない。
+// 検知の Issue を作るスクリプト（watch-upstream-issues.ts）。まとめの Issue の作り方と閉じ方、脆弱性の Issue の単位（公表・名前・版）と
+// 重ねない決まり、本文とラベル、結果の JSON と引数の形、GitHub の API の失敗、本文の長さの上限、書き込まない指定。GitHub へは要求を送らない。
 
 import { describe, expect, it } from "vitest";
 import type { Advisory, Result, Update } from "../watch-upstream.ts";
@@ -9,7 +9,6 @@ import {
   LABEL,
   main,
   parseResult,
-  titleHasAdvisory,
 } from "../watch-upstream-issues.ts";
 
 const REPO = "k3-ccsdd-ecosystem/core";
@@ -20,6 +19,9 @@ const RUN_URL = `https://github.com/${REPO}/actions/runs/123456`;
 const DATE = "2026-12-28";
 const ID_A = "GHSA-vh95-rmgr-6w4m";
 const ID_B = "GHSA-xvch-5gv4-984h";
+/** 脆弱性の Issue の題（公表の ID、名前、版） */
+const advTitle = (id: string, name: string, version: string) =>
+  `脆弱性の公表 ${id} ${name}@${version}`;
 
 interface StoredIssue {
   number: number;
@@ -260,7 +262,7 @@ describe("まとめの Issue", () => {
       );
       expect(r.code).toBe(1);
       expect(writes(gh.calls).map((c) => `${c.method} ${String(c.body?.title ?? c.url)}`)).toEqual([
-        `POST 脆弱性の公表 ${ID_A}`,
+        `POST ${advTitle(ID_A, "minimist", "1.2.5")}`,
         `POST 外の版の見張りのまとめ ${DATE}`,
         `PATCH ${API}/2`,
       ]);
@@ -279,7 +281,7 @@ describe("まとめの Issue", () => {
     );
     expect(r.code).toBe(1);
     expect(writes(gh.calls).map((c) => `${c.method} ${String(c.body?.title ?? c.url)}`)).toEqual([
-      `POST 脆弱性の公表 ${ID_A}`,
+      `POST ${advTitle(ID_A, "minimist", "1.2.5")}`,
       `POST 外の版の見張りのまとめ ${DATE}`,
       `PATCH ${API}/2`,
     ]);
@@ -295,7 +297,7 @@ describe("まとめの Issue", () => {
   it("前の実行のまとめを閉じる時に、今作ったまとめと、題が「脆弱性の公表」で始まる Issue を閉じない", async () => {
     const gh = fakeGitHub([
       summary(1),
-      { number: 2, title: `脆弱性の公表 ${ID_B}`, state: "open", labels: [LABEL] },
+      { number: 2, title: advTitle(ID_B, "yaml", "2.0.0"), state: "open", labels: [LABEL] },
       { number: 3, title: "外の版の見張りのまとめ 2026-12-14", state: "open", labels: [LABEL] },
       // ラベル「検知」の無いものは一覧に出ない
       { number: 4, title: "外の版の見張りのまとめ 2026-12-07", state: "open", labels: [] },
@@ -311,7 +313,7 @@ describe("まとめの Issue", () => {
 });
 
 describe("脆弱性の Issue", () => {
-  it("公表が 1 件で、ラベル「検知」の同じ ID の Issue が無ければ 1 件作り、まとめより先に作る", async () => {
+  it("公表・名前・版が 1 組で、ラベル「検知」の同じ題の Issue が無ければ 1 件作り、まとめより先に作る", async () => {
     const gh = fakeGitHub();
     const r = await run(
       result({ updates: [UPDATE], advisories: [advisory(ID_A, "minimist", "1.2.5")] }),
@@ -319,17 +321,25 @@ describe("脆弱性の Issue", () => {
     );
     expect(r.code).toBe(0);
     expect(writes(gh.calls).map((c) => c.body?.title)).toEqual([
-      `脆弱性の公表 ${ID_A}`,
+      `脆弱性の公表 ${ID_A} minimist@1.2.5`,
       `外の版の見張りのまとめ ${DATE}`,
+    ]);
+  });
+
+  it("名前が @ で始まるパッケージも、題は <名前>@<版>", async () => {
+    const gh = fakeGitHub();
+    await run(result({ advisories: [advisory(ID_A, "@scope/name", "1.0.0")] }), gh);
+    expect(writes(gh.calls).map((c) => c.body?.title)).toEqual([
+      `脆弱性の公表 ${ID_A} @scope/name@1.0.0`,
     ]);
   });
 
   it.each([
     ["open", "open"],
     ["closed", "closed"],
-  ] as const)("ラベル「検知」の同じ ID の Issue が %s なら作らない", async (_, state) => {
+  ] as const)("ラベル「検知」の同じ題の Issue が %s なら作らない", async (_, state) => {
     const gh = fakeGitHub([
-      { number: 7, title: `脆弱性の公表 ${ID_A}`, state, labels: [LABEL, "見送り"] },
+      { number: 7, title: advTitle(ID_A, "minimist", "1.2.5"), state, labels: [LABEL, "見送り"] },
     ]);
     const r = await run(result({ advisories: [advisory(ID_A, "minimist", "1.2.5")] }), gh);
     expect(r.code).toBe(0);
@@ -338,58 +348,176 @@ describe("脆弱性の Issue", () => {
 
   it("ラベル「検知」の無い Issue と、pull request の題は数えない", async () => {
     const gh = fakeGitHub([
-      { number: 7, title: `脆弱性の公表 ${ID_A}`, state: "open", labels: ["backlog"] },
+      {
+        number: 7,
+        title: advTitle(ID_A, "minimist", "1.2.5"),
+        state: "open",
+        labels: ["backlog"],
+      },
       {
         number: 8,
-        title: `脆弱性の公表 ${ID_A}`,
+        title: advTitle(ID_A, "minimist", "1.2.5"),
         state: "open",
         labels: [LABEL],
         pullRequest: true,
       },
     ]);
     await run(result({ advisories: [advisory(ID_A, "minimist", "1.2.5")] }), gh);
-    expect(writes(gh.calls).map((c) => c.body?.title)).toEqual([`脆弱性の公表 ${ID_A}`]);
+    expect(writes(gh.calls).map((c) => c.body?.title)).toEqual([
+      advTitle(ID_A, "minimist", "1.2.5"),
+    ]);
   });
 
-  it("題の公表の ID は、ID の全体で比べる（部分の一致にしない）", () => {
-    expect(titleHasAdvisory(`脆弱性の公表 ${ID_A}`, ID_A)).toBe(true);
-    expect(titleHasAdvisory(`${ID_A} の見送り`, ID_A)).toBe(true);
-    expect(titleHasAdvisory(`脆弱性の公表 ${ID_A}m`, ID_A)).toBe(false);
-    expect(titleHasAdvisory(`脆弱性の公表 x${ID_A}`, ID_A)).toBe(false);
-    expect(titleHasAdvisory(`脆弱性の公表 ${ID_A}-2`, ID_A)).toBe(false);
+  it("題は全体で比べる（同じ公表の ID を含む、全体の違う題は数えない）", async () => {
+    const t = advTitle(ID_A, "minimist", "1.2.5");
+    const gh = fakeGitHub(
+      [`${t}0`, `${t} の見送り`, `x${t}`, advTitle(ID_A, "minimist", "1.2")].map(
+        (title, i): StoredIssue => ({
+          number: i + 1,
+          title,
+          state: "open",
+          labels: [LABEL],
+        }),
+      ),
+    );
+    await run(result({ advisories: [advisory(ID_A, "minimist", "1.2.5")] }), gh);
+    expect(writes(gh.calls).map((c) => c.body?.title)).toEqual([
+      advTitle(ID_A, "minimist", "1.2.5"),
+    ]);
   });
 
-  it("1 つの公表が、複数の名前と版に当たれば、1 件にまとまる", async () => {
+  it("1 つの公表が、2 つの名前か版に当たれば、名前と版ごとに 1 件ずつ、公表の ID、名前、版の順に作る", async () => {
     const gh = fakeGitHub();
     await run(
       result({
         advisories: [
+          advisory(ID_B, "yaml", "2.0.0"),
+          advisory(ID_A, "optimist", "0.6.1"),
           advisory(ID_A, "minimist", "1.2.5"),
           advisory(ID_A, "minimist", "0.0.8", "template-fe"),
-          advisory(ID_A, "optimist", "0.6.1"),
-          advisory(ID_B, "yaml", "2.0.0"),
         ],
       }),
       gh,
     );
     const created = writes(gh.calls);
     expect(created.map((c) => c.body?.title)).toEqual([
-      `脆弱性の公表 ${ID_A}`,
-      `脆弱性の公表 ${ID_B}`,
+      advTitle(ID_A, "minimist", "0.0.8"),
+      advTitle(ID_A, "minimist", "1.2.5"),
+      advTitle(ID_A, "optimist", "0.6.1"),
+      advTitle(ID_B, "yaml", "2.0.0"),
     ]);
-    const body = String(created[0]?.body?.body);
-    expect(body).toContain(
-      "| `npm-lock` | `minimist` | `0.0.8` | `template-fe:package-lock.json` |",
+    // 表の行は、その名前と版の行だけ
+    const rows = created.map((c) =>
+      String(c.body?.body)
+        .split("\n")
+        .filter((l) => l.startsWith("| `")),
     );
-    expect(body).toContain("| `npm-lock` | `minimist` | `1.2.5` | `core:package-lock.json` |");
-    expect(body).toContain("| `npm-lock` | `optimist` | `0.6.1` | `core:package-lock.json` |");
+    expect(rows).toEqual([
+      ["| `npm-lock` | `minimist` | `0.0.8` | `template-fe:package-lock.json` |"],
+      ["| `npm-lock` | `minimist` | `1.2.5` | `core:package-lock.json` |"],
+      ["| `npm-lock` | `optimist` | `0.6.1` | `core:package-lock.json` |"],
+      ["| `npm-lock` | `yaml` | `2.0.0` | `core:package-lock.json` |"],
+    ]);
+    for (const c of created) expect(String(c.body?.body)).toContain("- 公表の ID: `");
+  });
+
+  it("同じ公表・名前・版の Issue が既にあれば作らず、同じ公表の、別の名前か版の Issue は作る", async () => {
+    const gh = fakeGitHub([
+      { number: 7, title: advTitle(ID_A, "minimist", "1.2.5"), state: "closed", labels: [LABEL] },
+    ]);
+    const r = await run(
+      result({
+        advisories: [
+          advisory(ID_A, "minimist", "1.2.5"),
+          advisory(ID_A, "minimist", "1.2.6"),
+          advisory(ID_A, "optimist", "0.6.1"),
+        ],
+      }),
+      gh,
+      ["--dry-run"],
+      {},
+    );
+    expect(r.code).toBe(0);
+    expect(r.out).not.toContain(`=== 作る Issue: ${advTitle(ID_A, "minimist", "1.2.5")}\n`);
+    expect(r.out).toContain(`=== 作る Issue: ${advTitle(ID_A, "minimist", "1.2.6")}\n`);
+    expect(r.out).toContain(`=== 作る Issue: ${advTitle(ID_A, "optimist", "0.6.1")}\n`);
+    expect(r.err).toContain("作る脆弱性の Issue 2 件、既に Issue がある公表・名前・版 1 件");
+
+    const gh2 = fakeGitHub([
+      { number: 7, title: advTitle(ID_A, "minimist", "1.2.5"), state: "open", labels: [LABEL] },
+    ]);
+    await run(
+      result({
+        advisories: [advisory(ID_A, "minimist", "1.2.5"), advisory(ID_A, "minimist", "1.2.6")],
+      }),
+      gh2,
+    );
+    expect(writes(gh2.calls).map((c) => c.body?.title)).toEqual([
+      advTitle(ID_A, "minimist", "1.2.6"),
+    ]);
+  });
+
+  it("前の形の題（公表の ID だけ）の Issue があっても、名前と版ごとの Issue を作り、前の形の Issue は閉じない", async () => {
+    const gh = fakeGitHub([
+      { number: 7, title: `脆弱性の公表 ${ID_A}`, state: "open", labels: [LABEL] },
+    ]);
+    const r = await run(
+      result({
+        advisories: [advisory(ID_A, "minimist", "1.2.5"), advisory(ID_A, "minimist", "1.2.6")],
+      }),
+      gh,
+    );
+    expect(r.code).toBe(0);
+    expect(writes(gh.calls).map((c) => `${c.method} ${String(c.body?.title ?? c.url)}`)).toEqual([
+      `POST ${advTitle(ID_A, "minimist", "1.2.5")}`,
+      `POST ${advTitle(ID_A, "minimist", "1.2.6")}`,
+    ]);
+    expect(gh.issues.find((i) => i.number === 7)?.state).toBe("open");
+  });
+
+  it("同じ公表・名前・版が、2 つの種類に当たれば、1 件の本文に、種類ごとの行が 2 行並ぶ", async () => {
+    const NAME_GO = "github.com/terraform-linters/tflint-ruleset-aws";
+    const gh = fakeGitHub();
+    await run(
+      result({
+        advisories: [
+          {
+            ...advisory(ID_A, NAME_GO, "0.30.0"),
+            kind: "tool-defaults",
+            ecosystem: "go",
+            locations: [{ repo: "actions", path: "tflint-check/action.yml", line: 12 }],
+          },
+          {
+            ...advisory(ID_A, NAME_GO, "0.30.0"),
+            kind: "tflint-plugin",
+            ecosystem: "go",
+            locations: [{ repo: "template-infra", path: ".tflint.hcl", line: 3 }],
+          },
+        ],
+      }),
+      gh,
+    );
+    const created = writes(gh.calls);
+    expect(created.map((c) => c.body?.title)).toEqual([advTitle(ID_A, NAME_GO, "0.30.0")]);
+    const rows = String(created[0]?.body?.body)
+      .split("\n")
+      .filter((l) => l.startsWith("| `"));
+    expect(rows).toEqual([
+      `| \`tflint-plugin\` | \`${NAME_GO}\` | \`0.30.0\` | \`template-infra:.tflint.hcl:3\` |`,
+      `| \`tool-defaults\` | \`${NAME_GO}\` | \`0.30.0\` | \`actions:tflint-check/action.yml:12\` |`,
+    ]);
   });
 
   it("同じ結果の JSON で何度実行しても、脆弱性の Issue は増えず、開いているまとめは 1 件", async () => {
     const gh = fakeGitHub();
-    const res = result({ updates: [UPDATE], advisories: [advisory(ID_A, "minimist", "1.2.5")] });
+    const res = result({
+      updates: [UPDATE],
+      advisories: [advisory(ID_A, "minimist", "1.2.5"), advisory(ID_A, "minimist", "1.2.6")],
+    });
     for (let i = 0; i < 3; i++) expect((await run(res, gh)).code).toBe(0);
-    expect(gh.issues.filter((i) => i.title.startsWith("脆弱性の公表"))).toHaveLength(1);
+    expect(gh.issues.filter((i) => i.title.startsWith("脆弱性の公表")).map((i) => i.title)).toEqual(
+      [advTitle(ID_A, "minimist", "1.2.5"), advTitle(ID_A, "minimist", "1.2.6")],
+    );
     expect(
       gh.issues.filter((i) => i.state === "open" && i.title.startsWith("外の版の見張りのまとめ")),
     ).toHaveLength(1);
@@ -456,7 +584,9 @@ describe("本文とラベル", () => {
       gh,
     );
     expect(r.code).toBe(1);
-    expect(writes(gh.calls).map((c) => c.body?.title)).toEqual([`脆弱性の公表 ${ID_A}`]);
+    expect(writes(gh.calls).map((c) => c.body?.title)).toEqual([
+      advTitle(ID_A, "minimist", "1.2.5"),
+    ]);
     expect(r.err).toContain(`上限 ${BODY_MAX_CHARS} 文字を超えるため作らなかった`);
     expect(gh.issues.find((i) => i.number === 4)?.state).toBe("open");
   });
@@ -477,7 +607,12 @@ describe("Issue の一覧", () => {
       state: i % 2 === 0 ? "open" : "closed",
       labels: [LABEL],
     }));
-    stored.push({ number: 6, title: `脆弱性の公表 ${ID_A}`, state: "closed", labels: [LABEL] });
+    stored.push({
+      number: 6,
+      title: advTitle(ID_A, "minimist", "1.2.5"),
+      state: "closed",
+      labels: [LABEL],
+    });
     const gh = fakeGitHub(stored);
     await run(result({ advisories: [advisory(ID_A, "minimist", "1.2.5")] }), gh);
     const gets = gh.calls.filter((c) => c.method === "GET").map((c) => c.url);
@@ -690,7 +825,9 @@ describe("書き込まない指定", () => {
     expect(r.code).toBe(0);
     expect(writes(gh.calls)).toEqual([]);
     expect(gh.calls.filter((c) => c.method === "GET")).toHaveLength(1);
-    expect(r.out).toContain(`=== 作る Issue: 脆弱性の公表 ${ID_A}\n- workflow の実行: ${RUN_URL}`);
+    expect(r.out).toContain(
+      `=== 作る Issue: ${advTitle(ID_A, "minimist", "1.2.5")}\n- workflow の実行: ${RUN_URL}`,
+    );
     expect(r.out).toContain(`=== 作る Issue: 外の版の見張りのまとめ ${DATE}\n`);
     expect(r.out).toContain("=== 閉じる Issue: #9（外の版の見張りのまとめ 2026-12-21）");
   });

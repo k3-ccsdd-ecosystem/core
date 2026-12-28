@@ -564,7 +564,7 @@ functions:
       - scripts/watch-upstream.ts # 版の読み取り、上流と脆弱性の公表との比べ、表と実物の照合（--check は照合だけ）、結果の JSON（L444、L445）
       - docs/reference/ecosystem/watch-upstream.yaml # 読む場所の表（L443）。配布しない
       - docs/reference/ecosystem/watch-upstream.md # 使い方、結果の形、終了コード、検知の Issue の題と本文。配布しない
-      - scripts/watch-upstream-issues.ts # 結果の形の確かめ、まとめの Issue と公表ごとの Issue の作成、重ねない決まり、前の実行のまとめを閉じること（L446）
+      - scripts/watch-upstream-issues.ts # 結果の形の確かめ、まとめの Issue と公表・名前・版ごとの Issue の作成、重ねない決まり、前の実行のまとめを閉じること（L446、L484）
       - .github/workflows/watch-upstream.yml # 週に 1 回と手動の起動、同時に 2 つ動かさないこと、7 つのリポジトリの main の取得、2 つの job の権限、artifact での結果の受け渡し（L446）
       - docs/how-to/maintain.md # 「外の版と脆弱性の見張り」（workflow の手動の起動、検知の Issue の読み方、読む場所の表の直し方）
 
