@@ -740,8 +740,20 @@ describe("core の HEAD の配布物", () => {
     const fromFeInfra = [...new Set([...sources("fe"), ...sources("infra")])].filter(
       (s) => !isSettings(s) && !replaced.includes(s),
     );
+    // app にだけ配るテンプレート（置き場のディレクトリ名のとおり。L472、L492）。HEAD の templates/app/ から求める
+    const appTemplates = gitIn(CORE_ROOT, [
+      "ls-tree",
+      "-r",
+      "--name-only",
+      "HEAD",
+      "--",
+      "templates/app/",
+    ])
+      .split("\n")
+      .filter(Boolean);
+    expect(appTemplates.length).toBeGreaterThan(0);
     expect([...sources("app")].sort()).toEqual(
-      [...fromFeInfra, ...appRules, "claude/settings.app.json"].sort(),
+      [...fromFeInfra, ...appRules, ...appTemplates, "claude/settings.app.json"].sort(),
     );
     for (const t of ["spec", "fe", "be", "infra"] as const) {
       expect(sources(t).filter((s) => s.startsWith("gate-checker/rules-app/"))).toEqual([]);

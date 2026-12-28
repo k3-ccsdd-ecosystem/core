@@ -51,6 +51,7 @@ scripts/sync-core.sh --target ../<製品>-spec --check             # 配布先�
 | `templates/fe/` | fe リポジトリの成果物テンプレート（段階 3・6） | `.ccsdd/templates/fe/` | — | ○ | — | — | ○ |
 | `templates/be/` | be リポジトリの成果物テンプレート（段階 4・5） | `.ccsdd/templates/be/` | — | — | ○ | — | — |
 | `templates/infra/` | infra リポジトリの成果物テンプレート（段階 7） | `.ccsdd/templates/infra/` | — | — | — | ○ | ○ |
+| `templates/app/` | アプリのリポジトリの成果物テンプレート（段階 12。L492） | `.ccsdd/templates/app/` | — | — | — | — | ○ |
 | `templates/common/` | 全リポジトリ共通のテンプレート（判定記録、入力記録、実装の Issue と PR の本文） | `.ccsdd/templates/common/` | ○ | ○ | ○ | ○ | ○ |
 | `gate-checker/` | 完了条件の機械チェック CLI（TypeScript）。`rules/` に完了条件を宣言的に置く | `.ccsdd/gate-checker/`（`dist/` と `rules/`） | ○ | ○ | ○ | ○ | ○（`rules/` は、同じ名前の app 用の規則の無いものだけ） |
 | `gate-checker/rules-app/` | 種類 app にだけ配る完了条件の規則（app 用の規則。L474）。全種類の規則と同じ名前で置く | `.ccsdd/gate-checker/rules/`（同じ名前の全種類の規則の代わり） | — | — | — | — | ○ |

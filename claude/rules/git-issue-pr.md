@@ -40,7 +40,7 @@
    - 段階 8: `git show origin/main:gates/gate-7.md` の判定が Go か条件付き Go（段階 8 は入力の固定の小項目を持たず、7-2 の入力記録を読む）
    - 段階 9: `git show origin/main:gates/gate-8.md` の判定が Go か条件付き Go（段階 9 も入力の固定の小項目を持たず、7-2 の入力記録を読む）
    - 段階 11: `git show origin/main:gates/gate-10.md` の判定が Go か条件付き Go（段階 11 も入力の固定の小項目を持たず、7-2 と 10-1 の入力記録を読む）
-   - 段階 12: `git show origin/main:gates/gate-11.md` の判定が Go か条件付き Go（段階 12 も入力の固定の小項目を持たず、7-2 と 10-1 の入力記録を読む）。12-3 は、加えて `git show origin/main:gates/gate-12.md` の判定が Go か条件付き Go（判定の後の実施。下の「判定の後の実施の PR」）
+   - 段階 12: `git show origin/main:gates/gate-11.md` の判定が Go か条件付き Go（段階 12 も入力の固定の小項目を持たず、7-2 と 10-1 の入力記録を読む）。12-3 は、加えて `git show origin/main:gates/gate-12.md` の判定が Go か条件付き Go（判定の後の実施。下の「判定の後の実施の PR」）。アプリのリポジトリ（ルートの `core.lock` の `type` が `app`）では、`gates/gate-11.md` の代わりに `git show origin/main:gates/gate-7.md` の判定が Go か条件付き Go（段階 8〜11 は省略し、7-2 と 3-2 の入力記録を読む。L491）
 
 例外: 6-4 に `ブランチ: <ブランチ>` を渡した起動（段階 6 の判定の後の段階 3 のやり直し）は、`stage-6` に切り替えず、渡された段階 3 のブランチ（`stage-3` か `issue-<Issue 番号>`）で作業して、そのブランチに push する。確かめる条件と手順は `ccsdd-integration` の「ブランチを渡した起動」（L223、L224）
 

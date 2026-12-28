@@ -125,7 +125,7 @@ gate-checker が書く結果 JSON（`gates/gate-<n>.result.json`）のフィー�
 
 完了条件の規則（`gate-checker/rules/stage-<n>.json`）のキーを示す。型の正は `gate-checker/src/types.ts`。
 
-- 種類 app のリポジトリにだけ配る段階 6・7 の規則（app 用の規則）は、`gate-checker/rules-app/stage-<n>.json` に、全種類の規則と同じ名前で置く。キーは全種類の規則と同じで、外す検査は [gates.md](../process/gates.md) の「段階 3〜7 に共通の検査」の「種類 app の段階 6・7 の規則」にある。製品リポジトリでは、全種類の規則と同じ `.ccsdd/gate-checker/rules/` に配られる
+- 種類 app のリポジトリにだけ配る段階 6・7・12 の規則（app 用の規則）は、`gate-checker/rules-app/stage-<n>.json` に、全種類の規則と同じ名前で置く。段階 6・7 のキーは全種類の規則と同じで、検査を外すだけ。段階 12 は、計画とリリース記録の表が違うため、キーの一部を差し替える。外す検査と差し替えるキーは [gates.md](../process/gates.md) の「段階 3〜7 に共通の検査」の「種類 app の規則」にある。製品リポジトリでは、全種類の規則と同じ `.ccsdd/gate-checker/rules/` に配られる
 
 ### 段階 1・2 から使うキー
 

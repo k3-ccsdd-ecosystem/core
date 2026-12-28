@@ -487,6 +487,17 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ],
     ["infra", "gh run view 123 --attempt 2 --json jobs,conclusion,headSha,attempt,startedAt"],
     ["infra", "gh api repos/example-org/todo-infra/actions/runs/123/approvals"],
+    // アプリのリポジトリの段階 12 の開始、3-2 の固定先、ビルドしたコミットの判定記録、リリース記録の PR（足す allow は無い。L494）
+    ["app", "git show origin/main:gates/gate-7.md"],
+    ["app", "git show 0123456789abcdef0123456789abcdef01234567:docs/02-ux/mvp.md"],
+    ["app", "git show 0123456789abcdef0123456789abcdef01234567:gates/gate-12.md"],
+    ["app", "node .ccsdd/gate-checker/dist/gate-check.mjs --stage 12 --subitem 12-3"],
+    ["app", "git push -u origin stage-12"],
+    ["app", "gh pr view stage-12 --json state --jq .state"],
+    [
+      "app",
+      'gh pr create --base main --head stage-12 --title "docs: 12-3 リリース記録" --body-file .ccsdd/runs/pr-body-12-3.md',
+    ],
     // 既にある PR の本文の差し替え（L398）
     ["fe", "gh pr edit 21 --body-file .ccsdd/runs/pr-body-issue-12.md"],
     ["be", "gh pr edit 7 --body-file .ccsdd/runs/pr-body-issue-3.md"],
@@ -518,6 +529,9 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["app", "tflint"],
     ["app", "node .ccsdd/scripts/aws-price.mjs AmazonEC2 ap-northeast-1"],
     ["app", "gh api repos/a/b/actions/runs/1/approvals"],
+    // アプリのビルドと起動は所有者が行う（L494）
+    ["app", "npm run package"],
+    ["app", "npm start"],
     ["be", "npm run e2e"],
     ["be", "npm run generate:api"],
     ["spec", "gh label create stage-3"],
