@@ -64,7 +64,7 @@ npm run watch-upstream -- --check --repo <リポジトリ名>=<クローン> ...
 - `advisories` の `name` は、引いた名前（版を書いた場所から読んだ名前）のまま書く
 - `id` は `GHSA-xxxx-xxxx-xxxx` の形、`url` は `https://github.com/advisories/<id>`。`latest` と `url` は、上流から取った値を形で確かめてから書く。形に合わない値は `errors` に出す
 - 上流の文（リリースノート、公表の説明）は書かない
-- `errors` の `reason` は、GitHub の REST API の要求が、上限でない 200 のほかの状態で終わったとき、応答の本文が JSON で `message` が空白だけでない文字列なら `HTTP <状態>（<message>）`、そうでなければ `HTTP <状態>`。`<message>` は、改行と制御文字を空白 1 つにし、200 字で切る。ほかの入口は `HTTP <状態>`
+- `errors` の `reason` は、GitHub の REST API の要求が、200 でも上限でもない状態で終わったとき、応答の本文が JSON で `message` が空白だけでない文字列なら `HTTP <状態>（<message>）`、そうでなければ `HTTP <状態>`。`<message>` は、改行と制御文字を空白 1 つにし、200 字で切る。ほかの入口は `HTTP <状態>`
 - 認証なしのやり直しで取れなかったとき（上限に当たって送らなかったときを含む）は、`reason` を `<初めの要求の理由>。認証なしのやり直し: <やり直しの理由>` にする
 
 標準エラーには、次を書く。
