@@ -21,7 +21,7 @@ core の文書を、読み手と問いから選ぶための索引と、文書の
 | 製品の開発者 | エコシステムの新しい版に上げるか。上げるときに何を作り直し、所有者が何をするか | [変更履歴](./reference/ecosystem/changelog.md)（core の main で読む）、上げる手順は [how-to/common.md](./how-to/common.md) の「core への追従」 |
 | 製品の開発者 | 判定の後に製品の成果物かコードを変えるとき、どの段階をやり直し、変更の Issue をいつ閉じるか | [how-to/common.md](./how-to/common.md) の「製品の変更」 |
 | 製品で動く AI、core の保守者 | gate-checker の使い方、結果の形式、完了条件の規則の書き方 | [gate-checker リファレンス](./reference/tools/gate-checker.md) |
-| core の保守者 | 改善提案をどこで受け、core をどう変更し、検査し、配り、輸入物を取り込み、CI の部品を更新し、設定し、版を公開し、改善提案と変更要求の Issue をいつ閉じるか | [core の保守](./how-to/maintain.md) |
+| core の保守者 | 改善提案をどこで受け、外の変化と改善提案を評価して取り込むか見送るかをどう決め、core をどう変更し、検査し、配り、輸入物を取り込み、CI の部品を更新し、設定し、版を公開し、改善提案と変更要求の Issue をいつ閉じるか | [core の保守](./how-to/maintain.md) |
 | core の保守者 | 公開した版の変更履歴の 1 件に、どの欄に何を書くか | [変更履歴](./reference/ecosystem/changelog.md) の「1 件の欄」「1 件の形」 |
 | core の保守者 | 配布スクリプトが何をどこへ配り、何を記録するか | [sync-core リファレンス](./reference/ecosystem/sync-core.md) |
 | core の保守者 | 取り込みスクリプトが何を写し、何を記録するか | [import-vendored リファレンス](./reference/ecosystem/import-vendored.md) |

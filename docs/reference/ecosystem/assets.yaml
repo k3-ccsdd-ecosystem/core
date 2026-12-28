@@ -662,7 +662,7 @@ functions:
       - .claude/skills/review-design-docs/SKILL.md # core の作業用。配布しない（L118）
   F8-4:
     core:
-      - docs/how-to/maintain.md # 「core の変更」の改善提案の受け口、改善提案の作り方、ラベル backlog の無い Issue の扱い（L417）。ラベル backlog・見送り・検知はリポジトリの設定でファイルを持たず、作り方は「リポジトリの設定の適用」
+      - docs/how-to/maintain.md # 「core の変更」の改善提案の受け口、改善提案の作り方、ラベル backlog の無い Issue の扱い（L417）と、外の変化と改善提案の評価と採否（評価、所有者の決定、決定の後と分岐。L447〜L450）。ラベル backlog・見送り・検知はリポジトリの設定でファイルを持たず、作り方は「リポジトリの設定の適用」
 
   # F9 製品の確認
   F9-1:
