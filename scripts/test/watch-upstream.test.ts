@@ -191,7 +191,7 @@ const TEMPLATE_BE_FILES: Record<string, string> = {
   "core.lock": "{}",
 };
 
-/** 7 つのリポジトリ（表と実物が合う形）。extra でファイルを足す */
+/** 8 つのリポジトリ（表と実物が合う形）。extra でファイルを足す */
 const allRepos = (extra: Record<string, Record<string, string>> = {}) => {
   const base: Record<string, Record<string, string>> = {
     core: CORE_FILES,
@@ -201,6 +201,7 @@ const allRepos = (extra: Record<string, Record<string, string>> = {}) => {
     "template-fe": { ...TEMPLATE_BE_FILES },
     "template-be": TEMPLATE_BE_FILES,
     "template-infra": INFRA_FILES,
+    "template-app": { ...TEMPLATE_BE_FILES },
   };
   for (const [name, files] of Object.entries(extra)) base[name] = { ...base[name], ...files };
   return new Map(Object.entries(base).map(([name, files]) => [name, repo(files)]));
@@ -452,7 +453,12 @@ describe("見本の応答での見張り", () => {
     // 上流の文を結果に入れない
     expect(JSON.stringify(result)).not.toContain("notes");
     expect(JSON.stringify(result)).not.toContain("上流の文");
-    expect(result.skippedRepos).toEqual(["template-be", "template-fe", "template-spec"]);
+    expect(result.skippedRepos).toEqual([
+      "template-app",
+      "template-be",
+      "template-fe",
+      "template-spec",
+    ]);
   });
 
   it("上流と同じ版は差なし", async () => {

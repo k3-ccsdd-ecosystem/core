@@ -67,7 +67,7 @@ npm run build       # gate-checker/dist/gate-check.mjs を作り直す
 npm run gate-check -- --stage 2 --root gate-checker/test/fixtures/todo-pass --no-write
 npm run check-vendored      # 輸入物と輸入の記録を照合する
 npm run check-spec-assets   # 機能と資材の対応表を検査する（core だけ）
-npm run check-spec-assets -- --repo skills-vendored=../skills-vendored --repo actions=../actions --repo template-spec=../template-spec --repo template-fe=../template-fe --repo template-be=../template-be --repo template-infra=../template-infra   # skills-vendored と actions と雛形のクローンも照らす（CI と同じ）
+npm run check-spec-assets -- --repo skills-vendored=../skills-vendored --repo actions=../actions --repo template-spec=../template-spec --repo template-fe=../template-fe --repo template-be=../template-be --repo template-infra=../template-infra --repo template-app=../template-app   # skills-vendored と actions と雛形のクローンも照らす（CI と同じ）
 ```
 
 - `gate-checker/src/` を変えたら `npm run build` を実行し、`dist/` も一緒にコミットする（CI が src から作り直したものとの一致を検査する）
@@ -149,7 +149,7 @@ gh pr close <番号> --repo k3-ccsdd-ecosystem/<リポジトリ> --comment "<理
 
 前提:
 
-- core の CI が、PR ごとと main への push ごとに、core と、skills-vendored と actions と 4 つの雛形の main を対応表と照らす。検査の内容は、機能仕様書の F8-2（機能と資材の対応の検査）にある
+- core の CI が、PR ごとと main への push ごとに、core と、skills-vendored と actions とすべての雛形の main を対応表と照らす。検査の内容は、機能仕様書の F8-2（機能と資材の対応の検査）にある
 
 手順:
 
@@ -157,7 +157,7 @@ gh pr close <番号> --repo k3-ccsdd-ecosystem/<リポジトリ> --comment "<理
 
 ```bash
 npm run check-spec-assets
-npm run check-spec-assets -- --repo skills-vendored=../skills-vendored --repo actions=../actions --repo template-spec=../template-spec --repo template-fe=../template-fe --repo template-be=../template-be --repo template-infra=../template-infra
+npm run check-spec-assets -- --repo skills-vendored=../skills-vendored --repo actions=../actions --repo template-spec=../template-spec --repo template-fe=../template-fe --repo template-be=../template-be --repo template-infra=../template-infra --repo template-app=../template-app
 ```
 
 - skills-vendored と雛形で照らすのは、渡したクローンの追跡中のファイル。CI と同じ結果にするには、クローンをそのリポジトリの main の最新にしてから渡す
@@ -466,7 +466,7 @@ git -C ../actions diff <前> <今> -- '*/action.yml'   # 取り込んだ外の�
 
 前提:
 
-- core の workflow `watch-upstream`（`.github/workflows/watch-upstream.yml`）が、週に 1 回（月曜 00:17 UTC）、core、skills-vendored、actions、4 つの雛形の main の版を読み、ラベル `検知` の core の Issue で知らせる。見張りの決まりは、[機能仕様書](../reference/ecosystem/functions.md) の F5-8（外の版と脆弱性の見張り）にある
+- core の workflow `watch-upstream`（`.github/workflows/watch-upstream.yml`）が、週に 1 回（月曜 00:17 UTC）、core、skills-vendored、actions、すべての雛形の main の版を読み、ラベル `検知` の core の Issue で知らせる。見張りの決まりは、[機能仕様書](../reference/ecosystem/functions.md) の F5-8（外の版と脆弱性の見張り）にある
 - 所有者が、GitHub の Notification settings の「System」の「Actions」で、workflow の実行の通知を受け取る設定（「On GitHub」か「Email」）にしてある。定期の workflow の通知は、workflow を作った人に届く。cron の構文を変えた人か、workflow を無効にしてから有効にし直した人がいれば、その人に届く
 - 所有者が、core のリポジトリを Watch している（「All Activity」か、「Custom」の「Issues」）。検知の Issue ができたことは、その通知で知る
 - 手動の起動と再実行は、所有者が、`gh` に所有者のアカウントでログインして行う
@@ -523,14 +523,14 @@ gh workflow enable watch-upstream.yml --repo k3-ccsdd-ecosystem/core   # 定期�
 
 読む場所の表の直し方（新しく頼る外のものを入れる変更か、版を書く場所を変える変更で、Claude のセッションが行う）:
 
-1. core のクローンと同じ階層の 6 つのクローンを main の最新にし、変えるリポジトリのクローンは、その変更のブランチにする
+1. core のクローンと同じ階層の 7 つのクローンを main の最新にし、変えるリポジトリのクローンは、その変更のブランチにする
 2. core のクローンのルートで、照合だけを行う（下のコマンド）
 3. 出た 1 行ごとに、読む場所の表の、その種類の `files` か、`ignore` を直す。表の種類に無い書き方は、同じ変更で、表と読み方を足す（[watch-upstream リファレンス](../reference/ecosystem/watch-upstream.md) の「照合（`--check`）」）
 4. 表にリポジトリを足すときは、同じ変更で、workflow の取得の step と、見張りのスクリプトの `--repo` にも足す
 5. 2 をもう一度行い、不一致が 0 件になったら、core の PR を作る（「core の変更」）
 
 ```bash
-npm run watch-upstream -- --check --repo skills-vendored=../skills-vendored --repo actions=../actions --repo template-spec=../template-spec --repo template-fe=../template-fe --repo template-be=../template-be --repo template-infra=../template-infra   # 表の直し方 2・5: 不一致を 1 行に 1 件出す。標準エラーの最後の行が「不一致 0 件」を示し、終了コード 0
+npm run watch-upstream -- --check --repo skills-vendored=../skills-vendored --repo actions=../actions --repo template-spec=../template-spec --repo template-fe=../template-fe --repo template-be=../template-be --repo template-infra=../template-infra --repo template-app=../template-app   # 表の直し方 2・5: 不一致を 1 行に 1 件出す。標準エラーの最後の行が「不一致 0 件」を示し、終了コード 0
 ```
 
 確かめ方:

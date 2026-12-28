@@ -18,7 +18,7 @@
 ## 1. 使い方
 
 ```bash
-npm run --silent watch-upstream -- --repo skills-vendored=<クローン> --repo actions=<クローン> --repo template-spec=<クローン> --repo template-fe=<クローン> --repo template-be=<クローン> --repo template-infra=<クローン> > result.json
+npm run --silent watch-upstream -- --repo skills-vendored=<クローン> --repo actions=<クローン> --repo template-spec=<クローン> --repo template-fe=<クローン> --repo template-be=<クローン> --repo template-infra=<クローン> --repo template-app=<クローン> > result.json
 npm run watch-upstream -- --check --repo <リポジトリ名>=<クローン> ...
 ```
 
