@@ -1096,6 +1096,7 @@ L471〜L473 の実装で変える・足すファイル（#226）:
   - 試験: `scripts/test/sync-core.test.ts`（種類 app の配布物、settings、`core.lock` の `type`。4 種類の配布物が変わらないこと。L471、L472）、`scripts/test/settings.test.ts`（app の settings が fe の settings から API の型の生成の許可を外したものであること。種類ごとの試験に app。L473）
   - リファレンス: `docs/reference/ecosystem/sync-core.md`（種類、「配布物」の表と種類の決め方、settings の中身。L471〜L473）
   - 対応表: `docs/reference/ecosystem/assets.yaml`（`claude/settings.app.json`）
+  - how-to: `docs/how-to/maintain.md`（「core の変更」の、skill のコマンドを settings の試験の例に足す手順の種類に `app`）
   - 変えないもの: gate-checker の規則とコード、テンプレート（`templates/app/` を作らない）、輸入物（`vendored/app/` を作らない）、skill、agent、rule、起動スクリプト、ほかの種類の settings、機能一覧の行、core の CI
 - 雛形と actions: 変えない
 
