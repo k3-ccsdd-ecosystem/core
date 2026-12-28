@@ -704,7 +704,7 @@ functions:
       - scripts/run-bin.ts # redocly の実行
   F9-3:
     core:
-      - claude/skills/ccsdd-backend/SKILL.md # 5-5（契約が決めない値と 500 を試験しない）
+      - claude/skills/ccsdd-backend/SKILL.md # 5-5（契約が決めない値と 500 を試験しない。openapi.yaml とエラー規約が食い違い、両方に合わせられない不合格は再び開かずに報告する。L456）
       - claude/skills/ccsdd-implement/SKILL.md # 5-4 の単体試験（契約が決めない値、500 と 404）
       - claude/skills/ccsdd-issues/SKILL.md # 操作をまたぐ処理の完了の条件（500 と 404 の単体試験）
       - templates/be/05-backend/api-test-results.md
@@ -721,7 +721,7 @@ functions:
   F9-4:
     core:
       - claude/settings.fe.json # npm run e2e と gh issue reopen（be の Issue を含む）の allow
-      - claude/skills/ccsdd-integration/SKILL.md # 前提のデータ（L161）、ブランチを渡した起動（L223〜L226）、消すか移すファイルでの停止（L452）
+      - claude/skills/ccsdd-integration/SKILL.md # 前提のデータ（L161）、ブランチを渡した起動（L223〜L226）、消すか移すファイルでの停止（L452）、E2E を始められなかったときの停止（L453）
       - templates/fe/06-integration/e2e-results.md # 前提のデータの値
       - gate-checker/rules/stage-6.json # 全 MVP 受け入れ条件に E2E、全合格（gateOnly）
       - gate-checker/src/inputs.ts # --export-inputs
