@@ -37,11 +37,8 @@ const EXTRA_ALLOW = {
     "Bash(npm run build *)",
     "Bash(npm run e2e *)",
     "Bash(npm run generate:api *)",
-    // 評価者の既定（認証済みの GitHub アカウント）。完全一致だけを許す（L130）
-    "Bash(gh api user --jq .login)",
   ],
   be: [...ISSUE_ALLOW, "Bash(npm run build *)", "Bash(npm run contract *)"],
-  // spec・be と同じく判定者の GitHub アカウントの参照を許可しない（判定の skill は得られなければ尋ねる。L282）。
   // 段階 8 の Issue のラベルと再オープン（be・fe と同じ）、IaC の検査（環境のディレクトリは -chdir で指す）、連携の設定の読み取り（L302）
   infra: [
     ...ISSUE_ALLOW,
@@ -333,7 +330,6 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["fe", "npm run build"],
     ["fe", "npm run e2e"],
     ["fe", "npm run generate:api"],
-    ["fe", "gh api user --jq .login"],
     ["be", "gh label list"],
     ["be", "gh label create stage-5"],
     ["be", "gh issue reopen 3"],
@@ -499,15 +495,6 @@ describe("雛形の種類ごとの settings（L95）", () => {
     ["spec", "gh label create stage-3"],
     ["spec", "gh issue reopen 1"],
     ["spec", "npm run build"],
-    // 評価者の既定の参照は完全一致だけ。gh api のほかの呼び出しと、ほかの種類には許さない（L130）
-    ["fe", "gh api user"],
-    ["fe", "gh api user --jq .email"],
-    ["fe", "gh api user --jq .login -X PATCH"],
-    ["fe", "gh api repos/a/b"],
-    ["be", "gh api user --jq .login"],
-    ["spec", "gh api user --jq .login"],
-    ["infra", "gh api user --jq .login"],
-    ["infra", "gh api repos/a/b"],
     // 依存の導入とビルドは infra に無い
     ["infra", "npm run build"],
     // environment と承認の設定のほかの GET は許可しない（L302 に無い）
@@ -653,6 +640,23 @@ describe("雛形の種類ごとの settings（L95）", () => {
         "mv e2e/steps/world.ts e2e/steps/shared/world.ts",
       ]) {
         expect(allowedIn(SETTINGS[type], cmd)).toBe(false);
+      }
+    },
+  );
+
+  it.each(["spec", "fe", "be", "infra"] as const)(
+    "%s: 人の GitHub アカウントの既定（判定者、評価者など）の参照は完全一致だけを許す。gh api のほかの呼び出しは許さない（L130、L462）",
+    (type) => {
+      const s = SETTINGS[type];
+      expect(deniedIn(s, "gh api user --jq .login")).toBe(false);
+      expect(allowedIn(s, "gh api user --jq .login")).toBe(true);
+      for (const cmd of [
+        "gh api user",
+        "gh api user --jq .email",
+        "gh api user --jq .login -X PATCH",
+        "gh api repos/a/b",
+      ]) {
+        expect(allowedIn(s, cmd)).toBe(false);
       }
     },
   );

@@ -35,6 +35,7 @@
       "Bash(gh issue list *)",
       "Bash(gh issue comment * --body-file .ccsdd/runs/impact-*)",
       "Bash(gh repo view --json *)",
+      "Bash(gh api user --jq .login)",
       "Bash(npm run lint *)",
       "Bash(npm run format *)",
       "Bash(npm run typecheck *)",
