@@ -1126,15 +1126,16 @@ L474〜L476 の実装で変える・足すファイル（#231）:
 L477〜L483 の実装で変える・足すファイル（#234）:
 
 - core
-  - 工程定義書: `docs/reference/process/stages/stage-03.md`、`docs/reference/process/stages/stage-06.md`（冒頭の「リポジトリ」と、章「アプリのリポジトリでの読み替え」。L478〜L483）、`docs/reference/process/common.md`（「パスの書き方」「リポジトリの作成」「core への追従」。L479、L480）、`docs/reference/process/gates.md`（「PR ごとの検査」の E2E。L481）
+  - 工程定義書: `docs/reference/process/stages/stage-03.md`、`docs/reference/process/stages/stage-06.md`（冒頭の「リポジトリ」と、章「アプリのリポジトリでの読み替え」。L478〜L483）、`docs/reference/process/common.md`（「パスの書き方」「リポジトリの作成」「core への追従」。L479、L480）、`docs/reference/process/gates.md`（「判定記録」の引き渡し物の写し方と、「PR ごとの検査」の E2E。L481、L483）
   - リファレンス: `docs/reference/tools/gate-checker.md`（「規則の書き方」の `handoff`。L483）、`docs/reference/ecosystem/glossary.md`（「工程の用語」に画面の中の保存。L478）
-  - 機能一覧の行と対応表: `docs/reference/ecosystem/functions.md`（F1-4、F1-6、F4-2、F6-1、F6-2、F9-4）、`docs/reference/ecosystem/assets.yaml`（F9-4 に `claude/settings.app.json`）
+  - 機能一覧の行と対応表: `docs/reference/ecosystem/functions.md`（F1-4、F1-6、F4-2、F6-1、F6-2、F9-4）、`docs/reference/ecosystem/assets.yaml`（F9-4 に `claude/settings.app.json`。F1-4 と F9-4 の行のコメント）
   - rule: `claude/rules/git-issue-pr.md`（「段階 3〜12 の作業ブランチ」の 4 に段階 6 のアプリのリポジトリ。L481）
   - skill: `claude/skills/ccsdd-issues/SKILL.md`（6-2。L481）、`claude/skills/ccsdd-implement/SKILL.md`（3-7 と 6-3。L479、L481）、`claude/skills/ccsdd-integration/SKILL.md`（`description` と、節「アプリのリポジトリでの起動」。L481、L482）、`claude/skills/ccsdd-gate/SKILL.md`（A の 4 の引き渡し物と、セルフレビューの観点。L483）
+  - subagent: `claude/agents/fe-developer.md`、`claude/agents/ui-designer.md`（役割の文に、アプリのリポジトリでの違い。L479、L481）
   - テンプレート: `templates/fe/06-integration/e2e-results.md`（冒頭の注記。L482）
   - how-to: `docs/how-to/common.md`（「リポジトリの作成」「core への追従」。L479、L480）、`docs/how-to/stages/stage-03.md`（L479）、`docs/how-to/stages/stage-06.md`（L481）
-  - 試験: `gate-checker/test/templates.test.ts`（規則の引き渡し物と段階の文書の表の一致を、app 用の規則にも当てる。L483）
-  - 変えないもの: gate-checker の規則とコード（`gate-checker/rules-app/` を含む）、起動スクリプト、配布スクリプト、settings、skill `ccsdd-ui-mock` と `ccsdd-inputs`、画面仕様のテンプレート、`gate-checker/test/rules-app.test.ts`（段階 6 の見本は、既に L482・L483 の形）、段階 7・12 の文書、core の CI
+  - 試験: `gate-checker/test/templates.test.ts`（規則の引き渡し物と段階の文書の表の一致を、app 用の規則にも当てる。L483）、`gate-checker/test/rules-app.test.ts`（段階 6 の見本の判定記録の引き渡し物を、段階 6 の文書の「アプリのリポジトリでの読み替え」の表にする。L483）
+  - 変えないもの: gate-checker の規則とコード（`gate-checker/rules-app/` を含む）、起動スクリプト、配布スクリプト、settings、skill `ccsdd-ui-mock` と `ccsdd-inputs`、画面仕様のテンプレート、段階 7・12 の文書、core の CI
 - 雛形と actions: 変えない（アプリ用の雛形は、種類 app で配り直すときに受け取る）
 
 ## 31. 未決定のこと
