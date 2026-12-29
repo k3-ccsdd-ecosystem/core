@@ -19,6 +19,34 @@
 - 製品が版を飛ばして上げるときは、製品の版の記録の core のコミットより後の版の 1 件を、すべて合わせて読む
 - 公開した版の 1 件は消さない
 
+### 2026-12-30 8b15a46
+
+- コミット
+  - core: 8b15a46dc50a1aade9a1b9036e5f83015e3a8e7c
+  - template-spec: 4ec7c34b42b64ac8debabd62939e9ae8e23285fd
+  - template-fe: 815e8f76254b30230b41031f9dafd021b49358d7
+  - template-be: dc99ece2c7cef93a94984ac15146c6a475f768f1
+  - template-infra: 01ccd8d9df7c652bafe31f5ee2e44a1300b095a5
+  - template-app: 7f151ca084c550870cb2853f3b9f7b0c594fce80
+- 変えたこと
+  - アプリ用の雛形の開発時の依存 `node-gyp` を、`package.json` の `overrides` で 13.2.0 にした。`tar` が 7.5.24 から 8.2.3 になり、`npm audit` が示していた high の脆弱性の公表が無くなる（template-app #9）
+- 改善提案と変更要求の Issue: template-app #9
+- 互換を壊すか: 壊さない
+- 急ぎか: 急ぎでない
+- 完了条件が変わった段階: なし
+- 雛形から写すファイルの変更
+  - template-spec: なし
+  - template-fe: なし
+  - template-be: なし
+  - template-infra: なし
+  - template-app: 写すファイル: `package.json`、`package-lock.json`
+- 所有者だけができる操作
+  - なし
+- 消した資材と代わり
+  - なし
+- 取り込んだ外のものと版
+  - `node-gyp`（template-app の `package.json` の `overrides`）: 12.4.0 → 13.2.0
+
 ### 2026-12-29 adb4b0f
 
 - コミット
