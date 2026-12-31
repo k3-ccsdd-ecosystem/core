@@ -954,6 +954,7 @@ functions:
       - terraform-check/action.yml # IaC の静的検査の部品
       - terraform-plan/action.yml # plan と要約の部品
       - terraform-plan/terraform-plan.jq # plan の JSON の変更（リソースと出力）の読み方。変更のある環境の一覧（L401）
+      - terraform-plan/terraform-log.sh # Terraform の出力をファイルに置き、実行のログに件数と診断の要約だけを出す（L510。terraform-apply も使う）
   F9-7:
     core:
       - claude/skills/ccsdd-infra-design/SKILL.md # 8-7（デプロイの対象と元のコミット、読む出力、ロールバック）
