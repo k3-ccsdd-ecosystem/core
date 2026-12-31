@@ -1243,7 +1243,7 @@ L504〜L507 の実装で変える・足すファイル（#273）:
 
 - core
   - skill: `claude/skills/ccsdd-system-test/SKILL.md`（10-3 の入力に不具合の一覧、10-3 のブラウザのシナリオと負荷の上限、セルフレビューの観点。L505〜L507）
-  - how-to: `docs/how-to/stages/stage-10.md`（「不具合の取り込み」の「原因がシナリオ」。L507）
+  - how-to: `docs/how-to/stages/stage-10.md`（「不具合の取り込み」の「原因がシナリオ」。L507。「うまくいかないとき」の「未計測」のブラウザのシナリオの確かめ。L505）
   - テンプレート: `templates/infra/10-system-test/load.md`（冒頭の注記。L505、L506）
   - 機能一覧の行と対応表: `docs/reference/ecosystem/functions.md`（F9-10）、`docs/reference/ecosystem/assets.yaml`（F9-10 のコメント）
   - 変えないもの: gate-checker の規則とコード（`gate-checker/rules/stage-10.json`）、段階 10 の完了条件（gates.md）、skill `ccsdd-test-result`、10-6 のテンプレート、起動スクリプト、配る settings、9-2 の決まり
