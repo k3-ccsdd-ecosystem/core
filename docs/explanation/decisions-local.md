@@ -34,7 +34,8 @@ core の構築で、管理リポジトリの決定事項（D 系）に書かれ�
 28. 製品の変更
 29. 外の版と脆弱性の見張り
 30. 製品の種類と段階の省略
-31. 未決定のこと
+31. 段階 10 のブラウザのシナリオ
+32. 未決定のこと
 
 「見直し」は、決定を見直す時期。
 
@@ -1227,7 +1228,29 @@ L490〜L496 の実装で変える・足すファイル（#243）:
   - 変えないもの: gate-checker のコードと `dist/`、全種類の規則（`gate-checker/rules/`）、配布スクリプト、起動スクリプト、配る settings、代行の範囲の決まり、rule `commands.md` の settings の注記と雛形の数の文、core の CI
 - 雛形と actions: 変えない（アプリ用の雛形は、種類 app で配り直すときに受け取る）
 
-## 31. 未決定のこと
+## 31. 段階 10 のブラウザのシナリオ
+
+製品 todo3 の段階 10 で、ブラウザのデータを計る SLI の負荷試験のシナリオが、runner でブラウザを起動できずに「未計測」のまま進めなかった（#272）。部品 `k6-run` のブラウザの使い方と、10-3 のブラウザのシナリオの書き方、負荷の上限、原因が「シナリオ」の不具合を 10-3 に渡す道を決めた（#273）。
+
+| # | 決定 | 理由 | 見直し |
+|---|---|---|---|
+| L504 | 部品 `k6-run` の実行のモード（`run`）は、`k6 inspect --execution-requirements` の scenario の options に `browser.type` があるシナリオ（ブラウザのシナリオ）だけ、runner のイメージの Google Chrome（`/opt/google/chrome/chrome`）を、環境変数 `K6_BROWSER_EXECUTABLE_PATH` で k6 に渡す。k6 に渡すほかの環境変数は今のまま（`env -i`）。ブラウザのサンドボックスを外さない（`no-sandbox` を渡さず、sysctl を変えない）。`/opt/google/chrome/chrome` が無ければ、警告を出して、k6 が PATH から探したブラウザで試験する。ブラウザのシナリオの結果が `pass` でなければ、同じブラウザを `about:blank` で起動し、stderr の末尾と終了コードをログに出す（行頭の `::` と `##[` は崩す）。Chrome のバイナリは runner のイメージのもので、k6 のバイナリ（L346）と違い、部品は SHA-256 を確かめない。`k6-run` を呼ぶ job の権限と認証情報の決まり（L349）は変えない | runner（ubuntu-26.04）で、k6 が PATH から先に選ぶ `/usr/bin/chromium` は Chromium の snapshot で、AppArmor の unprivileged user namespace の制限（`kernel.apparmor_restrict_unprivileged_userns` が `1`）でサンドボックスを作れず、`No usable sandbox!` で落ちる。`/opt/google/chrome/chrome` は `/etc/apparmor.d/chrome` の profile の対象で、サンドボックスを保ったまま起動する（actions の自己試験の実行 52917773370）。`no-sandbox` は、ブラウザが開いた画面と、画面が読む第三者のスクリプトを、サンドボックスの外で runner の利用者として動かす。部品は `env -i` で k6 を動かすので、ブラウザの値は部品が渡す形にしかできない。k6 は、起動の途中で終わったブラウザの stderr の最初の `:ERROR:` の行だけを返し、落ちた理由の行（`FATAL`）を出さない（todo3 の実行では、原因でない `scaling_cur_freq` の行が出た） | runner のイメージから Google Chrome が外れたとき。runner のイメージの Chromium が AppArmor の profile の対象になったとき |
+| L505 | 9-2 の SLI のうち、計測の NRQL の `FROM` が New Relic のブラウザエージェントのイベント（`PageView`、`PageViewTiming`、`PageAction`、`BrowserInteraction`、`AjaxRequest`、`JavaScriptError`、`UserAction`）の SLI（ブラウザの SLI）は、負荷試験の対象から外さず、10-3 がブラウザのシナリオで書く。スクリプトは、scenario の options に `browser: { type: 'chromium' }` を置き、反復ごとに、`k6/browser` で `FE_URL` の画面を開き、その後に、タグ `tst` を付けた目印の `k6/http` の要求を 1 回送る。check にはタグ `tst` を付ける。件数の NRQL は、画面を開くたびに 1 件以上できるブラウザのイベント（例: `PageView`）を数える。部品 `newrelic-nrql` は今のまま、件数が `requests`（目印の要求の数で、反復の数と同じ）以上になってから計測の NRQL を比べる（L348）。スクリプトがこの形かは、部品も gate-checker も検査しない（10-3 のセルフレビューと GATE-10 の AI レビューが見る） | ブラウザのイベントは、ブラウザが画面を開き、ブラウザエージェントが送って初めてできる。`k6/http` の要求ではできない（todo3 の TST-5 が「未計測」になった）。ブラウザの要求は `http_reqs` に入らず、タグ `tst` も付かない（実行 52917773370 の `--out json` の点は、`browser_http_req_duration` と `browser_http_req_failed` が 9 件ずつ `tst` なし、`http_reqs` が目印の 3 件）ので、部品の `requests` は目印の要求だけを数える。目印の数を反復の数にそろえると、件数の待ち合わせ（L348）を変えずに使える。イベントの名前は New Relic の文書「Events reported by browser monitoring」による。廃止の `BrowserTiming` と、分散トレーシングのデータの `Span` は入れない | k6 でブラウザの要求にタグ `tst` を付けられるようになったとき。9-2 に、ブラウザのイベントのほかの計測元が足されたとき |
+| L506 | 負荷の上限: ブラウザの要求は `http_reqs` に入らないので、総リクエスト数の上限のしきい値（`http_reqs` の `count<=` と `abortOnFail`。L347）は、ブラウザのシナリオでは目印の要求にだけ効く。ブラウザのシナリオは、反復の数（画面を開く回数）と目印の要求の数の和を、総リクエスト数の上限以下にする。この和は、部品も gate-checker も検査しない（10-3 のセルフレビューと GATE-10 の AI レビューが見る）。同時数と時間の上限は、今の検査（`maxVUs`、`totalDuration`）がブラウザのシナリオにも効く。部品の検査（`k6-run.jq`）は変えない | 画面を開く 1 回でブラウザが送る要求（HTML、スクリプト、API）の数は、スクリプトからは決まらず、部品は実行の前に知れない。ブラウザのシナリオの `k6 inspect` の出力は、今の検査で読める（実行 52917773370 の見本は、違反 0 件で合格した） | k6 で、ブラウザの要求の数にしきい値を置けるようになったとき |
+| L507 | 原因が「シナリオ」の不具合: 10-3 は、不具合の一覧（`docs/10-system-test/defects.md`）のうち、負荷試験シナリオの TST-n で、原因が「シナリオ」、状態が「解消」でない行を入力に読む。その行があれば、行の「不具合」の事実が再び起きない形に作り直し、報告に、読んだ行と直した点を書く。行が無いときの動きは今と同じ。how-to の「原因がシナリオ」に、10-2 か 10-3 を起動し直すときに、直す点を補足の引数（`補足: <直す点>`）で渡せることを書く。10-6 の書き方（原因の推測と修正の方法を書かない。L351）、10-2 の入力、起動スクリプトは変えない | 今は 10-3 が不具合の一覧を読まず、作り直しは今の入力から作るので、入力が変わらなければ同じスクリプトになる（todo3 の TST-5）。10-6 は修正の方法を書かないので、10-3 は不具合の事実を読み、所有者が決めた直す点は、skill の今の補足の引数で渡す。10-2 と 10-3 は 1 つの skill で、補足の引数の形は同じ | 10-2 の作り直しにも不具合の一覧が要るとき。小項目の起動に直す指示を渡す形（#259）が決まったとき |
+
+L504〜L507 の実装で変える・足すファイル（#273）:
+
+- core
+  - skill: `claude/skills/ccsdd-system-test/SKILL.md`（10-3 の入力に不具合の一覧、10-3 のブラウザのシナリオと負荷の上限、セルフレビューの観点。L505〜L507）
+  - how-to: `docs/how-to/stages/stage-10.md`（「不具合の取り込み」の「原因がシナリオ」。L507）
+  - テンプレート: `templates/infra/10-system-test/load.md`（冒頭の注記。L505、L506）
+  - 機能一覧の行と対応表: `docs/reference/ecosystem/functions.md`（F9-10）、`docs/reference/ecosystem/assets.yaml`（F9-10 のコメント）
+  - 変えないもの: gate-checker の規則とコード（`gate-checker/rules/stage-10.json`）、段階 10 の完了条件（gates.md）、skill `ccsdd-test-result`、10-6 のテンプレート、起動スクリプト、配る settings、9-2 の決まり
+- actions: `k6-run/k6-run.sh`、`k6-run/action.yml`（L504）、README（「認証情報と第三者のコード」「`k6-run` のモードと読むファイル」「`k6-run` の検査」「`k6-run` の結果の行」「実装で確かめたこと」、自己試験の表。L504〜L506）、`.github/workflows/ci.yml` と `test/k6-run/`（ブラウザのシナリオの見本）。部品 `newrelic-nrql` と `k6-run.jq` は変えない
+- template-infra: `CLAUDE.md`（「k6 のスクリプトの決まり（段階 10）」。L505、L506）。workflow の部品の SHA は、actions の変更を入れた後に上げる
+
+## 32. 未決定のこと
 
 - LICENSE と `.ccsdd/runs/` の扱いは決定した（L56、L55）
 - 入力記録による他リポジトリの ID の解決: gate-checker は、他リポジトリで定義された ID を「未解決」と判定する。段階 3 以降の完了条件では、入力記録の「参照する ID」を定義済みとみなす仕組みが要る
