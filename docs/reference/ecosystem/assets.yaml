@@ -1018,7 +1018,7 @@ functions:
   F9-10:
     core:
       - claude/skills/ccsdd-inputs/SKILL.md # 10-1（固定するコミットを 7-2 から決める。L344）
-      - claude/skills/ccsdd-system-test/SKILL.md # 10-2、10-3（シナリオの文書と k6 のスクリプト、負荷の上限、SLI の NRQL。L345〜L348、L354）
+      - claude/skills/ccsdd-system-test/SKILL.md # 10-2、10-3（シナリオの文書と k6 のスクリプト、ブラウザのシナリオ、負荷の上限、SLI の NRQL、原因がシナリオの不具合の行。L345〜L348、L354、L505〜L507）
       - claude/skills/ccsdd-test-result/SKILL.md # 10-4〜10-6（結果の行の読み取り、結果と実行の履歴、不具合の一覧と依頼の Issue。L349〜L351）
       - claude/skills/ccsdd-gate/SKILL.md # 10-7（試験完了。L352）
       - claude/agents/infra-designer.md
@@ -1040,10 +1040,10 @@ functions:
     template-infra:
       - docs/10-system-test/.gitkeep # 段階 10 の成果物と試験のスクリプトの置き場（L355）
       - .github/workflows/system-test.yml # 試験の workflow（check、read-outputs、approve、run、sli。L349）
-      - CLAUDE.md # 構成規約（k6 のスクリプトの決まり。L346、L347、L355）
+      - CLAUDE.md # 構成規約（k6 のスクリプトの決まり、ブラウザのシナリオ。L346、L347、L355、L505、L506）
       - README.md # 試験の起動と承認、段階 9 の New Relic の準備を使うこと（L355）
     actions:
-      - k6-run/action.yml # k6 の版を固定した導入、スクリプトと上限の検査、試験の実行と結果の行（L346、L347、L349）
+      - k6-run/action.yml # k6 の版を固定した導入、スクリプトと上限の検査、試験の実行と結果の行、ブラウザのシナリオの Google Chrome（L346、L347、L349、L504）
       - k6-run/k6-run.sh
       - k6-run/k6-run.jq
       - newrelic-nrql/action.yml # SLI の NRQL の NerdGraph での実行と合格の条件の比較（L348）
