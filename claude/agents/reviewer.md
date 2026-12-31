@@ -108,6 +108,7 @@ model: inherit
 段階 8（判定前のレビューと、8-6 の実装ループのコードのレビュー）:
 
 - BE のホスト（EC2 インスタンス）の `aws_instance` が `lifecycle { ignore_changes = [ami] }` を持つか。無いと、最新の AMI を指すパラメータから AMI を取るとき、新しい AMI の公開の後の関係の無い apply でホストが入れ替わる（L392）
+- BE のデータ用のボリューム（`aws_ebs_volume`）の `availability_zone` が、`aws_instance` の属性でなく、BE のサブネットの AZ（ネットワークのモジュールの出力か `data "aws_subnet"`）から取られているか。ホストの属性から取ると、ホストを入れ替える plan で値が未確定になり、ボリュームも置き換え（データの消失）になる（L509）
 - IaC コードで、AWS に送るリソースの引数の文字列（`description`、`name`、タグの値など）が ASCII か。変数の `description` とコメントは対象外（AWS の API は一部の引数で ASCII 以外を拒み、validate、tflint、plan では見つからず apply で失敗する。L325）
 
 段階 9（判定前のレビューと、9-6 の実装ループのコードのレビュー）:
@@ -123,6 +124,7 @@ model: inherit
 - SLI の NRQL が期間（`SINCE`）で値の意味を決めているとき、アラート条件が `SINCE` を外した窓の中の合計でなく、同じ値を返すイベント（当月のデータ取り込み量は `NrMTDConsumption` の `latest(GigabytesIngested)`）を使うか（L389）
 - アラートのポリシー（`newrelic_alert_policy`）が `incident_preference = "PER_CONDITION"`（1 条件に 1 イシュー）か（L391）
 - 段階 8 と同じく、AWS に送るリソースの引数の文字列が ASCII か（L325）
+- BE のホストのモジュールを変えたときは、段階 8 と同じく、データ用のボリュームの `availability_zone` が BE のサブネットの AZ から取られているか（L509）
 
 段階 10:
 
