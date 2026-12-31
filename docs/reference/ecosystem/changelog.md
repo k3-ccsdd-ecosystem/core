@@ -19,6 +19,34 @@
 - 製品が版を飛ばして上げるときは、製品の版の記録の core のコミットより後の版の 1 件を、すべて合わせて読む
 - 公開した版の 1 件は消さない
 
+### 2026-12-31 82a13f4
+
+- コミット
+  - core: 82a13f4c19b44186fe0cf82c96275eea7b54a2ea
+  - template-spec: 6b526c0244b1f2d490f955d47aa12fe92df7038a
+  - template-fe: 44190e1a4d72cb6b7bd60f0ad47ceefecf947efb
+  - template-be: 731beee8070b5082097dc79246c9985d4157c4dc
+  - template-infra: 67e0aeaf2a96fc05961b5557aa23410690869216
+  - template-app: ab7998595a8049c25439be8352f7310c8aa4088b
+- 変えたこと
+  - 計測の NRQL が New Relic のブラウザエージェントのイベント（`PageView` など）を読む SLI の負荷試験を、10-3 が、`k6/browser` で FE の画面を開き、タグ `tst` を付けた目印の要求を送るブラウザのシナリオで書き、試験の workflow の部品 `k6-run` が、runner のイメージの Google Chrome でサンドボックスを外さずに動かす。原因が「シナリオ」の不具合で 10-3 を起動し直すと、10-3 が不具合の一覧の、原因がシナリオで解消でない行を読む。すべての雛形の workflow が参照する部品の SHA を `089bea4` にした（core #273）
+- 改善提案と変更要求の Issue: core #272、core #273
+- 互換を壊すか: 壊さない
+- 急ぎか: 急ぎ
+- 完了条件が変わった段階: なし
+- 雛形から写すファイルの変更
+  - template-spec: 写すファイル: `.github/workflows/ci.yml`
+  - template-fe: 写すファイル: `.github/workflows/ci.yml`、`.github/workflows/close-issues.yml`、`.github/workflows/pr-body.yml`
+  - template-be: 写すファイル: `.github/workflows/ci.yml`、`.github/workflows/close-issues.yml`、`.github/workflows/pr-body.yml`
+  - template-infra: 写すファイル: `.github/workflows/apply.yml`、`.github/workflows/ci.yml`、`.github/workflows/close-issues.yml`、`.github/workflows/deploy.yml`、`.github/workflows/pr-body.yml`、`.github/workflows/system-test.yml`、`CLAUDE.md`
+  - template-app: 写すファイル: `.github/workflows/ci.yml`、`.github/workflows/close-issues.yml`、`.github/workflows/pr-body.yml`
+- 所有者だけができる操作
+  - なし
+- 消した資材と代わり
+  - なし
+- 取り込んだ外のものと版
+  - なし
+
 ### 2026-12-30 8b15a46
 
 - コミット
