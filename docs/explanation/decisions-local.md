@@ -36,7 +36,9 @@ core の構築で、管理リポジトリの決定事項（D 系）に書かれ�
 30. 製品の種類と段階の省略
 31. 段階 10 のブラウザのシナリオ
 32. 段階 11 のコスト見積の課金の項目
-33. 未決定のこと
+33. BE のデータ用のボリュームの AZ
+34. infra の CI の実行のログに出す Terraform の出力
+35. 未決定のこと
 
 「見直し」は、決定を見直す時期。
 
@@ -1268,7 +1270,41 @@ L508 の実装で変える・足すファイル（#309）:
   - 変えないもの: gate-checker の規則とコードと `dist/`（`gate-checker/rules/stage-11.json`）、段階 11 の完了条件（gates.md）、段階 11 の how-to、機能と資材の対応表（`assets.yaml`）
 - 雛形と actions: 変えない
 
-## 33. 未決定のこと
+## 33. BE のデータ用のボリュームの AZ
+
+製品 todo3 の段階 9 の 9-6 で、BE のホストのユーザーデータを変える PR の plan に、BE のデータ用のボリュームの置き換え（削除と作成）が出た（#277）。8-6 が書いたボリュームの `availability_zone` が、BE のホストの属性を参照していた。8-6 の AI レビューと GATE-8 は見つけなかった。ボリュームの AZ の取り方と、レビューと 9-6 の PR の確かめ方を決めた（#ISSUE-277）。
+
+| # | 決定 | 理由 | 見直し |
+|---|---|---|---|
+| L509 | BE のデータ用のボリューム（`aws_ebs_volume`）の `availability_zone` は、BE のサブネットの AZ（ネットワークのモジュールの出力か `data "aws_subnet"`）から取り、`aws_instance` の属性（`aws_instance.<名前>.availability_zone`）から取らない。template-infra の構成規約に書き、8-6 の書くこととセルフレビュー、reviewer の段階 8 と段階 9 の観点に入れる。9-6 は、BE のホストのユーザーデータを変える Issue の PR の本文の「マージの前に確かめること」に、PR の CI の plan の要約の置き換えの行に、データ用のボリュームが無いことを足す。ボリュームに `lifecycle { prevent_destroy = true }` と `ignore_changes = [availability_zone]` は置かない（所有者の決定 2027-01-01）。gate-checker の規則とコード、段階 8・9 の完了条件（gates.md）は変えない。影響する文書の節: 段階 8 の文書の「デプロイ」、段階 9 の文書の「計装の分担」、段階 8 の手順の「うまくいかないとき」、段階 9 の手順の「BE のホストの入れ替えの後のデプロイ」 | L384 の入れ替え（`user_data_replace_on_change = true`）の plan では、新しいホストの属性は apply まで決まらない。ボリュームの `availability_zone` をホストの属性から取ると、値が未確定になる。`availability_zone` は、変えるとリソースを作り直す属性（AWS の provider のスキーマの ForceNew）なので、ボリュームも置き換えになり、登録したデータが消える。サブネットの AZ は、サブネットを入れ替えない限り、plan の時点で state の値で決まる。`prevent_destroy` は、ボリュームを消す plan を拒む安全網になるが、環境を破棄する前に、行を外す PR と apply が要る。`ignore_changes = [availability_zone]` は、AZ の食い違いを隠す。読み落としは、plan の要約に置き換えの理由の属性の名前を出す L510 で、承認する人が見つけられる | ボリュームの置き換えが、構成規約、レビュー、plan の要約を通って apply されたとき。サブネットを入れ替える変更が要るとき |
+
+L509 の実装で変える・足すファイル（#ISSUE-277）:
+
+- core
+  - skill と agent: `claude/skills/ccsdd-implement/SKILL.md`（8-6 の書くこととセルフレビューの観点、9-6 のユーザーデータを変える Issue の PR の本文の「マージの前に確かめること」）、`claude/agents/reviewer.md`（「段階 8」と「段階 9」の観点）
+  - how-to: `docs/how-to/stages/stage-08.md`（「うまくいかないとき」の、plan でデータ用のボリュームが置き換えになる行）、`docs/how-to/stages/stage-09.md`（「BE のホストの入れ替えの後のデプロイ」の 1。L510 と一緒に直す）
+  - 変えないもの: gate-checker の規則とコードと `dist/`、段階 8・9 の完了条件（gates.md）、8-4 と 9-5 の skill、機能と資材の対応表（`assets.yaml`）
+- template-infra: `CLAUDE.md`（「BE のホストのライセンスキー（段階 9）」に、ボリュームの AZ の取り方の 1 行。節の名前は変えない）
+- actions: 変えない（置き換えの理由を plan の要約に出すのは L510）
+
+## 34. infra の CI の実行のログに出す Terraform の出力
+
+製品 todo3 の infra のリポジトリ（公開）の、apply の workflow と PR の CI の実行のログに、New Relic のリソースの ID（アカウント ID の形の数字を含む）と、失敗した apply のエラーの説明の、ブラウザのアプリの属性 `js_config` の値が出た（#278）。部品 `terraform-plan` と `terraform-apply` が、Terraform の出力をそのまま実行のログに出すため。ログに出すものと、承認する人が plan を確かめる手段を決めた（#ISSUE-278）。
+
+| # | 決定 | 理由 | 見直し |
+|---|---|---|---|
+| L510 | 部品 `terraform-plan` と `terraform-apply` は、Terraform（init、plan、apply）の出力を実行のログに出さない。出力は runner の一時ファイルに置き、artifact に上げない。plan と apply は `-json`（machine-readable UI）で動かし、ログには、変更の件数（追加・変更・削除・置き換え）、apply の進み具合（リソースのアドレスと操作。始めた、終えた、失敗した）、診断（エラーと警告）の重さ・要約・アドレス・ファイル名と行だけを出す。リソースの ID と、診断の `detail` と `snippet`（式の値）は出さない。診断の要約は、6 桁以上の数字の並びと、数字と大文字を両方含む 20 字以上の英数字の並び（`A-Za-z0-9+/=_-`）を `***` に置き換え、200 字で切り、行頭の `::` と行の中の `##[` を崩し、改行と制御文字を空白にしてから出す。init が失敗したときは、失敗したことと終了コード、`Error:` で始まる行（同じ伏せ方）だけを出す。Summary と PR のコメントの表に、置き換えの行の理由（`replace_paths` の属性の名前をパスごとに `.` でつないだものと、`action_reason`。値は出さない）を足す。承認する人は、job `plan` の Summary で、件数、操作、アドレス、置き換えの理由の属性の名前を読み、属性の値の差分は PR のコードの差分で確かめる。Terraform の終了コードは、今と同じに job の成否に伝える。チェックの名前、job の名前、部品の入力と出力の名前は変えない。部品 `terraform-output` は変えない。L297 の (4) の「plan の全文は実行のログに残し」を、この形に改める（L297 の行は変えない）。影響する文書の節: 機能仕様書の F9-6 と F9-7、段階 8 の文書の「plan と apply」、段階 8 の手順の「apply とデプロイの承認」「うまくいかないとき」、段階 9 の手順の「BE のホストの入れ替えの後のデプロイ」、template-infra の README の「CI と ruleset」 | 製品のリポジトリは公開で、実行のログは誰でも読める。Terraform の出力は、state のリソースと作ったリソースの ID（`[id=…]`）と、エラーの説明で式が参照した値を出す。New Relic の entity の GUID は、アカウント ID を含む文字列を Base64 にした値で、GitHub の伏せ字は登録した値と同じ文字列を探すため、Base64 の中の値には効かない（GitHub の文書の Secure use reference）。`-json` の行では、値を持つ欄（`@message`、`id_value`、`detail`、`snippet`、`outputs`）と、持たない欄（アドレス、操作、診断の重さと要約と位置）が分かれる（Terraform の文書の Machine-readable UI と、`terraform validate` の JSON の診断の形）。持たない欄だけを読めば、provider ごとに伏せる値を数えずに済む。provider のエラーの要約は ARN や ID を含みうるため、形で伏せる。`replace_paths` は、置き換えを起こした属性のパス（Terraform の文書の JSON Output Format）で、値を含まずに、入れ替え（`user_data`、`ami`）とデータ用のボリュームの置き換え（`availability_zone`。L509）を見分けられる。採らなかった案: state の ID を plan の前に `::add-mask::` する案は、初めて作るリソースの ID とエラーの値を伏せられず、provider ごとの対応が要る。全文を artifact に置く案は、値を runner の外に残す | Terraform の `-json` の行の欄が変わったとき。承認する人が、Summary とコードの差分だけでは plan を判断できなかったとき |
+
+L510 の実装で変える・足すファイル（#ISSUE-278）:
+
+- core
+  - how-to: `docs/how-to/stages/stage-08.md`（「apply とデプロイの承認」の apply、「うまくいかないとき」の `ami` の行と apply の job が失敗した行）、`docs/how-to/stages/stage-09.md`（「BE のホストの入れ替えの後のデプロイ」の 1。L509 と一緒に直す）
+  - 対応表: `docs/reference/ecosystem/assets.yaml`（F9-6 の actions の行に `terraform-plan/terraform-log.sh`）
+  - 変えないもの: skill と agent（8-6・9-6・11-6 は CI の状況を `gh pr checks` で読み、ログの全文を読まない）、gate-checker の規則とコード、完了条件（gates.md）、配る settings
+- actions: `terraform-plan/action.yml`、`terraform-plan/terraform-plan.jq`、`terraform-plan/terraform-log.sh`（新設。部品 `terraform-apply` も使う）、`terraform-apply/action.yml`、README（「前提」の表の下の `terraform-plan` と `terraform-apply` の項、部品の一覧、自己試験の表）、`.github/workflows/ci.yml`（`self-test-terraform-plan` に、ログに出す行の確かめを足す。`self-test-terraform-apply` を足す）、`test/terraform-plan/`、`test/terraform-apply/`。部品 `terraform-output` は変えない
+- template-infra: README（「CI と ruleset」の `plan` の行）、`.github/workflows/apply.yml`（冒頭のコメント）。workflow の部品の SHA は、actions の変更を入れた後に上げる
+
+## 35. 未決定のこと
 
 - LICENSE と `.ccsdd/runs/` の扱いは決定した（L56、L55）
 - 入力記録による他リポジトリの ID の解決: gate-checker は、他リポジトリで定義された ID を「未解決」と判定する。段階 3 以降の完了条件では、入力記録の「参照する ID」を定義済みとみなす仕組みが要る
