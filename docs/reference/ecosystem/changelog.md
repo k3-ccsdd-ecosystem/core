@@ -19,6 +19,37 @@
 - 製品が版を飛ばして上げるときは、製品の版の記録の core のコミットより後の版の 1 件を、すべて合わせて読む
 - 公開した版の 1 件は消さない
 
+### 2027-01-01 521b5ea
+
+- コミット
+  - core: 521b5ea820b8596ee4554fc8f15f6d2012d027c1
+  - template-spec: 2e109a802ecdded0ebe29513516efdca02bb691b
+  - template-fe: c70d2d10f2e00ecc759b8be62116e324327840b1
+  - template-be: 24dabf16d1c1edf7c31f71908d447b11fef30a1d
+  - template-infra: 33fefb950467857cdfe8e14b7cff6ab6b2199485
+  - template-app: c76123060fd288638d4dc204f0c6cea6c23e1c87
+- 変えたこと
+  - 11-3 のコスト見積は、`RES-<n>` の IaC のリソースが作る課金の項目ごとに行を置き、IaC に大きさの指定が無い課金（例: 大きさの指定が無いルートボリューム）の大きさを「前提」の項目にする。月額が「未決定」の行があれば、金額の上限の「見積の合計」と判定は「未決定」になる（core #309）
+  - BE のデータ用のボリュームの AZ を、BE のサブネットの AZ から取り、インスタンスの属性から取らない決まりを、template-infra の構成規約（`CLAUDE.md`）、8-6・9-6 の実装ループ、レビューの観点に足した。インスタンスの入れ替えで、ボリュームが作り直されない（core #312）
+  - workflow の部品 `terraform-plan`・`terraform-apply` が、Terraform の出力を実行のログに出さない。ログに出るのは、件数、apply の進み具合（リソースのアドレスと操作）、診断の重さ・要約・アドレス・ファイル名と行だけ。plan の要約（Summary と PR のコメント）に「置き換えの理由」の列を足した。apply を承認する人は、ログでなく要約を読む。この版より前の部品で実行した実行のログは変わらず、Terraform の出力が残る。すべての雛形の workflow が参照する部品の SHA を `224e062` にした（core #313）
+  - template-be の `package-lock.json` の推移の依存 `ws` を、8.23.2 から、脆弱性の公表の直った 8.23.4 にした。`package.json` は変えていない（template-be #42）
+- 改善提案と変更要求の Issue: core #277、core #278、core #290、core #297、core #309、core #312、core #313、template-be #42
+- 互換を壊すか: 壊さない
+- 急ぎか: 急ぎでない
+- 完了条件が変わった段階: なし
+- 雛形から写すファイルの変更
+  - template-spec: 写すファイル: `.github/workflows/ci.yml`
+  - template-fe: 写すファイル: `.github/workflows/ci.yml`、`.github/workflows/close-issues.yml`、`.github/workflows/pr-body.yml`
+  - template-be: 写すファイル: `.github/workflows/ci.yml`、`.github/workflows/close-issues.yml`、`.github/workflows/pr-body.yml`、`package-lock.json`
+  - template-infra: 写すファイル: `.github/workflows/apply.yml`、`.github/workflows/ci.yml`、`.github/workflows/close-issues.yml`、`.github/workflows/deploy.yml`、`.github/workflows/pr-body.yml`、`.github/workflows/system-test.yml`、`CLAUDE.md`
+  - template-app: 写すファイル: `.github/workflows/ci.yml`、`.github/workflows/close-issues.yml`、`.github/workflows/pr-body.yml`
+- 所有者だけができる操作
+  - なし
+- 消した資材と代わり
+  - なし
+- 取り込んだ外のものと版
+  - なし
+
 ### 2026-12-31 82a13f4
 
 - コミット
